@@ -98,19 +98,32 @@ fun LoginScreen(
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Czyścimy pola przy wejściu, jeśli wróciliśmy z rejestracji lub 
+    // nawigujemy do niej, aby nie "straszyły" stare dane.
+    LaunchedEffect(Unit) {
+        viewModel.clearFields()
+    }
+
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbarHostState.showSnackbar(it.asString(context))
+            viewModel.consumeMessage()
+        }
+    }
 
     // Lokalny stan UI - widoczność hasła. Nie należy do ViewModelu, bo to
     // czysto sprawa renderowania, niezależna od logiki auth.
     var isPasswordVisible by remember { mutableStateOf(false) }
     val emailFormatInvalid = state.email.isNotBlank() &&
-        !Patterns.EMAIL_ADDRESS.matcher(state.email.trim()).matches()
+        android.util.Patterns.EMAIL_ADDRESS.matcher(state.email.trim()).matches().let { !it }
 
     // Do uruchamiania Google Sign-In z poziomu UI (Credential Manager
     // wymaga Activity context).
-    val context = LocalContext.current
     val activity = context.findActivity()
     val coroutineScope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
     val networkStatus by rememberNetworkStatus()
     val isNetworkAvailable = networkStatus == NetworkStatus.AVAILABLE
     val connectionErrorMessage = stringResource(R.string.error_no_internet)
@@ -141,14 +154,6 @@ fun LoginScreen(
     // Po pomyślnym logowaniu - nawigacja na main.
     LaunchedEffect(state.isSignedIn) {
         if (state.isSignedIn) onLoginSuccess(state.userId.orEmpty())
-    }
-
-    LaunchedEffect(state.message) {
-        val message = state.message
-        if (message != null) {
-            snackbarHostState.showSnackbar(message.asString(context))
-            viewModel.consumeMessage()
-        }
     }
 
     // Kolory tła gradient są celowo oparte na #F5F8FB (jak SplashScreen) +
