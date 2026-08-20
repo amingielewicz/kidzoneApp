@@ -127,8 +127,13 @@ class LoginViewModel @Inject constructor(
         _uiState.update { it.copy(password = value, message = null) }
     }
 
-    /** Czyści pola formularza e-mail i hasło. */
-    fun clearFields() {
+    /** Czyści pola formularza e-mail i hasło (zachowuje komunikat). */
+    fun clearInputFields() {
+        _uiState.update { it.copy(email = "", password = "") }
+    }
+
+    /** Czyści cały formularz wraz z komunikatem. */
+    fun clearForm() {
         _uiState.update { it.copy(email = "", password = "", message = null) }
     }
 

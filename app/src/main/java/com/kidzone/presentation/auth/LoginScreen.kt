@@ -95,16 +95,28 @@ import timber.log.Timber
 fun LoginScreen(
     onLoginSuccess: (userId: String) -> Unit,
     onNavigateToRegister: () -> Unit,
+    navController: androidx.navigation.NavController? = null,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // Obserwujemy sygnał sukcesu z rejestracji przekazany przez SavedStateHandle
+    navController?.currentBackStackEntry?.savedStateHandle?.let { handle ->
+        val registrationSuccess by handle.getStateFlow("registration_success", false).collectAsState()
+        LaunchedEffect(registrationSuccess) {
+            if (registrationSuccess) {
+                viewModel.showInfoMessage(UiText.StringResource(R.string.register_success_verify_email))
+                handle.set("registration_success", false)
+            }
+        }
+    }
+
     // Czyścimy pola przy wejściu, jeśli wróciliśmy z rejestracji lub 
     // nawigujemy do niej, aby nie "straszyły" stare dane.
     LaunchedEffect(Unit) {
-        viewModel.clearFields()
+        viewModel.clearInputFields()
     }
 
     LaunchedEffect(state.message) {

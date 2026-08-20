@@ -169,7 +169,8 @@ fun KidZoneNavGraph(
                             popUpTo(Route.Login.path) { inclusive = true }
                         }
                     },
-                    onNavigateToRegister = { navController.navigate(Route.Register.path) }
+                    onNavigateToRegister = { navController.navigate(Route.Register.path) },
+                    navController = navController
                 )
             }
 
