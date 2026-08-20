@@ -80,4 +80,19 @@ class MainViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * Wymusza natychmiastowe sprawdzenie statusu Regulaminu.
+     * Wywoływane np. po zamknięciu karty Intro, aby przejście było płynne.
+     */
+    fun triggerTosCheck() {
+        viewModelScope.launch {
+            val user = authRepository.currentUser.first()
+            if (user != null) {
+                val fullUser = authRepository.observeUser(user.id).first()
+                val needsTos = fullUser == null || fullUser.tosAcceptedAtMillis == 0L
+                _uiState.update { it.copy(showTosDialog = needsTos) }
+            }
+        }
+    }
 }

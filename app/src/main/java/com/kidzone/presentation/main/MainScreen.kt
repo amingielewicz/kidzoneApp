@@ -115,6 +115,7 @@ private const val LOCATION_REQUEST_MIN_INTERVAL_MS = 5_000L
 @Suppress("FunctionNaming", "LongMethod", "LongParameterList")
 @Composable
 fun MainScreen(
+    userId: String,
     onOpenPlaceDetails: (placeId: String, source: String?) -> Unit,
     onOpenAddPlace: () -> Unit,
     onOpenMyPlaces: () -> Unit,
@@ -140,8 +141,7 @@ fun MainScreen(
         context.getSharedPreferences(MAIN_UI_PREFS, Context.MODE_PRIVATE)
     }
     val networkStatus by rememberNetworkStatus()
-    val userId = state.userId
-    val introKey = remember(userId) { "home_intro_used_${userId ?: "guest"}" }
+    val introKey = remember(userId) { "home_intro_used_$userId" }
     
     var showHomeIntro by remember(introKey) {
         mutableStateOf(!prefs.getBoolean(introKey, false))
@@ -161,6 +161,9 @@ fun MainScreen(
     fun markHomeIntroUsed() {
         showHomeIntro = false
         prefs.edit().putBoolean(introKey, true).apply()
+        // Wymuszamy sprawdzenie TOS natychmiast po zamknięciu Intro,
+        // aby okno wyskoczyło bez zwłoki.
+        viewModel.triggerTosCheck()
     }
 
     fun openAddPlaceFromFab() {

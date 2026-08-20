@@ -209,6 +209,7 @@ fun KidZoneNavGraph(
                 route = Route.Main.path,
                 arguments = listOf(navArgument(Route.Main.ARG_USER_ID) { type = NavType.StringType })
             ) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString(Route.Main.ARG_USER_ID).orEmpty()
                 // Po pomyślnym `addPlace` (tryb create) NavGraph zapisuje
                 // współrzędne nowego miejsca w savedStateHandle tego wpisu –
                 // MainScreen je odczytuje i nawiguje na zakładkę Map +
@@ -231,6 +232,7 @@ fun KidZoneNavGraph(
                     .collectAsState()
 
                 MainScreen(
+                    userId = userId,
                     focusLatitude = focusLat,
                     focusLongitude = focusLng,
                     focusTab = focusTab,
