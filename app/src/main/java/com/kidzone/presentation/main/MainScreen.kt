@@ -159,10 +159,8 @@ fun MainScreen(
     val locationServiceEnabled = rememberLocationServiceEnabled(locationRefreshSignal)
 
     fun markHomeIntroUsed() {
-        if (showHomeIntro) {
-            showHomeIntro = false
-            prefs.edit().putBoolean(introKey, true).apply()
-        }
+        showHomeIntro = false
+        prefs.edit().putBoolean(introKey, true).apply()
     }
 
     fun openAddPlaceFromFab() {
