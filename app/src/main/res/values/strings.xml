@@ -206,6 +206,7 @@
     <string name="privacy_policy">Polityka prywatności</string>
     <string name="privacy_policy_acc">Politykę prywatności</string>
     <string name="privacy_policy_effective_date">Obowiązuje od: %1$s</string>
+    <string name="legal_full_version_link">Pełna wersja na stronie kidZone</string>
     <!-- Onboarding -->
     <string name="onboarding_title_1">Witaj w kidZone!</string>
     <string name="onboarding_desc_1">Znajdź najlepsze miejsca dla dzieci w Twojej okolicy. Place zabaw, parki, atrakcje \u2013 wszystko w jednym miejscu.</string>

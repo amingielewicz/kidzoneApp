@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
+import com.kidzone.utils.AppConfig
 
 private val TermsLinkRegex = Regex("""(https?://\S+|mailto:\S+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})""")
 private val LinkTrailingPunctuation = setOf('.', ',', ';', ':', ')', ']')
@@ -99,6 +100,8 @@ fun TermsOfServiceDialog(onDismiss: () -> Unit) {
 
                 SectionTitle2(stringResource(R.string.tos_section_9_title))
                 TermsText(stringResource(R.string.tos_section_9_body))
+
+                LegalDocumentLink(url = AppConfig.TERMS_OF_SERVICE_URL)
             }
         }
     )

@@ -205,6 +205,7 @@
     <string name="privacy_policy">Privacy policy</string>
     <string name="privacy_policy_acc">Privacy policy</string>
     <string name="privacy_policy_effective_date">Effective from: %1$s</string>
+    <string name="legal_full_version_link">Full version on the kidZone website</string>
     <!-- Onboarding -->
     <string name="onboarding_title_1">Welcome to kidZone!</string>
     <string name="onboarding_desc_1">Find the best places for children in your area. Playgrounds, parks, attractions \u2013 all in one place.</string>

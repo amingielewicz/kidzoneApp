@@ -198,6 +198,8 @@ fun PrivacyPolicyDialog(
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+
+                LegalDocumentLink(url = AppConfig.PRIVACY_POLICY_URL)
             }
         },
         confirmButton = {
