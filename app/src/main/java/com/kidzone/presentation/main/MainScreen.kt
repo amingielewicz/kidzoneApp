@@ -90,10 +90,13 @@ import com.kidzone.presentation.place.add.isLocationServiceEnabled
 import com.kidzone.presentation.place.list.PlaceListScreen
 import com.kidzone.presentation.profile.ProfileScreen
 import com.kidzone.presentation.ranking.RankingScreen
+import com.kidzone.utils.isUserFlagSet
+import com.kidzone.utils.setUserFlag
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
 
 private const val MAIN_UI_PREFS = "main_ui_prefs"
+private const val KEY_HOME_INTRO_USED = "home_intro_used"
 private const val KEY_ADD_PLACE_FAB_LABEL_USED = "add_place_fab_label_used"
 private const val LOCATION_REQUEST_INTERVAL_MS = 10_000L
 private const val LOCATION_REQUEST_MIN_INTERVAL_MS = 5_000L
@@ -141,10 +144,8 @@ fun MainScreen(
         context.getSharedPreferences(MAIN_UI_PREFS, Context.MODE_PRIVATE)
     }
     val networkStatus by rememberNetworkStatus()
-    val introKey = remember(userId) { "home_intro_used_$userId" }
-    
-    var showHomeIntro by remember(introKey) {
-        mutableStateOf(!prefs.getBoolean(introKey, false))
+    var showHomeIntro by remember(userId) {
+        mutableStateOf(!prefs.isUserFlagSet(KEY_HOME_INTRO_USED, userId))
     }
     var showAddPlaceFabLabel by remember {
         mutableStateOf(!prefs.getBoolean(KEY_ADD_PLACE_FAB_LABEL_USED, false))
@@ -160,10 +161,7 @@ fun MainScreen(
 
     fun markHomeIntroUsed() {
         showHomeIntro = false
-        prefs.edit().putBoolean(introKey, true).apply()
-        // Wymuszamy sprawdzenie TOS natychmiast po zamknięciu Intro,
-        // aby okno wyskoczyło bez zwłoki.
-        viewModel.triggerTosCheck()
+        prefs.setUserFlag(KEY_HOME_INTRO_USED, userId)
     }
 
     fun openAddPlaceFromFab() {
@@ -465,7 +463,9 @@ fun MainScreen(
         )
     }
 
-    if (state.showTosDialog && !showHomeIntro) {
+    // Intro jest tylko na zakładce Home; na pozostałych nie może wstrzymywać Regulaminu.
+    val isIntroVisible = showHomeIntro && (currentRoute == null || currentRoute == Route.Home.path)
+    if (state.showTosDialog && !isIntroVisible) {
         MandatoryTosDialog(
             onAccept = { viewModel.acceptTos() },
             isAccepting = state.isAcceptingTos

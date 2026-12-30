@@ -23,6 +23,8 @@ import com.kidzone.presentation.place.details.PlaceDetailsScreen
 import com.kidzone.presentation.place.myplaces.MyPlacesScreen
 import com.kidzone.presentation.review.myreviews.MyReviewsScreen
 import com.kidzone.presentation.splash.SplashScreen
+import com.kidzone.utils.isUserFlagSet
+import com.kidzone.utils.setUserFlag
 
 /**
  * Klucze sygnalizujące "po dodaniu miejsca skacz na Map i wycentruj kamerę".
@@ -35,6 +37,10 @@ private const val NEW_PLACE_LNG = "newPlaceLng"
 
 /** SharedPreferences klucz – czy user widzial onboarding. */
 private const val ONBOARDING_PREFS = "kidzone_onboarding"
+private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+
+/** Sygnał z [Route.Register] do [Route.Login]: konto utworzone, pokaż prośbę o weryfikację. */
+private const val REGISTRATION_SUCCESS = "registrationSuccess"
 
 /**
  * 🎯 Odpowiedzialności:
@@ -75,6 +81,13 @@ fun KidZoneNavGraph(
         context.getSharedPreferences(ONBOARDING_PREFS, android.content.Context.MODE_PRIVATE)
     }
 
+    fun startRouteFor(userId: String): String =
+        if (onboardingPrefs.isUserFlagSet(KEY_ONBOARDING_COMPLETED, userId)) {
+            Route.Main.create(userId)
+        } else {
+            Route.Onboarding.create(userId)
+        }
+
     SharedTransitionLayout {
         NavHost(
             navController = navController,
@@ -98,10 +111,7 @@ fun KidZoneNavGraph(
 
                         // Onboarding jest przypisany do użytkownika, aby przy testowaniu
                         // wielu kont na jednym urządzeniu każdy widział slajdy.
-                        val userOnboardingKey = "onboarding_completed_$userId"
-                        val onboardingDone = onboardingPrefs.getBoolean(userOnboardingKey, false)
-                        val destination = if (onboardingDone) Route.Main.create(userId) else Route.Onboarding.create(userId)
-                        navController.navigate(destination) {
+                        navController.navigate(startRouteFor(userId)) {
                             popUpTo(Route.Splash.path) { inclusive = true }
                         }
                         // Obsłuż deep link z push notification
@@ -159,18 +169,21 @@ fun KidZoneNavGraph(
                 MaintenanceScreen(message = remoteConfig.maintenanceMessage)
             }
 
-            composable(Route.Login.path) {
+            composable(Route.Login.path) { backStackEntry ->
+                val registrationSuccess by backStackEntry.savedStateHandle
+                    .getStateFlow(REGISTRATION_SUCCESS, false)
+                    .collectAsState()
                 LoginScreen(
                     onLoginSuccess = { userId ->
-                        val userOnboardingKey = "onboarding_completed_$userId"
-                        val onboardingDone = onboardingPrefs.getBoolean(userOnboardingKey, false)
-                        val destination = if (onboardingDone) Route.Main.create(userId) else Route.Onboarding.create(userId)
-                        navController.navigate(destination) {
+                        navController.navigate(startRouteFor(userId)) {
                             popUpTo(Route.Login.path) { inclusive = true }
                         }
                     },
                     onNavigateToRegister = { navController.navigate(Route.Register.path) },
-                    navController = navController
+                    registrationSuccess = registrationSuccess,
+                    onRegistrationSuccessShown = {
+                        backStackEntry.savedStateHandle[REGISTRATION_SUCCESS] = false
+                    }
                 )
             }
 
@@ -181,8 +194,8 @@ fun KidZoneNavGraph(
                         // i przekazujemy sygnał sukcesu przez SavedStateHandle.
                         navController.previousBackStackEntry
                             ?.savedStateHandle
-                            ?.set("registration_success", true)
-                        
+                            ?.set(REGISTRATION_SUCCESS, true)
+
                         navController.popBackStack()
                     },
                     onBack = { navController.popBackStack() }
@@ -196,8 +209,7 @@ fun KidZoneNavGraph(
                 val userId = backStackEntry.arguments?.getString(Route.Onboarding.ARG_USER_ID).orEmpty()
                 OnboardingScreen(
                     onComplete = {
-                        val userOnboardingKey = "onboarding_completed_$userId"
-                        onboardingPrefs.edit().putBoolean(userOnboardingKey, true).apply()
+                        onboardingPrefs.setUserFlag(KEY_ONBOARDING_COMPLETED, userId)
                         navController.navigate(Route.Main.create(userId)) {
                             popUpTo(Route.Onboarding.path) { inclusive = true }
                         }
@@ -263,13 +275,6 @@ fun KidZoneNavGraph(
                         }
                     },
                     onSignOut = {
-                        // Resetujemy flagi UI, aby nowy użytkownik na tym samym urządzeniu
-                        // również widział onboarding i intro.
-                        context.getSharedPreferences(ONBOARDING_PREFS, android.content.Context.MODE_PRIVATE)
-                            .edit().clear().apply()
-                        context.getSharedPreferences("main_ui_prefs", android.content.Context.MODE_PRIVATE)
-                            .edit().clear().apply()
-
                         navController.navigate(Route.Login.path) {
                             popUpTo(Route.Main.path) { inclusive = true }
                         }
@@ -385,13 +390,6 @@ fun KidZoneNavGraph(
                         navController.popBackStack(Route.Main.path, inclusive = false)
                     },
                     onSignOut = {
-                        // Resetujemy flagi UI, aby nowy użytkownik na tym samym urządzeniu
-                        // również widział onboarding i intro.
-                        context.getSharedPreferences(ONBOARDING_PREFS, android.content.Context.MODE_PRIVATE)
-                            .edit().clear().apply()
-                        context.getSharedPreferences("main_ui_prefs", android.content.Context.MODE_PRIVATE)
-                            .edit().clear().apply()
-
                         navController.navigate(Route.Login.path) {
                             popUpTo(Route.Main.path) { inclusive = true }
                         }

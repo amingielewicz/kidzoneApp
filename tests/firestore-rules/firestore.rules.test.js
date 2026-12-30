@@ -137,6 +137,53 @@ describe('places rules', () => {
   });
 });
 
+describe('account deletion rules', () => {
+  const place = {
+    ownerUserId: OWNER_UID,
+    averageRating: 4,
+    reviewsCount: 1,
+    photoUrls: ['https://example.com/a'],
+  };
+
+  it('lets the owner anonymize content and delete the account', async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user' });
+    await seed(`users/${OWNER_UID}/private/profile`, { userId: OWNER_UID });
+    await seed(`users/${OWNER_UID}/private/messaging`, { userId: OWNER_UID });
+    // Legacy place: a photo without a hash.
+    await seed('places/p1', place);
+    await seed('reviews/r1', { userId: OWNER_UID, placeId: 'p2', rating: 5, authorName: 'A' });
+    const db = authedDb(OWNER_UID);
+
+    await assertSucceeds(
+      db.doc('reviews/r1').update({ authorName: 'Inactive user', userId: '' })
+    );
+    await assertSucceeds(db.doc('places/p1').update({ ownerUserId: '' }));
+    await assertSucceeds(db.doc(`users/${OWNER_UID}/private/profile`).delete());
+    await assertSucceeds(db.doc(`users/${OWNER_UID}/private/messaging`).delete());
+    await assertSucceeds(db.doc(`users/${OWNER_UID}`).delete());
+  });
+
+  it('does not let a banned user reset the ban by deleting the account document', async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user', bannedUntilMillis: -1 });
+    await assertFails(authedDb(OWNER_UID).doc(`users/${OWNER_UID}`).delete());
+  });
+
+  it('rejects anonymizing with other changes or by someone else', async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user' });
+    await seed(`users/${OTHER_UID}`, { role: 'user' });
+    await seed('places/p1', place);
+
+    await assertFails(
+      authedDb(OWNER_UID).doc('places/p1').update({ ownerUserId: '', averageRating: 5 })
+    );
+    await assertFails(
+      authedDb(OWNER_UID).doc('places/p1').update({ ownerUserId: OTHER_UID })
+    );
+    await assertFails(authedDb(OTHER_UID).doc('places/p1').update({ ownerUserId: '' }));
+    await assertFails(authedDb(OTHER_UID).doc(`users/${OWNER_UID}`).delete());
+  });
+});
+
 describe('reviews rules', () => {
   it('allows creating review ONLY IF TOS is accepted', async () => {
     await seed('places/place-1', { ownerUserId: OTHER_UID });

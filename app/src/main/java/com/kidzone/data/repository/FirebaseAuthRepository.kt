@@ -592,6 +592,9 @@ class FirebaseAuthRepository @Inject constructor(
         performAccountDeletion(user)
 
         OpResult.success(Unit)
+    } catch (e: FirebaseAuthInvalidCredentialsException) {
+        // Niepoprawne hasło (reauth padł).
+        OpResult.failure(AuthException.InvalidCredentials)
     } catch (e: Exception) {
         Timber.e(e, "Account deletion failed")
         OpResult.failure(e)
@@ -608,6 +611,8 @@ class FirebaseAuthRepository @Inject constructor(
         performAccountDeletion(user)
 
         OpResult.success(Unit)
+    } catch (e: FirebaseAuthInvalidCredentialsException) {
+        OpResult.failure(AuthException.InvalidCredentials)
     } catch (e: Exception) {
         Timber.e(e, "Account deletion (Google) failed")
         OpResult.failure(e)

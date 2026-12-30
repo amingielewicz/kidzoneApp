@@ -1,6 +1,5 @@
 package com.kidzone.presentation.auth
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kidzone.R
@@ -21,7 +20,6 @@ import javax.inject.Inject
 
 private const val VERIFICATION_RESEND_COOLDOWN_SECONDS = 60
 private const val ONE_SECOND_DELAY_MS = 1000L
-private const val KEY_REGISTRATION_SUCCESS = "registration_success"
 
 /**
  * 🎯 Odpowiedzialności:
@@ -58,14 +56,13 @@ private const val KEY_REGISTRATION_SUCCESS = "registration_success"
  * - Deterministyczne zmiany stanu w odpowiedzi na błędy i sukcesy.
  *
  * 🧼 Lifecycle:
- * - Operacje wiązane with viewModelScope (anulowane automatycznie).
+ * - Operacje wiązane z viewModelScope (anulowane automatycznie).
  */
 @Suppress("TooManyFunctions")
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val prefetchService: DataPrefetchService,
-    private val savedStateHandle: SavedStateHandle
+    private val prefetchService: DataPrefetchService
 ) : ViewModel() {
 
     /**
@@ -104,19 +101,6 @@ class LoginViewModel @Inject constructor(
     /** Stan obserwowany przez ekran Compose. */
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
-    init {
-        // Sprawdź czy wróciliśmy z ekranu rejestracji z sukcesem
-        if (savedStateHandle.get<Boolean>(KEY_REGISTRATION_SUCCESS) == true) {
-            _uiState.update {
-                it.copy(
-                    message = UiText.StringResource(R.string.register_success_verify_email),
-                    isMessageError = false
-                )
-            }
-            savedStateHandle.remove<Boolean>(KEY_REGISTRATION_SUCCESS)
-        }
-    }
-
     /** Aktualizuje e-mail i czyści poprzedni komunikat formularza. */
     fun onEmailChange(value: String) {
         _uiState.update { it.copy(email = value, message = null) }
@@ -130,11 +114,6 @@ class LoginViewModel @Inject constructor(
     /** Czyści pola formularza e-mail i hasło (zachowuje komunikat). */
     fun clearInputFields() {
         _uiState.update { it.copy(email = "", password = "") }
-    }
-
-    /** Czyści cały formularz wraz z komunikatem. */
-    fun clearForm() {
-        _uiState.update { it.copy(email = "", password = "", message = null) }
     }
 
     /**

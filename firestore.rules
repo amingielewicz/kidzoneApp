@@ -97,6 +97,15 @@ service cloud.firestore {
         && request.resource.data.get('photoUrls', []).toSet().hasAll(resource.data.get('photoUrls', []).toSet());
     }
 
+    // Usuwanie konta: właściciel zrywa powiązanie z miejscem i nie zmienia nic więcej.
+    // Bez hasValidPhotoHashes(), bo starsze miejsca mają zdjęcia bez hashy.
+    function isAnonymizingOwnPlace() {
+      return isNotBanned()
+        && resource.data.ownerUserId == request.auth.uid
+        && request.resource.data.ownerUserId == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUserId']);
+    }
+
     // Validates a report for a place. Hardened in #356.
     function isValidPlaceReport() {
       return request.resource.data.keys().hasAll(['placeId', 'reporterId', 'createdAtMillis'])
@@ -262,7 +271,8 @@ service cloud.firestore {
         )
         || isAdmin();
 
-      allow delete: if isOwner(userId) || isAdmin();
+      // Zablokowany użytkownik nie może skasować dokumentu, bo założyłby go od nowa bez blokady.
+      allow delete: if (isOwner(userId) && isNotBanned()) || isAdmin();
 
       match /private/profile {
         allow read: if isOwner(userId) || isAdmin();
@@ -302,23 +312,23 @@ service cloud.firestore {
         && request.resource.data.reviewsCount == 0
         && hasValidPhotoHashes();
 
-      allow update: if hasValidPhotoHashes()
-        && (
+      allow update: if isAnonymizingOwnPlace()
+        || (hasValidPhotoHashes() && (
           isAdmin()
           || (
             isNotBanned()
             && (
               // Właściciel miejsca może zmieniać wszystko poza licznikami (w tym USUWAĆ zdjęcia)
-              // Dodatkowo pozwalamy właścicielowi na anonymizację (ownerUserId -> "")
-              (resource.data.ownerUserId == request.auth.uid && (
-                isNotUpdating(['averageRating', 'reviewsCount', 'ownerUserId'])
-                || (request.resource.data.ownerUserId == "" && isNotUpdating(['averageRating', 'reviewsCount']))
-              ))
+              (resource.data.ownerUserId == request.auth.uid && isNotUpdating([
+                'averageRating',
+                'reviewsCount',
+                'ownerUserId'
+              ]))
               // Osoby trzecie mogą tylko DODAWAC zdjęcia
               || isOnlyAddingPhotos()
             )
           )
-        );
+        ));
 
       allow delete: if isAdmin()
         || (
