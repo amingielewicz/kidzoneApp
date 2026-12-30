@@ -49,6 +49,7 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../services/firebase';
+import { getUserEmail } from '../services/userEmail';
 import { encodeGeohash } from '../services/geohash';
 import { callFunction } from '../services/cloudFunctions';
 import { Place, PLACE_CATEGORY_LABELS, PlaceCategory } from '../types';
@@ -215,9 +216,8 @@ export function PlacesPage() {
     // Fetch owner email
     if (place.ownerUserId) {
       getDoc(doc(db, 'users', place.ownerUserId))
-        .then((snap) => {
-          if (snap.exists()) setOwnerEmail(snap.data()?.email || '');
-        })
+        .then((snap) => getUserEmail(snap.id, snap.data()?.email))
+        .then(setOwnerEmail)
         .catch((e) => {
           console.warn('Failed to fetch owner email:', e);
         });
