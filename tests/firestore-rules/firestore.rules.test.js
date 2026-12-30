@@ -137,6 +137,39 @@ describe('places rules', () => {
   });
 });
 
+describe('reviews rules', () => {
+  it('allows creating review ONLY IF TOS is accepted', async () => {
+    await seed('places/place-1', { ownerUserId: OTHER_UID });
+    const db = authedDb(OWNER_UID);
+
+    // 1. Without TOS -> Fail
+    await assertFails(
+      db.doc('reviews/review-1').set({
+        userId: OWNER_UID,
+        placeId: 'place-1',
+        rating: 5,
+        photoUrls: [],
+        photoHashes: {},
+      })
+    );
+
+    // 2. With TOS -> Succeed
+    await seed(`users/${OWNER_UID}`, {
+      tosAcceptedAtMillis: TEST_TS
+    });
+
+    await assertSucceeds(
+      db.doc('reviews/review-1').set({
+        userId: OWNER_UID,
+        placeId: 'place-1',
+        rating: 5,
+        photoUrls: [],
+        photoHashes: {},
+      })
+    );
+  });
+});
+
 describe('account deletion rules', () => {
   const place = {
     ownerUserId: OWNER_UID,
@@ -181,38 +214,5 @@ describe('account deletion rules', () => {
     );
     await assertFails(authedDb(OTHER_UID).doc('places/p1').update({ ownerUserId: '' }));
     await assertFails(authedDb(OTHER_UID).doc(`users/${OWNER_UID}`).delete());
-  });
-});
-
-describe('reviews rules', () => {
-  it('allows creating review ONLY IF TOS is accepted', async () => {
-    await seed('places/place-1', { ownerUserId: OTHER_UID });
-    const db = authedDb(OWNER_UID);
-
-    // 1. Without TOS -> Fail
-    await assertFails(
-      db.doc('reviews/review-1').set({
-        userId: OWNER_UID,
-        placeId: 'place-1',
-        rating: 5,
-        photoUrls: [],
-        photoHashes: {},
-      })
-    );
-
-    // 2. With TOS -> Succeed
-    await seed(`users/${OWNER_UID}`, {
-      tosAcceptedAtMillis: TEST_TS
-    });
-
-    await assertSucceeds(
-      db.doc('reviews/review-1').set({
-        userId: OWNER_UID,
-        placeId: 'place-1',
-        rating: 5,
-        photoUrls: [],
-        photoHashes: {},
-      })
-    );
   });
 });
