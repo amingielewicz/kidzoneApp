@@ -44,7 +44,7 @@ jobs:
           node-version: 22
 
       - name: Install Firebase CLI
-        run: npm install -g firebase-tools
+        run: npm install -g firebase-tools@14.27.0 # v15+ wymaga nowszej Javy niż 21
 
       - name: Install test dependencies
         working-directory: tests/firestore-rules

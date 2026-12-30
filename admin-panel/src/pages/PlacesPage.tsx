@@ -49,6 +49,7 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../services/firebase';
+import { encodeGeohash } from '../services/geohash';
 import { callFunction } from '../services/cloudFunctions';
 import { Place, PLACE_CATEGORY_LABELS, PlaceCategory } from '../types';
 
@@ -227,13 +228,16 @@ export function PlacesPage() {
     if (!detailPlace) return;
     setSaving(true);
     try {
+      const latitude = parseFloat(editLat) || detailPlace.latitude;
+      const longitude = parseFloat(editLng) || detailPlace.longitude;
       const updates: any = {
         name: editName,
         address: editAddress,
         description: editDescription,
         category: editCategory,
-        latitude: parseFloat(editLat) || detailPlace.latitude,
-        longitude: parseFloat(editLng) || detailPlace.longitude,
+        latitude,
+        longitude,
+        geohash: encodeGeohash(latitude, longitude),
         amenities: editAmenities,
       };
       await updateDoc(doc(db, 'places', detailPlace.id), updates);

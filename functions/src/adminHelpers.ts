@@ -72,13 +72,42 @@ export function extractBearerToken(headers: HttpRequestHeaders): string | null {
   return token || null;
 }
 
-export function escapeHtml(text: string): string {
-  return text
+export function escapeHtml(text: unknown): string {
+  return String(text ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/** Zwraca adres tylko dla https, bo `photoUrl` w zgłoszeniu pochodzi od użytkownika. */
+export function safePhotoUrl(url: unknown): string {
+  return typeof url === "string" && url.startsWith("https://") ? url : "";
+}
+
+/** Średnia ocen zaokrąglona do 2 miejsc; 0 gdy brak opinii. */
+export function averageRating(ratings: unknown[]): number {
+  const valid = ratings.filter((r): r is number => typeof r === "number");
+  if (valid.length === 0) return 0;
+  return Math.round(valid.reduce((sum, r) => sum + r, 0) / valid.length * 100) / 100;
+}
+
+/**
+ * Pola dokumentu (miejsce lub opinia) po usunięciu zdjęcia. Reguły wymagają równej liczby
+ * wpisów w `photoUrls` i `photoHashes`, inaczej właściciel nie zapisze już żadnej zmiany.
+ * Stary format `photoHashes` (lista) zostaje bez zmian.
+ */
+export function removePhotoFields(data: Record<string, unknown>, photoUrl: string): Record<string, unknown> {
+  const urls = Array.isArray(data.photoUrls) ? data.photoUrls : [];
+  const updates: Record<string, unknown> = {photoUrls: urls.filter((u) => u !== photoUrl)};
+  for (const field of ["photoHashes", "photoUploadedBy"]) {
+    const value = data[field];
+    if (value && typeof value === "object" && !Array.isArray(value) && photoUrl in value) {
+      updates[field] = Object.fromEntries(Object.entries(value).filter(([url]) => url !== photoUrl));
+    }
+  }
+  return updates;
 }
 
 export function mapReason(reason: string): string {

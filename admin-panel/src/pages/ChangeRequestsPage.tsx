@@ -30,6 +30,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { collection, query, orderBy, getDocs, doc, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
+import { encodeGeohash } from '../services/geohash';
 import { PlaceChangeRequest, PLACE_CATEGORY_LABELS, PlaceCategory, ReportStatus } from '../types';
 
 function statusChip(status: string) {
@@ -209,6 +210,9 @@ export function ChangeRequestsPage() {
       const updates: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(request.changes)) {
         updates[key] = value;
+      }
+      if (typeof updates.latitude === 'number' && typeof updates.longitude === 'number') {
+        updates.geohash = encodeGeohash(updates.latitude, updates.longitude);
       }
       await updateDoc(placeRef, updates);
     }

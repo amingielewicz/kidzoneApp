@@ -1,11 +1,14 @@
 import {describe, expect, it} from "vitest";
 import {
+  averageRating,
   escapeHtml,
   extractBearerToken,
   mapPhotoReason,
   mapReason,
   mapReviewReason,
+  removePhotoFields,
   renderAdminResponse,
+  safePhotoUrl,
 } from "./adminHelpers";
 
 describe("adminHelpers", () => {
@@ -35,6 +38,41 @@ describe("adminHelpers", () => {
     expect(mapReviewReason("OFFENSIVE")).toBe("Obraźliwa treść [OFFENSIVE]");
     expect(mapPhotoReason("COPYRIGHT")).toBe("Narusza prawa autorskie [COPYRIGHT]");
     expect(mapReason("CUSTOM")).toBe("CUSTOM [CUSTOM]");
+  });
+
+  it("escapes non-string values without throwing", () => {
+    expect(escapeHtml(5)).toBe("5");
+    expect(escapeHtml(undefined)).toBe("");
+  });
+
+  it("accepts only https photo URLs", () => {
+    expect(safePhotoUrl("https://example.com/a.webp")).toBe("https://example.com/a.webp");
+    expect(safePhotoUrl("javascript:alert(1)")).toBe("");
+    expect(safePhotoUrl(undefined)).toBe("");
+  });
+
+  it("averages ratings to two decimals", () => {
+    expect(averageRating([5, 4, 4])).toBe(4.33);
+    expect(averageRating([])).toBe(0);
+  });
+
+  it("removes a photo together with its hash and uploader", () => {
+    const data = {
+      photoUrls: ["https://a", "https://b"],
+      photoHashes: {"https://a": "h1", "https://b": "h2"},
+      photoUploadedBy: {"https://a": "u1"},
+    };
+
+    expect(removePhotoFields(data, "https://a")).toEqual({
+      photoUrls: ["https://b"],
+      photoHashes: {"https://b": "h2"},
+      photoUploadedBy: {},
+    });
+  });
+
+  it("leaves the legacy photoHashes list untouched", () => {
+    expect(removePhotoFields({photoUrls: ["https://a"], photoHashes: ["h1"]}, "https://a"))
+      .toEqual({photoUrls: []});
   });
 
   it("renders escaped admin response HTML", () => {

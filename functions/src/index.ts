@@ -5,12 +5,15 @@ import {defineSecret} from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import * as nodemailer from "nodemailer";
 import {
+  averageRating,
   escapeHtml,
   extractBearerToken,
   mapPhotoReason,
   mapReason,
   mapReviewReason,
+  removePhotoFields,
   renderAdminResponse,
+  safePhotoUrl,
 } from "./adminHelpers";
 
 admin.initializeApp();
@@ -183,13 +186,37 @@ async function getPlaceName(placeId: string): Promise<string> {
   }
 }
 
+type UserContact = {
+  exists: boolean;
+  name: string;
+  email: string;
+  emailEnabled: boolean;
+};
+
+/**
+ * Dane kontaktowe użytkownika. Email i zgoda na maile są w `users/{uid}/private/profile`
+ * (reguły zabraniają ich w publicznym dokumencie); pola z `users/{uid}` to fallback dla starych kont.
+ */
+async function getUserContact(userId: string): Promise<UserContact> {
+  const userRef = db.collection("users").doc(userId);
+  const [userDoc, privateDoc] = await Promise.all([
+    userRef.get(),
+    userRef.collection("private").doc("profile").get(),
+  ]);
+  const userData = userDoc.data();
+  const privateData = privateDoc.data();
+  return {
+    exists: userDoc.exists,
+    name: userData?.name || "",
+    email: privateData?.email || userData?.email || "",
+    emailEnabled: (privateData?.emailNotificationsEnabled ?? userData?.emailNotificationsEnabled) !== false,
+  };
+}
+
 async function getUserInfo(userId: string): Promise<string> {
   try {
-    const doc = await db.collection("users").doc(userId).get();
-    if (!doc.exists) return `Nieznany [${userId}]`;
-    const data = doc.data();
-    const name = data?.name || "";
-    const email = data?.email || "";
+    const {exists, name, email} = await getUserContact(userId);
+    if (!exists) return `Nieznany [${userId}]`;
     if (name && email) return `${name} (${email}) [${userId}]`;
     if (name) return `${name} [${userId}]`;
     if (email) return `${email} [${userId}]`;
@@ -408,10 +435,10 @@ export const onPlaceReport = onDocumentCreated(
 
     const html = wrapInTemplate("Nowe zgłoszenie naruszenia", `
       <table>
-        <tr><td>Miejsce:</td><td>${placeInfo}</td></tr>
-        <tr><td>Powód:</td><td>${reason}</td></tr>
-        <tr><td>Komentarz:</td><td>${comment || "(brak)"}</td></tr>
-        <tr><td>Zgłaszający:</td><td>${reporterInfo}</td></tr>
+        <tr><td>Miejsce:</td><td>${escapeHtml(placeInfo)}</td></tr>
+        <tr><td>Powód:</td><td>${escapeHtml(reason)}</td></tr>
+        <tr><td>Komentarz:</td><td>${escapeHtml(comment || "(brak)")}</td></tr>
+        <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
       </table>
       <p><a class="btn" href="${firestoreUrl}">Otwórz w Firebase Console</a></p>
     `);
@@ -477,13 +504,13 @@ export const onPlaceChangeRequest = onDocumentCreated(
         "longitude": "Długość geo.",
         "address": "Adres",
       };
-      changesHtml += `<tr><td>${keyLabel[key] || key}:</td><td>${displayValue}</td></tr>`;
+      changesHtml += `<tr><td>${escapeHtml(keyLabel[key] || key)}:</td><td>${escapeHtml(displayValue)}</td></tr>`;
     }
 
     const html = wrapInTemplate(`${typeLabel}`, `
       <table>
-        <tr><td>Miejsce:</td><td>${placeInfo}</td></tr>
-        <tr><td>Zgłaszający:</td><td>${requesterInfo}</td></tr>
+        <tr><td>Miejsce:</td><td>${escapeHtml(placeInfo)}</td></tr>
+        <tr><td>Zgłaszający:</td><td>${escapeHtml(requesterInfo)}</td></tr>
       </table>
       <h3 style="color:#1976D2; margin-top:16px;">Proponowane zmiany:</h3>
       <table>
@@ -519,7 +546,7 @@ export const onUserCreated = onDocumentCreated(
     if (!data) return;
 
     const userName = data.name || "Użytkowniku";
-    const userEmail = data.email;
+    const userEmail = data.email || (await getUserContact(event.params.userId)).email;
     if (!userEmail) return;
 
     const transporter = nodemailer.createTransport({
@@ -528,7 +555,7 @@ export const onUserCreated = onDocumentCreated(
     });
 
     // Email powitalny do użytkownika
-    const welcomeHtml = wrapInTemplate(`Cześć, ${userName}!`, `
+    const welcomeHtml = wrapInTemplate(`Cześć, ${escapeHtml(userName)}!`, `
       <p>Dziękujemy za dołączenie do społeczności kidZone.</p>
       <p>Teraz możesz:</p>
       <ul>
@@ -549,8 +576,8 @@ export const onUserCreated = onDocumentCreated(
     // Powiadomienie do admina
     const adminHtml = wrapInTemplate("Nowa rejestracja", `
       <table>
-        <tr><td>Nazwa:</td><td>${userName}</td></tr>
-        <tr><td>Email:</td><td>${userEmail}</td></tr>
+        <tr><td>Nazwa:</td><td>${escapeHtml(userName)}</td></tr>
+        <tr><td>Email:</td><td>${escapeHtml(userEmail)}</td></tr>
         <tr><td>UID:</td><td>${event.params.userId}</td></tr>
       </table>
     `);
@@ -597,16 +624,16 @@ export const onReviewReport = onDocumentCreated(
 
     const html = wrapInTemplate("Zgłoszenie opinii", `
       <table>
-        <tr><td>Miejsce:</td><td>${placeInfo}</td></tr>
-        <tr><td>Autor opinii:</td><td>${reviewInfo.authorName}</td></tr>
+        <tr><td>Miejsce:</td><td>${escapeHtml(placeInfo)}</td></tr>
+        <tr><td>Autor opinii:</td><td>${escapeHtml(reviewInfo.authorName)}</td></tr>
         <tr><td>Ocena:</td><td>${stars} (${reviewInfo.rating}/5)</td></tr>
-        <tr><td>Treść opinii:</td><td>${reviewInfo.comment || "(brak)"}</td></tr>
+        <tr><td>Treść opinii:</td><td>${escapeHtml(reviewInfo.comment || "(brak)")}</td></tr>
       </table>
       <h3 style="color:#D32F2F; margin-top:16px;">Zgłoszenie:</h3>
       <table>
-        <tr><td>Powód:</td><td>${reason}</td></tr>
-        <tr><td>Komentarz:</td><td>${comment || "(brak)"}</td></tr>
-        <tr><td>Zgłaszający:</td><td>${reporterInfo}</td></tr>
+        <tr><td>Powód:</td><td>${escapeHtml(reason)}</td></tr>
+        <tr><td>Komentarz:</td><td>${escapeHtml(comment || "(brak)")}</td></tr>
+        <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
       </table>
       <p><a class="btn" href="${firestoreUrl}">Otwórz w Firebase Console</a></p>
     `);
@@ -637,7 +664,7 @@ export const onPhotoReport = onDocumentCreated(
     const data = event.data?.data();
     if (!data) return;
 
-    const photoUrl = data.photoUrl || "";
+    const photoUrl = escapeHtml(safePhotoUrl(data.photoUrl));
     const reporterId = data.reporterId || "";
     const reason = mapPhotoReason(data.reason || "");
     const comment = data.comment || "";
@@ -649,10 +676,9 @@ export const onPhotoReport = onDocumentCreated(
     const firestoreUrl =
       `https://console.firebase.google.com/project/${projectId}/firestore/data/photo_reports/${reportId}`;
 
-    // Deep link do Cloud Function HTTP endpoints dla akcji admina
-    const baseUrl = `https://us-central1-${projectId}.cloudfunctions.net`;
-    const deletePhotoUrl = `${baseUrl}/adminDeletePhoto?reportId=${reportId}`;
-    const dismissReportUrl = `${baseUrl}/adminDismissPhotoReport?reportId=${reportId}`;
+    // Endpointy admina wymagają nagłówka Authorization, więc link z maila zawsze zwracał 401.
+    // Akcje wykonuje się w panelu, w zakładce ze zgłoszeniami zdjęć.
+    const panelUrl = "https://kidzone-admin-panel.web.app/reports?tab=2";
 
     const html = wrapInTemplate("Zgłoszenie zdjęcia", `
       <div style="text-align:center; margin-bottom:16px;">
@@ -663,13 +689,12 @@ export const onPhotoReport = onDocumentCreated(
         <p style="font-size:12px; color:#999; margin-top:4px;">Kliknij miniaturkę, aby otworzyć w pełnym rozmiarze</p>
       </div>
       <table>
-        <tr><td>Powód:</td><td>${reason}</td></tr>
-        <tr><td>Komentarz:</td><td>${comment || "(brak)"}</td></tr>
-        <tr><td>Zgłaszający:</td><td>${reporterInfo}</td></tr>
+        <tr><td>Powód:</td><td>${escapeHtml(reason)}</td></tr>
+        <tr><td>Komentarz:</td><td>${escapeHtml(comment || "(brak)")}</td></tr>
+        <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
       </table>
       <div style="margin-top:20px; text-align:center;">
-        <a href="${deletePhotoUrl}" class="btn" style="background:#D32F2F; margin-right:8px;">Usuń zdjęcie</a>
-        <a href="${dismissReportUrl}" class="btn" style="background:#757575;">Odrzuć zgłoszenie</a>
+        <a href="${panelUrl}" class="btn">Otwórz panel admina</a>
       </div>
       <p style="margin-top:12px; text-align:center;">
         <a href="${firestoreUrl}" style="font-size:12px; color:#1976D2;">Otwórz w Firebase Console</a>
@@ -712,7 +737,7 @@ export const onUserDeleted = onDocumentDeleted(
 
     // Email do użytkownika
     if (userEmail) {
-      const farewellHtml = wrapInTemplate(`Żegnaj, ${userName}!`, `
+      const farewellHtml = wrapInTemplate(`Żegnaj, ${escapeHtml(userName)}!`, `
         <p>Twoje konto w kidZone zosta\u0142o pomy\u015Blnie usuni\u0119te.</p>
         <p>Co si\u0119 sta\u0142o z Twoimi danymi:</p>
         <ul>
@@ -734,8 +759,8 @@ export const onUserDeleted = onDocumentDeleted(
     // Powiadomienie do admina
     const adminHtml = wrapInTemplate("Użytkownik usunął konto", `
       <table>
-        <tr><td>Nazwa:</td><td>${userName}</td></tr>
-        <tr><td>Email:</td><td>${userEmail || "(brak)"}</td></tr>
+        <tr><td>Nazwa:</td><td>${escapeHtml(userName)}</td></tr>
+        <tr><td>Email:</td><td>${escapeHtml(userEmail || "(brak)")}</td></tr>
         <tr><td>UID:</td><td>${event.params.userId}</td></tr>
       </table>
     `);
@@ -806,6 +831,26 @@ export const updatePlaceStatsOnReviewCreate = onDocumentCreated(
     }
 
     console.log(`Place ${placeId} and User ${userId} stats updated after new review.`);
+  }
+);
+
+export const updatePlaceStatsOnReviewUpdate = onDocumentUpdated(
+  {document: "reviews/{reviewId}"},
+  async (event) => {
+    const before = event.data?.before?.data();
+    const after = event.data?.after?.data();
+    if (!before || !after || before.rating === after.rating || !after.placeId) return;
+
+    // Liczymy od nowa ze wszystkich opinii, więc ponowne dostarczenie zdarzenia nic nie psuje.
+    const placeRef = db.collection("places").doc(after.placeId);
+    const reviewsQuery = db.collection("reviews").where("placeId", "==", after.placeId).select("rating");
+    await db.runTransaction(async (tx) => {
+      const [placeSnap, reviewsSnap] = await Promise.all([tx.get(placeRef), tx.get(reviewsQuery)]);
+      if (!placeSnap.exists) return;
+      tx.update(placeRef, {averageRating: averageRating(reviewsSnap.docs.map((d) => d.data().rating))});
+    });
+
+    console.log(`Place ${after.placeId} rating recalculated after review edit.`);
   }
 );
 
@@ -916,13 +961,8 @@ export const adminDeleteReview = onRequest(
       const authorName = reviewData?.authorName || "Użytkowniku";
 
       // 2. Fetch user document to get email
-      let userEmail = "";
-      if (userId) {
-        const userDoc = await db.collection("users").doc(userId).get();
-        if (userDoc.exists) {
-          userEmail = userDoc.data()?.email || "";
-        }
-      }
+      const contact = userId ? await getUserContact(userId) : null;
+      const userEmail = contact?.email || "";
 
       // 3. Delete the review
       await db.collection("reviews").doc(reviewId).delete();
@@ -939,15 +979,7 @@ export const adminDeleteReview = onRequest(
       // 5. Send email to the review author
       if (userEmail) {
         // Check email opt-in
-        let emailEnabled = true;
-        if (userId) {
-          const userDoc2 = await db.collection("users").doc(userId).get();
-          if (userDoc2.exists) {
-            emailEnabled = userDoc2.data()?.emailNotificationsEnabled !== false;
-          }
-        }
-
-        if (!emailEnabled) {
+        if (!contact?.emailEnabled) {
           console.log(`Review deletion email skipped for ${userId} - opted out`);
         } else {
           const transporter = nodemailer.createTransport({
@@ -956,10 +988,10 @@ export const adminDeleteReview = onRequest(
           });
 
           const html = wrapInTemplate("Twoja opinia została usunięta", `
-            <p>Cześć, ${authorName}.</p>
+            <p>Cześć, ${escapeHtml(authorName)}.</p>
             <p>Twoja opinia w aplikacji kidZone została usunięta przez administratora.</p>
             <table>
-              <tr><td>Treść opinii:</td><td>${reviewComment}</td></tr>
+              <tr><td>Treść opinii:</td><td>${escapeHtml(reviewComment)}</td></tr>
               <tr><td>Ocena:</td><td>${"★".repeat(reviewRating)}${"☆".repeat(5 - reviewRating)} (${reviewRating}/5)</td></tr>
               <tr><td>Powód usunięcia:</td><td>${escapeHtml(reason)}</td></tr>
             </table>
@@ -1014,15 +1046,9 @@ export const adminDeletePlace = onRequest(
       const placeName = placeData?.name || "Bez nazwy";
 
       // 2. Pobierz email właściciela
-      let ownerEmail = "";
-      let ownerName = "Użytkowniku";
-      if (ownerUserId) {
-        const ownerDoc = await db.collection("users").doc(ownerUserId).get();
-        if (ownerDoc.exists) {
-          ownerEmail = ownerDoc.data()?.email || "";
-          ownerName = ownerDoc.data()?.name || "Użytkowniku";
-        }
-      }
+      const owner = ownerUserId ? await getUserContact(ownerUserId) : null;
+      const ownerEmail = owner?.email || "";
+      const ownerName = owner?.name || "Użytkowniku";
 
       // 3. Usuń dokument miejsca
       await db.collection("places").doc(placeId).delete();
@@ -1039,15 +1065,7 @@ export const adminDeletePlace = onRequest(
       let emailSent = false;
       if (ownerEmail) {
         // Check email opt-in
-        let emailEnabled = true;
-        if (ownerUserId) {
-          const ownerDocCheck = await db.collection("users").doc(ownerUserId).get();
-          if (ownerDocCheck.exists) {
-            emailEnabled = ownerDocCheck.data()?.emailNotificationsEnabled !== false;
-          }
-        }
-
-        if (!emailEnabled) {
+        if (!owner?.emailEnabled) {
           console.log(`Place deletion email skipped for ${ownerUserId} - opted out`);
         } else {
           const transporter = nodemailer.createTransport({
@@ -1056,10 +1074,10 @@ export const adminDeletePlace = onRequest(
           });
 
           const html = wrapInTemplate("Twoje miejsce zostało usunięte", `
-            <p>Cześć, ${ownerName}.</p>
-            <p>Twoje miejsce <strong>${placeName}</strong> w aplikacji kidZone zostało usunięte przez administratora.</p>
+            <p>Cześć, ${escapeHtml(ownerName)}.</p>
+            <p>Twoje miejsce <strong>${escapeHtml(placeName)}</strong> w aplikacji kidZone zostało usunięte przez administratora.</p>
             <table>
-              <tr><td>Nazwa miejsca:</td><td>${placeName}</td></tr>
+              <tr><td>Nazwa miejsca:</td><td>${escapeHtml(placeName)}</td></tr>
               <tr><td>Powód usunięcia:</td><td>${escapeHtml(reason)}</td></tr>
             </table>
             <p>Jeśli uważasz, że to pomyłka, skontaktuj się z nami odpowiadając na ten email.</p>
@@ -1138,10 +1156,7 @@ export const adminDeletePhoto = onRequest(
           .get();
         const batch = db.batch();
         reviewsSnap.docs.forEach((d) => {
-          const urls: string[] = d.data().photoUrls || [];
-          batch.update(d.ref, {
-            photoUrls: urls.filter((u: string) => u !== photoUrl),
-          });
+          batch.update(d.ref, removePhotoFields(d.data(), photoUrl));
         });
 
         // Szukaj w places
@@ -1149,10 +1164,7 @@ export const adminDeletePhoto = onRequest(
           .where("photoUrls", "array-contains", photoUrl)
           .get();
         placesSnap.docs.forEach((d) => {
-          const urls: string[] = d.data().photoUrls || [];
-          batch.update(d.ref, {
-            photoUrls: urls.filter((u: string) => u !== photoUrl),
-          });
+          batch.update(d.ref, removePhotoFields(d.data(), photoUrl));
           // Sprawdź kto uploadował to zdjęcie
           const uploadedBy: Record<string, string> = d.data().photoUploadedBy || {};
           if (uploadedBy[photoUrl]) {
@@ -1180,12 +1192,12 @@ export const adminDeletePhoto = onRequest(
       // 4. Wyślij email do osoby, która uploadowała zdjęcie
       let emailSent = false;
       if (uploaderUserId) {
-        const uploaderDoc = await db.collection("users").doc(uploaderUserId).get();
-        if (uploaderDoc.exists) {
-          const uploaderEmail = uploaderDoc.data()?.email || "";
-          const uploaderName = uploaderDoc.data()?.name || "Użytkowniku";
+        const uploader = await getUserContact(uploaderUserId);
+        if (uploader.exists) {
+          const uploaderEmail = uploader.email;
+          const uploaderName = uploader.name || "Użytkowniku";
           // Check email opt-in
-          const emailEnabled = uploaderDoc.data()?.emailNotificationsEnabled !== false; // default true
+          const emailEnabled = uploader.emailEnabled;
           if (uploaderEmail && emailEnabled) {
             const transporter = nodemailer.createTransport({
               service: "gmail",
@@ -1193,7 +1205,7 @@ export const adminDeletePhoto = onRequest(
             });
 
             const html = wrapInTemplate("Twoje zdjęcie zostało usunięte", `
-              <p>Cześć, ${uploaderName}.</p>
+              <p>Cześć, ${escapeHtml(uploaderName)}.</p>
               <p>Twoje zdjęcie w aplikacji kidZone zostało usunięte przez administratora.</p>
               <table>
                 <tr><td>Powód usunięcia:</td><td>${escapeHtml(reason)}</td></tr>
@@ -1721,109 +1733,6 @@ function getPlaceRankTitle(position: number, placeName: string): string {
 }
 
 
-// --- HTTP Endpoint: Jednorazowy backfill geohash na starych dokumentach places ---
-/**
- * Geohash backfill — przechodzi po wszystkich dokumentach w kolekcji `places`,
- * sprawdza czy pole `geohash` jest puste/brakujące, i oblicza je z lat/lng.
- *
- * Użycie: wywołaj raz przez URL:
- *   https://us-central1-{projectId}.cloudfunctions.net/backfillGeohash
- *
- * Po wykonaniu możesz usunąć tę funkcję z deploymentu.
- */
-export const backfillGeohash = onRequest(async (req, res) => {
-  const BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz";
-
-  function encodeGeohash(latitude: number, longitude: number, precision = 7): string {
-    let latMin = -90.0;
-    let latMax = 90.0;
-    let lngMin = -180.0;
-    let lngMax = 180.0;
-    let isLng = true;
-    let bit = 0;
-    let charIndex = 0;
-    let hash = "";
-
-    while (hash.length < precision) {
-      if (isLng) {
-        const mid = (lngMin + lngMax) / 2;
-        if (longitude >= mid) {
-          charIndex = charIndex | (1 << (4 - bit));
-          lngMin = mid;
-        } else {
-          lngMax = mid;
-        }
-      } else {
-        const mid = (latMin + latMax) / 2;
-        if (latitude >= mid) {
-          charIndex = charIndex | (1 << (4 - bit));
-          latMin = mid;
-        } else {
-          latMax = mid;
-        }
-      }
-      isLng = !isLng;
-      bit++;
-      if (bit === 5) {
-        hash += BASE32[charIndex];
-        bit = 0;
-        charIndex = 0;
-      }
-    }
-    return hash;
-  }
-
-  try {
-    const placesSnap = await db.collection("places").get();
-    let updated = 0;
-    let skipped = 0;
-
-    const batch = db.batch();
-    let batchCount = 0;
-
-    for (const doc of placesSnap.docs) {
-      const data = doc.data();
-      const existingGeohash = data.geohash || "";
-
-      if (existingGeohash) {
-        skipped++;
-        continue;
-      }
-
-      const lat = data.latitude;
-      const lng = data.longitude;
-
-      if (typeof lat !== "number" || typeof lng !== "number") {
-        skipped++;
-        continue;
-      }
-
-      const geohash = encodeGeohash(lat, lng);
-      batch.update(doc.ref, {geohash});
-      updated++;
-      batchCount++;
-
-      // Firestore batch limit = 500
-      if (batchCount >= 500) {
-        await batch.commit();
-        batchCount = 0;
-      }
-    }
-
-    if (batchCount > 0) {
-      await batch.commit();
-    }
-
-    const message = `Backfill complete. Updated: ${updated}, Skipped (already had geohash): ${skipped}, Total: ${placesSnap.size}`;
-    console.log(message);
-    res.status(200).send(renderAdminResponse("Backfill Geohash", message));
-  } catch (err) {
-    console.error("Backfill error:", err);
-    res.status(500).send(renderAdminResponse("Błąd", `Backfill failed: ${err}`));
-  }
-});
-
-
 // --- Trigger: admin zablokował użytkownika → push + email ---
 export const onUserBanned = onDocumentUpdated(
   {
@@ -1909,10 +1818,10 @@ export const onUserBanned = onDocumentUpdated(
       });
 
       const html = wrapInTemplate("Konto zablokowane", `
-        <p>Cześć, ${userName}.</p>
+        <p>Cześć, ${escapeHtml(userName)}.</p>
         <p>${banInfo}</p>
         <table>
-          <tr><td>Powód:</td><td>${banReason}</td></tr>
+          <tr><td>Powód:</td><td>${escapeHtml(banReason)}</td></tr>
         </table>
         <p>Jeśli uważasz, że to pomyłka, skontaktuj się z nami odpowiadając na ten email.</p>
       `);
@@ -1946,18 +1855,25 @@ export const adminDeleteUser = onRequest(
     }
 
     try {
-      const userDoc = await db.collection("users").doc(userId).get();
-      if (!userDoc.exists) {
+      const contact = await getUserContact(userId);
+      if (!contact.exists) {
         res.status(404).send(renderAdminResponse("Nie znaleziono", "Użytkownik nie istnieje."));
         return;
       }
 
-      const userData = userDoc.data();
-      const userName = userData?.name || "Użytkowniku";
-      const userEmail = userData?.email || "";
+      const userName = contact.name || "Użytkowniku";
+      const userEmail = contact.email;
 
-      // Usuń dokument użytkownika
-      await db.collection("users").doc(userId).delete();
+      // Najpierw konto Auth: gdyby zostało, aplikacja odtworzyłaby profil przy logowaniu (bez blokady).
+      try {
+        await admin.auth().deleteUser(userId);
+      } catch (authErr) {
+        // Konto mogło zniknąć przy poprzedniej, przerwanej próbie.
+        if ((authErr as {code?: string}).code !== "auth/user-not-found") throw authErr;
+      }
+
+      // Usuń dokument użytkownika razem z podkolekcją private (email, tokeny FCM)
+      await db.recursiveDelete(db.collection("users").doc(userId));
 
       // Log audit
       await logAudit(adminUid, "DELETE_USER", {
@@ -1968,10 +1884,10 @@ export const adminDeleteUser = onRequest(
       });
 
       // Wyślij email z powodem usunięcia
+      let emailSent = false;
       if (userEmail) {
         // Check email opt-in
-        const emailEnabled = userData?.emailNotificationsEnabled !== false; // default true
-        if (!emailEnabled) {
+        if (!contact.emailEnabled) {
           console.log(`User deletion email skipped for ${userId} - opted out`);
         } else {
           const transporter = nodemailer.createTransport({
@@ -1980,7 +1896,7 @@ export const adminDeleteUser = onRequest(
           });
 
           const html = wrapInTemplate("Konto usunięte", `
-            <p>Cześć, ${userName}.</p>
+            <p>Cześć, ${escapeHtml(userName)}.</p>
             <p>Twoje konto w kidZone zostało usunięte przez administratora.</p>
             <table>
               <tr><td>Powód:</td><td>${escapeHtml(reason)}</td></tr>
@@ -1994,10 +1910,11 @@ export const adminDeleteUser = onRequest(
             subject: "[kidZone] Twoje konto zostało usunięte",
             html,
           });
+          emailSent = true;
         }
       }
 
-      res.status(200).send(renderAdminResponse("Użytkownik usunięty", `Konto ${userName} zostało usunięte. Email z powodem wysłany.`));
+      res.status(200).send(renderAdminResponse("Użytkownik usunięty", `Konto ${userName} zostało usunięte. ${emailSent ? "Email z powodem wysłany." : "Email nie został wysłany."}`));
     } catch (err) {
       console.error("adminDeleteUser error:", err);
       res.status(500).send(renderAdminResponse("Błąd serwera", `${err}`));
@@ -2034,10 +1951,8 @@ export const adminDeletePhotoFromPlace = onRequest(
       const photoUploadedBy: Record<string, string> = placeData?.photoUploadedBy || {};
       const uploaderId = photoUploadedBy[photoUrl] || "";
 
-      // Usuń URL z listy photoUrls
-      const currentUrls: string[] = placeData?.photoUrls || [];
-      const updatedUrls = currentUrls.filter((u: string) => u !== photoUrl);
-      await db.collection("places").doc(placeId).update({photoUrls: updatedUrls});
+      // Usuń URL z photoUrls oraz powiązany hash i autora
+      await db.collection("places").doc(placeId).update(removePhotoFields(placeData || {}, photoUrl));
 
       // Usuń plik z Storage
       try {
@@ -2060,20 +1975,20 @@ export const adminDeletePhotoFromPlace = onRequest(
 
       // Wyślij email do uploadera
       if (uploaderId && uploaderId !== "admin") {
-        const userDoc = await db.collection("users").doc(uploaderId).get();
-        if (userDoc.exists) {
-          const userEmail = userDoc.data()?.email;
-          const userName = userDoc.data()?.name || "Użytkowniku";
+        const uploader = await getUserContact(uploaderId);
+        if (uploader.exists) {
+          const userEmail = uploader.email;
+          const userName = uploader.name || "Użytkowniku";
           // Check email opt-in
-          const emailEnabled = userDoc.data()?.emailNotificationsEnabled !== false; // default true
+          const emailEnabled = uploader.emailEnabled;
           if (userEmail && emailEnabled) {
             const transporter = nodemailer.createTransport({
               service: "gmail",
               auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
             });
             const html = wrapInTemplate("Zdjęcie usunięte", `
-              <p>Cześć, ${userName}.</p>
-              <p>Twoje zdjęcie dodane do miejsca <strong>${placeName}</strong> zostało usunięte przez administratora.</p>
+              <p>Cześć, ${escapeHtml(userName)}.</p>
+              <p>Twoje zdjęcie dodane do miejsca <strong>${escapeHtml(placeName)}</strong> zostało usunięte przez administratora.</p>
               <table>
                 <tr><td>Powód:</td><td>${escapeHtml(reason)}</td></tr>
               </table>
@@ -2124,8 +2039,14 @@ export const adminUpdateUserEmail = onRequest(
       // 1. Aktualizuj email w Firebase Auth
       await admin.auth().updateUser(userId, {email: newEmail});
 
-      // 2. Aktualizuj email w Firestore (sync)
-      await db.collection("users").doc(userId).update({email: newEmail});
+      // 2. Aktualizuj email w prywatnym profilu; publiczny dokument czyta każdy zalogowany
+      const userRef = db.collection("users").doc(userId);
+      await userRef.collection("private").doc("profile").set({
+        userId,
+        email: newEmail,
+        updatedAtMillis: Date.now(),
+      }, {merge: true});
+      await userRef.update({email: admin.firestore.FieldValue.delete()});
 
       // Log audit
       await logAudit(adminUid, "UPDATE_USER_EMAIL", {userId, newEmail});

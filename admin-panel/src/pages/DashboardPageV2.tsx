@@ -26,6 +26,7 @@ import NotificationsIcon from '@mui/icons-material/Notifications';
 import WarningIcon from '@mui/icons-material/Warning';
 import PhotoIcon from '@mui/icons-material/Photo';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import BlockIcon from '@mui/icons-material/Block';
 import NewReleasesIcon from '@mui/icons-material/NewReleases';
 import {
   collection,
@@ -74,6 +75,15 @@ interface RecentReport {
   createdAtMillis: number;
 }
 
+interface BlockedUser {
+  id: string;
+  name?: string;
+  email?: string;
+  avatarUrl?: string;
+  bannedUntilMillis: number;
+  banReason?: string;
+}
+
 const REASON_LABELS: Record<string, string> = {
   NOT_EXISTS: 'Nie istnieje / zamknięte',
   INAPPROPRIATE: 'Nieodpowiednia treść',
@@ -95,6 +105,41 @@ function formatDate(millis: number): string {
   });
 }
 
+function formatBanEnd(millis: number): string {
+  if (millis === -1) return 'Bezterminowo';
+  const date = new Date(millis).toLocaleString('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `Do: ${date} (pozostało ${formatRemainingTime(millis)})`;
+}
+
+function formatRemainingTime(millis: number): string {
+  const minutes = Math.ceil(Math.max(0, millis - Date.now()) / 60000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60);
+  if (days > 0) return `${days} ${days === 1 ? 'dzień' : 'dni'}`;
+  if (hours > 0) return `${hours} godz.`;
+  return `${minutes} min`;
+}
+
+/** Osobne zapytania, bo blokada bezterminowa ma wartość -1. */
+async function fetchBlockedUsers(): Promise<BlockedUser[]> {
+  const users = collection(db, 'users');
+  const [permanent, temporary] = await Promise.all([
+    getDocs(query(users, where('bannedUntilMillis', '==', -1))),
+    getDocs(
+      query(users, where('bannedUntilMillis', '>', Date.now()), orderBy('bannedUntilMillis')),
+    ),
+  ]);
+  return [...permanent.docs, ...temporary.docs].map(
+    (d) => ({ id: d.id, ...d.data() }) as BlockedUser,
+  );
+}
+
 export function DashboardPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -110,6 +155,7 @@ export function DashboardPage() {
   const [recentReviews, setRecentReviews] = useState<RecentReview[]>([]);
   const [recentReports, setRecentReports] = useState<RecentReport[]>([]);
   const [newReportsCount, setNewReportsCount] = useState(0);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
@@ -130,6 +176,13 @@ export function DashboardPage() {
       setRecentUsers(usersSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as RecentUser));
       setRecentPlaces(placesSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as RecentPlace));
       setRecentReviews(reviewsSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as RecentReview));
+
+      try {
+        setBlockedUsers(await fetchBlockedUsers());
+      } catch (blockedErr) {
+        console.error('Failed to fetch blocked users for dashboard:', blockedErr);
+        setBlockedUsers([]);
+      }
 
       let pendingReportsCount = 0;
       try {
@@ -259,9 +312,7 @@ export function DashboardPage() {
       label: 'Zgłoszenia oczekujące',
       value: stats.pendingReports,
       icon:
-        stats.pendingReports > 0 ? (
-          <ReportIcon sx={{ fontSize: 36, color: '#D32F2F' }} />
-        ) : null,
+        stats.pendingReports > 0 ? <ReportIcon sx={{ fontSize: 36, color: '#D32F2F' }} /> : null,
       border: stats.pendingReports > 0 ? '#D32F2F' : '#BDBDBD',
     },
   ];
@@ -295,6 +346,41 @@ export function DashboardPage() {
         ))}
       </Grid>
 
+      <Paper sx={{ p: 2, mb: 3 }}>
+        <Box display="flex" alignItems="center" gap={1} mb={2}>
+          <BlockIcon color="error" />
+          <Typography variant="h6" fontWeight={600}>
+            Zablokowani użytkownicy
+          </Typography>
+          <Chip label={blockedUsers.length} size="small" color="error" variant="outlined" />
+        </Box>
+        {blockedUsers.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            Brak aktualnie zablokowanych użytkowników.
+          </Typography>
+        ) : (
+          <List dense disablePadding>
+            {blockedUsers.map((u) => (
+              <ListItemButton
+                key={u.id}
+                onClick={() => navigate('/users')}
+                sx={{ borderRadius: 1, mb: 0.5 }}
+              >
+                <ListItemAvatar>
+                  <Avatar src={u.avatarUrl} sx={{ width: 32, height: 32, fontSize: 14 }}>
+                    {(u.name || u.email)?.charAt(0) || '?'}
+                  </Avatar>
+                </ListItemAvatar>
+                <ListItemText
+                  primary={u.name || u.email || 'Użytkownik'}
+                  secondary={`${u.banReason || 'Brak podanego powodu'} · ${formatBanEnd(u.bannedUntilMillis)}`}
+                />
+              </ListItemButton>
+            ))}
+          </List>
+        )}
+      </Paper>
+
       <Grid container spacing={3}>
         <Grid item xs={12} md={4}>
           <Paper sx={{ p: 2, overflow: 'hidden' }}>
@@ -312,7 +398,10 @@ export function DashboardPage() {
                       {u.name?.charAt(0) || '?'}
                     </Avatar>
                   </ListItemAvatar>
-                  <ListItemText primary={u.name || u.email} secondary={formatDate(u.createdAtMillis)} />
+                  <ListItemText
+                    primary={u.name || u.email}
+                    secondary={formatDate(u.createdAtMillis)}
+                  />
                 </ListItem>
               ))}
               {recentUsers.length === 0 && (
@@ -419,7 +508,11 @@ export function DashboardPage() {
                       width: 32,
                       height: 32,
                       bgcolor:
-                        r.type === 'place' ? '#ffebee' : r.type === 'review' ? '#fff3e0' : '#fce4ec',
+                        r.type === 'place'
+                          ? '#ffebee'
+                          : r.type === 'review'
+                            ? '#fff3e0'
+                            : '#fce4ec',
                     }}
                   >
                     {r.type === 'place' && <PlaceIcon sx={{ fontSize: 18, color: '#D32F2F' }} />}
@@ -431,7 +524,13 @@ export function DashboardPage() {
                   primary={
                     <Box display="flex" alignItems="center" gap={1}>
                       <Chip
-                        label={r.type === 'place' ? 'Miejsce' : r.type === 'review' ? 'Opinia' : 'Zdjęcie'}
+                        label={
+                          r.type === 'place'
+                            ? 'Miejsce'
+                            : r.type === 'review'
+                              ? 'Opinia'
+                              : 'Zdjęcie'
+                        }
                         size="small"
                         variant="outlined"
                       />
