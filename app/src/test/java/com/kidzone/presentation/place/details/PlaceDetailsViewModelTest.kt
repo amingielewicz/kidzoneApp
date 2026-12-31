@@ -126,7 +126,8 @@ class PlaceDetailsViewModelTest {
             viewModel.addPhotoToPlace(mockk())
             advanceUntilIdle()
 
-            assertEquals(R.string.error_save_photo, (viewModel.uiState.value.placePhotoError as UiText.StringResource).resId)
+            val error = viewModel.uiState.value.placePhotoError as UiText.StringResource
+            assertEquals(R.string.error_save_photo, error.resId)
             assertEquals(false, viewModel.uiState.value.isUploadingPlacePhoto)
         }
 
