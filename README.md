@@ -35,7 +35,7 @@ Karty miejsc korzystają ze wspólnego komponentu `CategoryBadge`, dzięki czemu
 | Komponent | Wersja |
 | --- | --- |
 | Android min SDK | 26 (Android 8.0) |
-| Android target SDK | 35 (Android 15) |
+| Android target SDK | 36 (Android 16) |
 | JDK | 17 |
 | Kotlin | 2.0.20 |
 | Android Gradle Plugin | 8.13.2 |
