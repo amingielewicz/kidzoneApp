@@ -31,7 +31,7 @@ class HomeSectionsTest {
 
         val sections = buildHomeSections(
             placesWithDistance = listOf(
-                newestFarther to 8.0,
+                newestFarther to 5.0,
                 olderCloser to 1.0,
                 outsideWindow to 0.5,
                 futurePlace to 0.2
@@ -43,6 +43,19 @@ class HomeSectionsTest {
             listOf("future-place", "newest-farther", "older-closer"),
             sections.recentlyAddedPlaces.map { it.place.id }
         )
+    }
+
+    @Test
+    fun `recently added section is empty when new places are farther than 5 km`() {
+        val nowMillis = 1_800_000_000_000L
+        val newButFar = TestFixtures.place(id = "new-but-far", createdAtMillis = nowMillis)
+
+        val sections = buildHomeSections(
+            placesWithDistance = listOf(newButFar to 5.1),
+            nowMillis = nowMillis
+        )
+
+        assertEquals(emptyList<String>(), sections.recentlyAddedPlaces.map { it.place.id })
     }
 
     @Test
@@ -89,6 +102,6 @@ class HomeSectionsTest {
             sections.nearbyPlaces.map { it.place.id }
         )
         assertEquals(listOf("lower-rated-near"), sections.topPlaces.map { it.place.id })
-        assertEquals(listOf("high-rated-far"), sections.recentlyAddedPlaces.map { it.place.id })
+        assertEquals(listOf("lower-rated-near"), sections.recentlyAddedPlaces.map { it.place.id })
     }
 }

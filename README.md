@@ -12,7 +12,8 @@ Społecznościowa aplikacja mobilna dla rodziców i opiekunów. Ułatwia odkrywa
 - dodawanie oraz edycja miejsc,
 - opinie, oceny i zdjęcia,
 - profile użytkowników, odznaki i rankingi,
-- zgłoszenia naruszeń oraz propozycje zmian,
+- zgłaszanie naruszeń, blokady użytkowników oraz obowiązkowa akceptacja Regulaminu,
+- propozycje zmian w danych miejsc,
 - powiadomienia push,
 - widget „Miejsca w pobliżu”,
 - tryb offline oparty na Room i WorkManager,
@@ -36,8 +37,8 @@ Karty miejsc korzystają ze wspólnego komponentu `CategoryBadge`, dzięki czemu
 | --- | --- |
 | Android min SDK | 26 (Android 8.0) |
 | Android target SDK | 36 (Android 16) |
-| JDK | 17 |
-| Kotlin | 2.0.20 |
+| JDK | 21 |
+| Kotlin | 2.1.0 |
 | Android Gradle Plugin | 8.13.2 |
 | Node.js dla Cloud Functions | 22 |
 

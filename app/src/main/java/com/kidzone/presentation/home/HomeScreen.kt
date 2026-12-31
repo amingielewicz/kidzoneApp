@@ -108,7 +108,6 @@ private const val DISTANCE_ROUNDING_STEP_METERS = 50
 private const val INTEGER_DISTANCE_THRESHOLD_KM = 100.0
 private const val EMPTY_NEARBY_ICON = "📍"
 private const val EMPTY_TOP_ICON = "★"
-private const val EMPTY_RECENT_ICON = "NEW"
 
 private data class HomePlaceItem(
     val place: Place,
@@ -311,19 +310,19 @@ fun HomeScreen(
                             )
                         }
 
-                        item {
-                            HomeSection(
-                                title = stringResource(R.string.home_recent_section_title),
-                                items = state.recentlyAddedPlaces.map {
-                                    HomePlaceItem(it.place, it.distanceKm, staleLocationAgeMinutes)
-                                },
-                                isLoading = state.isRecentlyAddedLoading,
-                                emptyMessage = stringResource(R.string.home_no_recent_nearby_places),
-                                emptyIcon = EMPTY_RECENT_ICON,
-                                onPlaceClick = { onOpenPlaceDetails(it, "recent") },
-                                animation = PlaceCardAnimation(sharedTransitionScope, animatedContentScope),
-                                keyPrefix = "recent"
-                            )
+                        // Bez nowości sekcji nie ma wcale, także w trakcie ładowania (inaczej by mignęła).
+                        if (state.recentlyAddedPlaces.isNotEmpty()) {
+                            item {
+                                HomeSection(
+                                    title = stringResource(R.string.home_recent_section_title),
+                                    items = state.recentlyAddedPlaces.map {
+                                        HomePlaceItem(it.place, it.distanceKm, staleLocationAgeMinutes)
+                                    },
+                                    onPlaceClick = { onOpenPlaceDetails(it, "recent") },
+                                    animation = PlaceCardAnimation(sharedTransitionScope, animatedContentScope),
+                                    keyPrefix = "recent"
+                                )
+                            }
                         }
                     }
                 }
@@ -601,11 +600,11 @@ private fun HomeLocationEmptyState(
 private fun HomeSection(
     title: String,
     items: List<HomePlaceItem>,
-    isLoading: Boolean,
-    emptyMessage: String,
     onPlaceClick: (placeId: String) -> Unit,
     animation: PlaceCardAnimation,
     keyPrefix: String,
+    isLoading: Boolean = false,
+    emptyMessage: String = "",
     emptyIcon: String? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
