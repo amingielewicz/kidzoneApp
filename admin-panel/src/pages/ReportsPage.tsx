@@ -35,6 +35,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import { collection, query, orderBy, getDocs, doc, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
+import { getUserEmail } from '../services/userEmail';
 import { callFunction } from '../services/cloudFunctions';
 import {
   PlaceReport,
@@ -249,7 +250,7 @@ export function ReportsPage() {
         : 'Miejsce usunięte';
       if (reporterDoc.exists()) {
         info.reporterName = reporterDoc.data()?.name || '';
-        info.reporterEmail = reporterDoc.data()?.email || '';
+        info.reporterEmail = await getUserEmail(reporterDoc.id, reporterDoc.data()?.email);
       }
     } catch (e) {
       console.warn('Failed to load place report details:', e);
@@ -279,7 +280,7 @@ export function ReportsPage() {
       }
       if (reporterDoc.exists()) {
         info.reporterName = reporterDoc.data()?.name || '';
-        info.reporterEmail = reporterDoc.data()?.email || '';
+        info.reporterEmail = await getUserEmail(reporterDoc.id, reporterDoc.data()?.email);
       }
     } catch (e) {
       console.warn('Failed to load review report details:', e);
@@ -294,7 +295,7 @@ export function ReportsPage() {
       const reporterDoc = await getDoc(doc(db, 'users', report.reporterId));
       if (reporterDoc.exists()) {
         info.reporterName = reporterDoc.data()?.name || '';
-        info.reporterEmail = reporterDoc.data()?.email || '';
+        info.reporterEmail = await getUserEmail(reporterDoc.id, reporterDoc.data()?.email);
       }
     } catch (e) {
       console.warn('Failed to load photo report details:', e);

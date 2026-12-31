@@ -113,6 +113,8 @@ service cloud.firestore {
         && request.resource.data.reporterId == request.auth.uid
         && request.resource.data.placeId is string
         && (request.resource.data.get('reason', null) == null || (request.resource.data.reason is string && request.resource.data.reason in [
+          'NOT_EXISTS',
+          'FALSE_DATA',
           'INCORRECT_INFORMATION',
           'CLOSED_OR_MISSING',
           'DUPLICATE',
@@ -159,6 +161,19 @@ service cloud.firestore {
         && request.resource.data.createdAtMillis is int;
     }
 
+    // Korekta lokalizacji: tylko współrzędne i adres, bo panel zapisuje `changes` wprost do miejsca.
+    function isValidLocationChange(changes) {
+      return changes.keys().hasAll(['latitude', 'longitude'])
+        && changes.keys().hasOnly(['latitude', 'longitude', 'address'])
+        && changes.latitude is number
+        && changes.latitude >= -90
+        && changes.latitude <= 90
+        && changes.longitude is number
+        && changes.longitude >= -180
+        && changes.longitude <= 180
+        && (!('address' in changes) || (changes.address is string && changes.address.size() <= 500));
+    }
+
     function isValidPlaceChangeRequest() {
       return request.resource.data.keys().hasAll([
           'placeId',
@@ -198,9 +213,13 @@ service cloud.firestore {
         && request.resource.data.comment.size() <= 1000
 
         && request.resource.data.type is string
-        && request.resource.data.type in [
-          'EDIT'
-        ]
+        && (
+          request.resource.data.type == 'EDIT'
+          || (
+            request.resource.data.type == 'LOCATION'
+            && isValidLocationChange(request.resource.data.changes)
+          )
+        )
 
         && request.resource.data.status is string
         && request.resource.data.status == 'pending'

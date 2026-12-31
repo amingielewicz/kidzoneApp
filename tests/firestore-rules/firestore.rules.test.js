@@ -137,6 +137,87 @@ describe('places rules', () => {
   });
 });
 
+describe('place reports and change requests rules', () => {
+  beforeEach(async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user', tosAcceptedAtMillis: TEST_TS });
+    await seed('places/place-1', { ownerUserId: OTHER_UID });
+  });
+
+  function report(reason) {
+    return {
+      placeId: 'place-1',
+      reporterId: OWNER_UID,
+      reason,
+      comment: '',
+      status: 'pending',
+      createdAtMillis: TEST_TS,
+    };
+  }
+
+  function changeRequest(type, changes) {
+    return {
+      placeId: 'place-1',
+      requesterId: OWNER_UID,
+      reporterId: OWNER_UID,
+      changes,
+      comment: '',
+      type,
+      createdAtMillis: TEST_TS,
+      status: 'pending',
+    };
+  }
+
+  // Reasons offered by PlaceDetailsScreen in the Android app.
+  it.each(['NOT_EXISTS', 'INAPPROPRIATE', 'DUPLICATE', 'FALSE_DATA', 'OTHER'])(
+    'accepts place report reason %s sent by the app',
+    async (reason) => {
+      const db = authedDb(OWNER_UID);
+      await assertSucceeds(db.doc('place_reports/r1').set(report(reason)));
+    }
+  );
+
+  it('rejects unknown place report reason', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(db.doc('place_reports/r1').set(report('HACK')));
+  });
+
+  it('accepts EDIT and LOCATION change requests', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertSucceeds(
+      db.doc('place_change_requests/c1').set(changeRequest('EDIT', { name: 'New' }))
+    );
+    await assertSucceeds(
+      db
+        .doc('place_change_requests/c2')
+        .set(changeRequest('LOCATION', { latitude: 52.2, longitude: 21, address: 'Warszawa' }))
+    );
+    await assertSucceeds(
+      db
+        .doc('place_change_requests/c3')
+        .set(changeRequest('LOCATION', { latitude: 52.2, longitude: 21 }))
+    );
+  });
+
+  it.each([
+    ['missing longitude', { latitude: 52.2 }],
+    ['latitude out of range', { latitude: 91, longitude: 21 }],
+    ['non-numeric latitude', { latitude: '52', longitude: 21 }],
+    ['extra field', { latitude: 52.2, longitude: 21, ownerUserId: OWNER_UID }],
+  ])('rejects LOCATION change request with %s', async (_name, changes) => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(
+      db.doc('place_change_requests/c1').set(changeRequest('LOCATION', changes))
+    );
+  });
+
+  it('rejects unknown change request type', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(
+      db.doc('place_change_requests/c1').set(changeRequest('DELETE', { name: 'x' }))
+    );
+  });
+});
+
 describe('reviews rules', () => {
   it('allows creating review ONLY IF TOS is accepted', async () => {
     await seed('places/place-1', { ownerUserId: OTHER_UID });

@@ -52,6 +52,7 @@ import {
   limit,
 } from 'firebase/firestore';
 import { db, auth } from '../services/firebase';
+import { getUserEmail } from '../services/userEmail';
 import { callFunction } from '../services/cloudFunctions';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { useAuth } from '../hooks/useAuth';
@@ -167,7 +168,12 @@ export function UsersPage() {
       const snap = await getDocs(
         query(collection(db, 'users'), orderBy('createdAtMillis', 'desc'), limit(500)),
       );
-      setUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppUser));
+      const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppUser);
+      setUsers(
+        await Promise.all(
+          loaded.map(async (u) => ({ ...u, email: await getUserEmail(u.id, u.email) })),
+        ),
+      );
     } catch (err) {
       console.error(err);
     } finally {
