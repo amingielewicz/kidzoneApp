@@ -90,13 +90,32 @@ import timber.log.Timber
  * 📤 Wyjście:
  * - Rozpoczęcie sesji Firebase i przekierowanie do głównej części aplikacji.
  */
+@Suppress("FunctionNaming", "LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun LoginScreen(
-    onLoginSuccess: () -> Unit,
+    onLoginSuccess: (userId: String) -> Unit,
     onNavigateToRegister: () -> Unit,
+    registrationSuccess: Boolean = false,
+    onRegistrationSuccessShown: () -> Unit = {},
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(registrationSuccess) {
+        if (registrationSuccess) {
+            viewModel.showInfoMessage(UiText.StringResource(R.string.register_success_verify_email))
+            onRegistrationSuccessShown()
+        }
+    }
+
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbarHostState.showSnackbar(it.asString(context))
+            viewModel.consumeMessage()
+        }
+    }
 
     // Lokalny stan UI - widoczność hasła. Nie należy do ViewModelu, bo to
     // czysto sprawa renderowania, niezależna od logiki auth.
@@ -106,10 +125,8 @@ fun LoginScreen(
 
     // Do uruchamiania Google Sign-In z poziomu UI (Credential Manager
     // wymaga Activity context).
-    val context = LocalContext.current
     val activity = context.findActivity()
     val coroutineScope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
     val networkStatus by rememberNetworkStatus()
     val isNetworkAvailable = networkStatus == NetworkStatus.AVAILABLE
     val connectionErrorMessage = stringResource(R.string.error_no_internet)
@@ -139,15 +156,7 @@ fun LoginScreen(
 
     // Po pomyślnym logowaniu - nawigacja na main.
     LaunchedEffect(state.isSignedIn) {
-        if (state.isSignedIn) onLoginSuccess()
-    }
-
-    LaunchedEffect(state.message, state.isMessageError) {
-        val message = state.message
-        if (message != null && state.isMessageError) {
-            snackbarHostState.showSnackbar(message.asString(context))
-            viewModel.consumeMessage()
-        }
+        if (state.isSignedIn) onLoginSuccess(state.userId.orEmpty())
     }
 
     // Kolory tła gradient są celowo oparte na #F5F8FB (jak SplashScreen) +
@@ -369,10 +378,15 @@ fun LoginScreen(
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(
                                 onClick = viewModel::resendVerificationEmail,
-                                enabled = !state.isLoading,
+                                enabled = !state.isLoading && state.resendCooldownSeconds == 0,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(stringResource(R.string.resend_verification_link))
+                                val text = if (state.resendCooldownSeconds > 0) {
+                                    stringResource(R.string.resend_verification_cooldown, state.resendCooldownSeconds)
+                                } else {
+                                    stringResource(R.string.resend_verification_link)
+                                }
+                                Text(text)
                             }
                         }
 
@@ -523,7 +537,12 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                     )
                     TextButton(
-                        onClick = onNavigateToRegister,
+                        onClick = {
+                            // Po powrocie z rejestracji formularz ma być pusty.
+                            // Nie czyścimy przy każdym wejściu, bo robi to też obrót ekranu.
+                            viewModel.clearInputFields()
+                            onNavigateToRegister()
+                        },
                         enabled = !state.isLoading
                     ) {
                         Text(

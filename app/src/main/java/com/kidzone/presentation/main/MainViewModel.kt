@@ -52,6 +52,9 @@ class MainViewModel @Inject constructor(
                     // dopóki nie zostanie on trwale zapisany.
                     if (_uiState.value.isAcceptingTos) return@collect
 
+                    // null oznacza, że profil jeszcze się nie wczytał (np. pusty cache po
+                    // zalogowaniu). Dokument powstaje przy logowaniu, więc czekamy na niego,
+                    // zamiast mignąć Regulaminem komuś, kto już go zaakceptował.
                     val needsTos = fullUser != null && fullUser.tosAcceptedAtMillis == 0L
                     _uiState.update { it.copy(showTosDialog = needsTos) }
                 }
