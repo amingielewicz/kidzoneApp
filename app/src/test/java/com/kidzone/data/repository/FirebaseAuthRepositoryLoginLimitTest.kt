@@ -76,7 +76,7 @@ class FirebaseAuthRepositoryLoginLimitTest {
 
         repeat(5) { assertEquals(AuthException.InvalidCredentials, signInError()) }
 
-        assertEquals(AuthException.TooManyAttempts, signInError(" A@B.pl"))
+        assertEquals(AuthException.TooManyLoginAttempts, signInError(" A@B.pl"))
         verify(exactly = 5) { firebaseAuth.signInWithEmailAndPassword(any(), any()) }
         assertEquals(AuthException.InvalidCredentials, signInError("other@b.pl"))
     }
@@ -104,7 +104,7 @@ class FirebaseAuthRepositoryLoginLimitTest {
     fun `lock ends after 15 minutes`() {
         repeat(5) { limiter.recordFailure(EMAIL, now = 1_000L) }
 
-        assertThrows<AuthException.TooManyAttempts> { limiter.check(EMAIL, now = 1_000L + 899_999L) }
+        assertThrows<AuthException.TooManyLoginAttempts> { limiter.check(EMAIL, now = 1_000L + 899_999L) }
         assertDoesNotThrow { limiter.check(EMAIL, now = 1_000L + 900_000L) }
     }
 
@@ -112,7 +112,7 @@ class FirebaseAuthRepositoryLoginLimitTest {
     fun `Firebase lock is not reported as a connection error`() = runTest {
         loginFailsWith(mockk<FirebaseTooManyRequestsException>(relaxed = true))
 
-        assertEquals(AuthException.TooManyAttempts, signInError())
+        assertEquals(AuthException.TooManyLoginAttempts, signInError())
     }
 
     private companion object {

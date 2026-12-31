@@ -41,6 +41,7 @@
     <string name="error_user_not_found">Account with this email does not exist</string>
     <string name="error_invalid_credentials">Invalid email or password</string>
     <string name="error_too_many_attempts">Too many attempts. Try again later, in 15 minutes at the earliest.</string>
+    <string name="error_too_many_login_attempts">Too many wrong passwords. Wait 15 minutes or tap “Forgot password” and set a new one. Then you can sign in right away.</string>
     <string name="error_email_already_in_use">Account with this email already exists</string>
     <string name="error_username_taken">This username is already taken. Choose another one.</string>
     <string name="error_weak_password">Password does not meet security requirements</string>
