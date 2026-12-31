@@ -38,6 +38,9 @@ sealed class AuthException(
     /** Usuwanie konta przez Google nie jest bezpośrednio wspierane w tym kanale. */
     data object AccountDeletionUnsupported : AuthException(R.string.error_delete_account_google_unsupported)
 
+    /** Wyczerpany limit prób logowania albo wysyłki e-maili. */
+    data object TooManyAttempts : AuthException(R.string.error_too_many_attempts)
+
     /** Brak Internetu, timeout, błąd po stronie Firebase. */
     data class Network(val networkCause: Throwable) : AuthException(R.string.error_network)
 

@@ -40,6 +40,7 @@
     <string name="change_password_action">Change password</string>
     <string name="error_user_not_found">Account with this email does not exist</string>
     <string name="error_invalid_credentials">Invalid email or password</string>
+    <string name="error_too_many_attempts">Too many attempts. Try again later, in 15 minutes at the earliest.</string>
     <string name="error_email_already_in_use">Account with this email already exists</string>
     <string name="error_username_taken">This username is already taken. Choose another one.</string>
     <string name="error_weak_password">Password does not meet security requirements</string>
@@ -68,6 +69,8 @@
     <string name="error_offline_sync">Could not save changes. Please check your internet connection.</string>
     <string name="report_photo">Report photo</string>
     <string name="delete_photo">Delete photo</string>
+    <string name="delete_photo_title">Delete photo?</string>
+    <string name="delete_photo_confirmation">The photo will be permanently deleted. Are you sure you want to continue?</string>
     <string name="pending_changes">Pending changes</string>
     <string name="login_validation_empty">Please fill in both email and password</string>
     <string name="forgot_password_hint">Enter email above to reset password</string>

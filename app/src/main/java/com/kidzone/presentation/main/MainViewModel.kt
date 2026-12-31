@@ -35,11 +35,14 @@ class MainViewModel @Inject constructor(
     data class UiState(
         val showTosDialog: Boolean = false,
         val isAcceptingTos: Boolean = false,
-        val isTosAccepted: Boolean = false,
+        val tosAcceptedAtMillis: Long = 0L,
+        val openedAtMillis: Long = 0L,
         val isAnalyticsConsentAnswered: Boolean = true
     ) {
         val showAnalyticsConsentDialog: Boolean
-            get() = isTosAccepted && !isAnalyticsConsentAnswered
+            get() = !isAnalyticsConsentAnswered &&
+                tosAcceptedAtMillis > 0L &&
+                openedAtMillis - tosAcceptedAtMillis >= ANALYTICS_QUESTION_DELAY_MS
     }
 
     private val _uiState = MutableStateFlow(UiState())
@@ -72,7 +75,7 @@ class MainViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             showTosDialog = needsTos,
-                            isTosAccepted = fullUser != null && !needsTos
+                            tosAcceptedAtMillis = fullUser?.tosAcceptedAtMillis ?: 0L
                         )
                     }
                 }
@@ -87,10 +90,19 @@ class MainViewModel @Inject constructor(
                 // Przy błędzie przywracamy dialog
                 _uiState.update { it.copy(showTosDialog = true, isAcceptingTos = false) }
             } else {
-                _uiState.update { it.copy(isAcceptingTos = false, isTosAccepted = true) }
+                _uiState.update { it.copy(isAcceptingTos = false) }
             }
         }
     }
 
+    /** Otwarcie aplikacji: o analitykę pytamy najwcześniej dzień po akceptacji Regulaminu. */
+    fun onAppOpened(now: Long = System.currentTimeMillis()) {
+        _uiState.update { it.copy(openedAtMillis = now) }
+    }
+
     fun answerAnalyticsConsent(granted: Boolean) = analyticsConsent.setGranted(granted)
+
+    private companion object {
+        const val ANALYTICS_QUESTION_DELAY_MS = 24 * 60 * 60 * 1000L
+    }
 }

@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -76,9 +77,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.kidzone.R
 import com.kidzone.presentation.profile.PrivacyPolicyDialog
 import com.kidzone.presentation.profile.TermsOfServiceDialog
-
-@Suppress("MagicNumber")
-private val RegisterBackgroundStartColor = Color(0xFFE3F2FD)
 
 /**
  * 🎯 Odpowiedzialności:
@@ -147,7 +145,7 @@ fun RegisterScreen(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            RegisterBackgroundStartColor,
+                            colorResource(R.color.register_background_start),
                             MaterialTheme.colorScheme.background
                         )
                     )
@@ -174,7 +172,7 @@ fun RegisterScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = colorResource(R.color.auth_card)
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {

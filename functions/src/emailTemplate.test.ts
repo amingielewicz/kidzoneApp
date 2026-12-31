@@ -38,8 +38,19 @@ describe("emailTemplate", () => {
 
   it("limits sends within an hour", () => {
     const now = 10_000_000;
-    expect(nextSendTimes(undefined, now, 2)).toEqual([now]);
-    expect(nextSendTimes([now - 2, now - 1], now, 2)).toBeNull();
-    expect(nextSendTimes([now - 3_600_001, now - 1], now, 2)).toEqual([now - 1, now]);
+    const limits = [{max: 2, minutes: 60}];
+    expect(nextSendTimes(undefined, now, limits)).toEqual([now]);
+    expect(nextSendTimes([now - 2, now - 1], now, limits)).toBeNull();
+    expect(nextSendTimes([now - 3_600_001, now - 1], now, limits)).toEqual([now - 1, now]);
+  });
+
+  it("applies the short and the daily limit together", () => {
+    const minute = 60_000;
+    const now = 10_000 * minute;
+    const limits = [{max: 2, minutes: 15}, {max: 3, minutes: 24 * 60}];
+    expect(nextSendTimes([now - 14 * minute, now - minute], now, limits)).toBeNull();
+    const spread = [now - 60 * minute, now - 20 * minute];
+    expect(nextSendTimes(spread, now, limits)).toEqual([...spread, now]);
+    expect(nextSendTimes([now - 90 * minute, ...spread], now, limits)).toBeNull();
   });
 });

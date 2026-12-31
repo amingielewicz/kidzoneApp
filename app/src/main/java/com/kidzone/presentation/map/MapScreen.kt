@@ -80,6 +80,7 @@ import coil.compose.AsyncImage
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapColorScheme
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
@@ -289,6 +290,8 @@ fun MapScreen(
                 viewModel.selectPlace(null)
             }
         ) {
+            MapEffect(Unit) { map -> map.setMapColorScheme(MapColorScheme.FOLLOW_SYSTEM) }
+
             val clusterManager = rememberClusterManager<PlaceClusterItem>()
             LaunchedEffect(clusterManager) {
                 clusterManager?.algorithm?.maxDistanceBetweenClusteredItems = CLUSTER_DISTANCE_DP

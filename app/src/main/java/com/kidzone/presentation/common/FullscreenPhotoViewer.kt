@@ -1,4 +1,4 @@
-@file:Suppress("FunctionNaming", "LongMethod", "LongParameterList")
+@file:Suppress("CyclomaticComplexMethod", "FunctionNaming", "LongMethod", "LongParameterList")
 
 package com.kidzone.presentation.common
 
@@ -102,6 +102,7 @@ fun FullscreenPhotoViewer(
         ) {
             // Track whether any page is zoomed – disable pager scroll when zoomed
             var isZoomed by remember { mutableStateOf(false) }
+            var photoToDelete by remember { mutableStateOf<String?>(null) }
 
             val pagerState = rememberPagerState(
                 initialPage = initialIndex.coerceIn(0, photoUrls.lastIndex),
@@ -183,10 +184,7 @@ fun FullscreenPhotoViewer(
 
                     if (currentAction == FullscreenPhotoAction.DELETE && onDeletePhoto != null) {
                         IconButton(
-                            onClick = {
-                                onDeletePhoto(currentPhotoUrl)
-                                onDismiss()
-                            },
+                            onClick = { photoToDelete = currentPhotoUrl },
                             modifier = Modifier
                                 .size(VIEWER_ACTION_BUTTON_SIZE_LARGE)
                                 .background(
@@ -203,6 +201,19 @@ fun FullscreenPhotoViewer(
                         }
                     }
                 }
+            }
+
+            photoToDelete?.let { url ->
+                DeleteConfirmationDialog(
+                    title = stringResource(R.string.delete_photo_title),
+                    message = stringResource(R.string.delete_photo_confirmation),
+                    onConfirm = {
+                        photoToDelete = null
+                        onDeletePhoto?.invoke(url)
+                        onDismiss()
+                    },
+                    onDismiss = { photoToDelete = null }
+                )
             }
 
             // Page indicator (bottom-center)

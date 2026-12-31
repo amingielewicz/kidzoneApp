@@ -53,6 +53,7 @@ import { AppUser } from '../types';
 import { isBanned } from '../utils/bans';
 import { deleteAndVerify } from '../utils/deletion';
 import { compareValues, formatDate, formatDateTime, SortDir } from '../utils/format';
+import { UserFacingError } from '../utils/userFacingError';
 import { BanDialog } from './users/BanDialog';
 import { EditUserDialog } from './users/EditUserDialog';
 
@@ -168,7 +169,12 @@ export default function UsersPage() {
       confirmLabel: 'Wyślij',
       errorText: 'Nie udało się wysłać wiadomości. Spróbuj ponownie.',
       action: async () => {
-        await sendPasswordReset(email);
+        await sendPasswordReset(email).catch((err) => {
+          if (err?.code === 'functions/resource-exhausted') {
+            throw new UserFacingError('Za dużo resetów hasła. Spróbuj później.');
+          }
+          throw err;
+        });
         showSuccess('Wiadomość wysłana.');
       },
     });

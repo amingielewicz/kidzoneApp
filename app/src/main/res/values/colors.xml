@@ -11,4 +11,7 @@
          jak tlo Compose SplashScreen (#F5F8FB) zeby przejscie miedzy systemowym
          splashem a Compose splashem bylo plynne, bez "klatki bieli". -->
     <color name="splash_background">#F5F8FB</color>
+    <color name="auth_background_end">#FFFFFF</color>
+    <color name="register_background_start">#E3F2FD</color>
+    <color name="auth_card">#FAFAFA</color>
 </resources>

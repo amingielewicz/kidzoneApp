@@ -35,6 +35,7 @@ class FirebaseAuthRepositoryAvatarTest {
         },
         database = mockk(),
         authEmailSender = mockk(),
+        loginAttemptLimiter = mockk(),
         imageCompressor = compressor,
         appContext = mockk(),
         externalScope = CoroutineScope(Job())
