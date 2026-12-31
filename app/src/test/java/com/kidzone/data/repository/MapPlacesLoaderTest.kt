@@ -41,7 +41,7 @@ class MapPlacesLoaderTest {
 
         assertTrue(ids.containsAll(warsaw.map { it.id }), "brakuje Warszawy")
         assertTrue("szczecin" in ids, "brakuje Szczecina")
-        assertTrue(ids.count { it.startsWith("lodz") } >= MapPlacesLoader.CELL_LIMIT)
+        assertEquals(lodz.size, ids.count { it.startsWith("lodz") })
         assertEquals(ids.size, ids.distinct().size)
     }
 
