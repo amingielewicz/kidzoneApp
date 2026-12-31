@@ -290,7 +290,7 @@ fun MapScreen(
             }
         ) {
             val clusterManager = rememberClusterManager<PlaceClusterItem>()
-            remember(clusterManager) {
+            LaunchedEffect(clusterManager) {
                 clusterManager?.algorithm?.maxDistanceBetweenClusteredItems = CLUSTER_DISTANCE_DP
             }
             val clusterRenderer = rememberPlaceClusterRenderer(
