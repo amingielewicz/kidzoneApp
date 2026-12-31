@@ -23,6 +23,8 @@ google-services.json
 .firebase/
 firebase-debug.log
 firebase-debug.*.log
+# Eksport emulatora zawiera hasła kont testowych jawnym tekstem.
+firebase-data/
 firebase-fixes-backup.patch
 service-account.json
 
@@ -34,6 +36,8 @@ app/release/
 # Node
 node_modules/
 npm-debug.log
+/package-lock.json
+/output/
 tools/firestore-seed/output/
 tools/firestore-seed/output-*/
 
@@ -45,3 +49,7 @@ skills-lock.json
 *.swp
 *.bak
 *.tmp
+
+# AI tools
+.artifacts/
+.claude/settings.local.json

@@ -44,9 +44,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          ADMIN_NAME: ${{ secrets.ADMIN_NAME }}
         run: |
           missing=0
-          for secret_name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD GOOGLE_SERVICES_JSON MAPS_API_KEY; do
+          for secret_name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD GOOGLE_SERVICES_JSON MAPS_API_KEY ADMIN_NAME; do
             if [ -z "${!secret_name}" ]; then
               echo "::error::$secret_name is not configured. Add it in GitHub repository secrets."
               missing=1
@@ -83,6 +84,7 @@ jobs:
         run: ./gradlew bundleRelease
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          ADMIN_NAME: ${{ secrets.ADMIN_NAME }}
           KEYSTORE_PATH: ${{ runner.temp }}/keystore/kidzone-release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
