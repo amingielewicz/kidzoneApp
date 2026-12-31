@@ -51,10 +51,10 @@ import {
   deleteField,
   limit,
 } from 'firebase/firestore';
-import { db, auth } from '../services/firebase';
+import { db } from '../services/firebase';
 import { getUserEmail } from '../services/userEmail';
 import { callFunction } from '../services/cloudFunctions';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordReset } from '../services/passwordReset';
 import { useAuth } from '../hooks/useAuth';
 import { AppUser } from '../types';
 
@@ -319,7 +319,7 @@ export function UsersPage() {
     closeMenu();
     if (!user.email) return;
     try {
-      await sendPasswordResetEmail(auth, user.email);
+      await sendPasswordReset(user.email);
       setSnackbarMsg(`Email z resetem hasła wysłany do ${user.email}`);
     } catch (err) {
       console.error('Failed to send password reset:', err);

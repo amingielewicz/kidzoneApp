@@ -4,6 +4,7 @@ import {HttpsError, onCall, onRequest} from "firebase-functions/v2/https";
 import {defineSecret} from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import * as nodemailer from "nodemailer";
+import {createHash} from "node:crypto";
 import {
   averageRating,
   escapeHtml,
@@ -17,6 +18,7 @@ import {
   safePhotoUrl,
   waitUntil,
 } from "./adminHelpers";
+import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, wrapInTemplate} from "./emailTemplate";
 
 admin.initializeApp();
 
@@ -134,49 +136,14 @@ const gmailEmail = defineSecret("GMAIL_EMAIL");
 const gmailPassword = defineSecret("GMAIL_PASSWORD");
 const adminEmail = defineSecret("ADMIN_EMAIL");
 
-// --- HTML Email Template ---
-function wrapInTemplate(title: string, body: string): string {
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    body { margin: 0; padding: 0; background: #f5f8fb; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; margin-top: 24px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-    .header { background: linear-gradient(135deg, #1976D2, #42A5F5); padding: 24px; text-align: center; }
-    .header h1 { color: #ffffff; margin: 0; font-size: 24px; }
-    .header p { color: rgba(255,255,255,0.85); margin: 4px 0 0; font-size: 14px; }
-    .body { padding: 24px; }
-    .body h2 { color: #1976D2; margin-top: 0; font-size: 20px; }
-    .body table { width: 100%; border-collapse: collapse; }
-    .body table td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
-    .body table td:first-child { font-weight: 600; color: #555; white-space: nowrap; width: 140px; }
-    .body ul { padding-left: 20px; }
-    .body li { margin-bottom: 6px; color: #333; }
-    .footer { padding: 16px 24px; background: #f5f8fb; text-align: center; font-size: 12px; color: #999; }
-    .btn { display: inline-block; padding: 10px 20px; background: #1976D2; color: #fff !important; text-decoration: none; border-radius: 6px; margin-top: 12px; font-weight: 600; }
-    pre { background: #f5f8fb; padding: 12px; border-radius: 6px; font-size: 13px; overflow-x: auto; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1>kidZone</h1>
-      <p>Mapa miejsc przyjaznych dzieciom</p>
-    </div>
-    <div class="body">
-      <h2>${title}</h2>
-      ${body}
-    </div>
-    <div class="footer">
-      Ten email został wysłany automatycznie przez system kidZone.
-    </div>
-  </div>
-</body>
-</html>`;
-}
-
 // --- Helpers ---
+
+/** Przycisk do panelu i mały link do Firebase Console w e-mailach do administratora. */
+function adminButtons(firestoreUrl: string, panelUrl = "https://kidzone-admin-panel.web.app/"): string {
+  return emailButton(panelUrl, "Otwórz panel admina") +
+    "<p style=\"margin:0 0 16px;text-align:center;font-size:13px;\">" +
+    `<a href="${escapeHtml(firestoreUrl)}" style="color:#1565C0;">Otwórz w Firebase Console</a></p>`;
+}
 
 async function getPlaceName(placeId: string): Promise<string> {
   try {
@@ -286,6 +253,88 @@ export const submitContactMessage = onCall(
   }
 );
 
+const AUTH_EMAILS_PER_ADDRESS = 5;
+const AUTH_EMAILS_PER_IP = 30;
+const RECENT_LOGIN_SECONDS = 5 * 60;
+
+/** Liczy wysyłki w `email_limits`; klucz jest skrótem, żeby nie zapisywać adresu ani IP. */
+async function reserveAuthEmail(key: string, maxPerHour: number): Promise<void> {
+  const ref = db.collection("email_limits").doc(createHash("sha256").update(key).digest("hex"));
+  const allowed = await db.runTransaction(async (tx) => {
+    const now = Date.now();
+    const times = nextSendTimes((await tx.get(ref)).data()?.sentAtMillis, now, maxPerHour);
+    if (!times) return false;
+    tx.set(ref, {sentAtMillis: times, updatedAtMillis: now});
+    return true;
+  });
+  if (!allowed) throw new HttpsError("resource-exhausted", "Za dużo wiadomości. Spróbuj później.");
+}
+
+/**
+ * 🎯 Cel: E-maile logowania (weryfikacja, reset hasła, zmiana adresu) w szacie kidZone.
+ * ⚡ Wyzwalacz (Trigger): Callable Function (onCall).
+ * 📥 Wejście: { type: "verify" | "reset" | "change", language: "pl" | "en", email?: string }.
+ * ✅ Efekty uboczne: Wysyłka e-maila, licznik w `email_limits`.
+ * 🛡️ Bezpieczeństwo: "verify" i "change" wymagają zalogowania, a "change" także świeżego logowania.
+ * "reset" jest publiczny, więc nie zdradza, czy konto istnieje. Limity na adres i na IP.
+ * Gdy funkcja zawiedzie, klient wysyła standardowy e-mail Firebase.
+ */
+export const sendAuthEmail = onCall(
+  {secrets: [gmailEmail, gmailPassword]},
+  async (request) => {
+    const type = request.data?.type as AuthEmailType;
+    if (!["verify", "reset", "change"].includes(type)) {
+      throw new HttpsError("invalid-argument", "Nieznany rodzaj wiadomości.");
+    }
+    const language: EmailLanguage = request.data?.language === "en" ? "en" : "pl";
+    const requested = String(request.data?.email || "").trim();
+    const accountEmail = type === "reset" ? requested : String(request.auth?.token.email || "");
+    const recipient = type === "verify" ? accountEmail : requested;
+
+    if (type !== "reset" && !request.auth) {
+      throw new HttpsError("unauthenticated", "Wymagane logowanie.");
+    }
+    if (!accountEmail || recipient.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(recipient)) {
+      throw new HttpsError("invalid-argument", "Nieprawidłowy adres e-mail.");
+    }
+    if (type === "change" && Date.now() / 1000 - (request.auth?.token.auth_time || 0) > RECENT_LOGIN_SECONDS) {
+      throw new HttpsError("failed-precondition", "Wymagane ponowne logowanie.");
+    }
+
+    await reserveAuthEmail(`ip:${request.rawRequest.ip}`, AUTH_EMAILS_PER_IP);
+    await reserveAuthEmail(`${type}:${recipient.toLowerCase()}`, AUTH_EMAILS_PER_ADDRESS);
+
+    let link: string;
+    let name: string;
+    try {
+      name = (await admin.auth().getUserByEmail(accountEmail)).displayName || "";
+      if (type === "verify") {
+        link = await admin.auth().generateEmailVerificationLink(accountEmail);
+      } else if (type === "reset") {
+        link = await admin.auth().generatePasswordResetLink(accountEmail);
+      } else {
+        link = await admin.auth().generateVerifyAndChangeEmailLink(accountEmail, recipient);
+      }
+    } catch (err) {
+      const code = (err as {code?: string}).code;
+      if (type === "reset" && code === "auth/user-not-found") return {sent: true};
+      console.error(`sendAuthEmail: ${type} link failed`, code);
+      throw new HttpsError("internal", "Nie udało się przygotować wiadomości.");
+    }
+
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
+    });
+    await transporter.sendMail({
+      from: `kidZone <${gmailEmail.value()}>`,
+      to: recipient,
+      ...authEmail(type, language, name, link),
+    });
+    return {sent: true};
+  }
+);
+
 // --- Trigger: formularz kontaktowy ---
 export const onContactMessage = onDocumentCreated(
   {
@@ -317,7 +366,7 @@ export const onContactMessage = onDocumentCreated(
       </table>
       <h3 style="color:#1976D2; margin-top:16px;">Wiadomość:</h3>
       <p style="white-space:pre-wrap;">${escapeHtml(message)}</p>
-      <p><a class="btn" href="${firestoreUrl}">Otwórz w Firebase Console</a></p>
+      ${adminButtons(firestoreUrl)}
     `);
 
     try {
@@ -442,7 +491,7 @@ export const onPlaceReport = onDocumentCreated(
         <tr><td>Komentarz:</td><td>${escapeHtml(comment || "(brak)")}</td></tr>
         <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
       </table>
-      <p><a class="btn" href="${firestoreUrl}">Otwórz w Firebase Console</a></p>
+      ${adminButtons(firestoreUrl)}
     `);
 
     const transporter = nodemailer.createTransport({
@@ -518,7 +567,7 @@ export const onPlaceChangeRequest = onDocumentCreated(
       <table>
         ${changesHtml}
       </table>
-      <p><a class="btn" href="${firestoreUrl}">Otwórz w Firebase Console</a></p>
+      ${adminButtons(firestoreUrl)}
     `);
 
     const transporter = nodemailer.createTransport({
@@ -637,7 +686,7 @@ export const onReviewReport = onDocumentCreated(
         <tr><td>Komentarz:</td><td>${escapeHtml(comment || "(brak)")}</td></tr>
         <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
       </table>
-      <p><a class="btn" href="${firestoreUrl}">Otwórz w Firebase Console</a></p>
+      ${adminButtons(firestoreUrl)}
     `);
 
     const transporter = nodemailer.createTransport({
@@ -695,12 +744,7 @@ export const onPhotoReport = onDocumentCreated(
         <tr><td>Komentarz:</td><td>${escapeHtml(comment || "(brak)")}</td></tr>
         <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
       </table>
-      <div style="margin-top:20px; text-align:center;">
-        <a href="${panelUrl}" class="btn">Otwórz panel admina</a>
-      </div>
-      <p style="margin-top:12px; text-align:center;">
-        <a href="${firestoreUrl}" style="font-size:12px; color:#1976D2;">Otwórz w Firebase Console</a>
-      </p>
+      ${adminButtons(firestoreUrl, panelUrl)}
     `);
 
     const transporter = nodemailer.createTransport({
@@ -2189,6 +2233,7 @@ export const checkRateLimit = onRequest(
  * - Usuwanie wygasłych blokad użytkowników (bans).
  * - Usuwanie osieroconych zdjęć z Firebase Storage.
  * - Czyszczenie starych, odrzuconych raportów (>90 dni).
+ * - Czyszczenie liczników e-maili logowania (>24 h).
  *
  * ✅ Gwarancje: Idempotentność (bezpieczne do wielokrotnego uruchomienia).
  */
@@ -2307,6 +2352,19 @@ export const dailyCleanup = onSchedule(
       }
     } catch (err) {
       console.error("dailyCleanup: stale reports error:", err);
+    }
+
+    // ─── 4. Liczniki e-maili logowania (>24 h) ───────────────────────────
+    try {
+      const staleLimits = await db.collection("email_limits")
+        .where("updatedAtMillis", "<", Date.now() - 24 * 60 * 60 * 1000)
+        .limit(500)
+        .get();
+      const batch = db.batch();
+      staleLimits.docs.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    } catch (err) {
+      console.error("dailyCleanup: email limits error:", err);
     }
 
     console.log("dailyCleanup: completed", results);

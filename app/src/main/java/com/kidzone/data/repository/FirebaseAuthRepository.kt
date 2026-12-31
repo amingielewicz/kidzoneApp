@@ -18,6 +18,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
 import com.kidzone.data.local.KidZoneDatabase
 import com.kidzone.data.local.UserEntity
+import com.kidzone.data.remote.AuthEmailSender
 import com.kidzone.data.remote.FirestoreCollections
 import com.kidzone.data.remote.dto.UserDto
 import com.kidzone.data.remote.dto.UserPrivateDto
@@ -84,13 +85,14 @@ private const val TOKEN_REMOVAL_TIMEOUT_MS = 3_000L
  * 🧼 Lifecycle:
  * - AuthStateListener jest automatycznie czyszczony przy zakończeniu subskrypcji Flow.
  */
-@Suppress("LargeClass")
+@Suppress("LargeClass", "LongParameterList")
 @Singleton
 class FirebaseAuthRepository @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
     private val firebaseStorage: FirebaseStorage,
     private val database: KidZoneDatabase,
+    private val authEmailSender: AuthEmailSender,
     @ApplicationContext private val appContext: Context,
     @ApplicationScope private val externalScope: kotlinx.coroutines.CoroutineScope
 ) : AuthRepository {
@@ -199,7 +201,7 @@ class FirebaseAuthRepository @Inject constructor(
             // Google Sign-In jest zwolniony (email zweryfikowany z natury).
             if (!firebaseUser.canUseAppSession()) {
                 // Wyślij ponownie link weryfikacyjny (na wypadek gdyby stary wygasł)
-                runCatching { firebaseUser.sendEmailVerification().await() }
+                runCatching { authEmailSender.sendVerification(firebaseUser) }
                 // Wyloguj – nie pozwól na dostęp do apki
                 signOutAndClearLocalSessionState()
                 throw AuthException.EmailNotVerified
@@ -265,7 +267,7 @@ class FirebaseAuthRepository @Inject constructor(
 
             // Wyślij email weryfikacyjny – link do potwierdzenia konta.
             // Nie blokujemy rejestracji jeśli się nie uda (best-effort).
-            runCatching { firebaseUser.sendEmailVerification().await() }
+            runCatching { authEmailSender.sendVerification(firebaseUser) }
 
             userDto.toDomain(privateDto)
         } catch (e: Throwable) {
@@ -298,15 +300,15 @@ class FirebaseAuthRepository @Inject constructor(
     }
 
     override suspend fun sendPasswordResetEmail(email: String): OpResult<Unit> = runFirebase {
-        firebaseAuth.sendPasswordResetEmail(email).await()
+        authEmailSender.sendPasswordReset(email)
     }
 
     override suspend fun resendVerificationEmail(email: String, password: String): OpResult<Unit> = runFirebase {
-        // Logujemy tymczasowo żeby mieć dostęp do FirebaseUser (sendEmailVerification wymaga zalogowania)
+        // Logujemy tymczasowo żeby mieć dostęp do FirebaseUser (wysyłka weryfikacji wymaga zalogowania)
         val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
         val user = result.user
             ?: error("Could not sign in to send verification")
-        user.sendEmailVerification().await()
+        authEmailSender.sendVerification(user)
         // Wyloguj z powrotem – user nie powinien mieć sesji bez weryfikacji
         signOutAndClearLocalSessionState()
     }
@@ -561,12 +563,12 @@ class FirebaseAuthRepository @Inject constructor(
         val credential = EmailAuthProvider.getCredential(email, currentPassword)
         user.reauthenticate(credential).await()
 
-        // verifyBeforeUpdateEmail (zamiast deprecated updateEmail):
+        // Link potwierdzający zamiast deprecated updateEmail:
         //  - wysyła link weryfikacyjny na NOWY adres,
         //  - zmiana w Auth zachodzi dopiero po kliknięciu linku przez usera,
         //  - działa nawet z włączoną "Email enumeration protection".
         // UI musi wprost zakomunikować, że jeszcze NIE jest zmienione.
-        user.verifyBeforeUpdateEmail(newEmail).await()
+        authEmailSender.sendEmailChange(user, newEmail)
         OpResult.success(Unit)
     } catch (e: FirebaseAuthInvalidCredentialsException) {
         // Może być: zły aktualny password (reauth) albo niepoprawny format newEmail.
