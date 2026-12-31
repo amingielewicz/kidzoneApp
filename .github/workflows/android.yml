@@ -11,16 +11,10 @@ on:
       - 'gradle.properties'
       - 'CONTRIBUTING.md'
       - '.github/workflows/**'
+  # Bez filtra paths: lint-build-test jest wymagany na main, a pominięty workflow
+  # nie zgłasza wyniku i blokuje PR (np. zmieniający tylko functions/ lub dokumentację).
   pull_request:
     branches: [main]
-    paths:
-      - 'app/**'
-      - 'gradle/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'CONTRIBUTING.md'
-      - '.github/workflows/**'
 
 permissions:
   contents: read
