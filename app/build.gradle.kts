@@ -38,12 +38,12 @@ fun resolveSecret(key: String): String =
 
 android {
     namespace = "com.kidzone"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.kidzone"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
 
         versionCode = providers.exec {
             commandLine("git", "rev-list", "--count", "HEAD")
@@ -184,6 +184,17 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+// -------------------------------------------------------------------------
+// App Bundle
+// -------------------------------------------------------------------------
+
+    bundle {
+        // Język zmienia się w aplikacji, więc Google Play musi dostarczyć wszystkie tłumaczenia.
+        language {
+            enableSplit = false
         }
     }
 
