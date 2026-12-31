@@ -208,15 +208,48 @@ class PlaceListViewModelTest {
         }
 
         @Test
-        fun `ADDED_BY_ME filters out places owned by other users`() = runTest {
+        fun `ADDED_BY_ME asks for own places instead of paging through all of them`() = runTest {
+            val old = TestFixtures.place(id = "old", ownerUserId = "user-1", createdAtMillis = 1L)
+            coEvery { placeRepository.syncPlacesByOwner("user-1") } returns OpResult.success(listOf(old))
+            coEvery {
+                placeRepository.getPlacesPage(any(), any(), any(), any())
+            } returns OpResult.success(PagedResult(samplePlaces, "cursor-1"))
             viewModel = createAndObserve()
             advanceUntilIdle()
 
             viewModel.onSortOrderChange(PlaceListViewModel.SortOrder.ADDED_BY_ME)
             advanceUntilIdle()
 
-            val places = (viewModel.uiState.value.screenState as ScreenState.Content).data
-            assertEquals(listOf("p3", "p1"), places.map { it.id })
+            val state = viewModel.uiState.value
+            assertEquals(listOf("old"), (state.screenState as ScreenState.Content).data.map { it.id })
+            assertFalse(state.hasMore)
+            coVerify(exactly = 1) { placeRepository.getPlacesPage(any(), any(), any(), any()) }
+        }
+
+        @Test
+        fun `ADDED_BY_ME without own places is empty and stops loading`() = runTest {
+            coEvery { placeRepository.syncPlacesByOwner("user-1") } returns OpResult.success(emptyList())
+            viewModel = createAndObserve()
+            advanceUntilIdle()
+
+            viewModel.onSortOrderChange(PlaceListViewModel.SortOrder.ADDED_BY_ME)
+            advanceUntilIdle()
+
+            assertEquals(ScreenState.Empty, viewModel.uiState.value.screenState)
+            assertFalse(viewModel.uiState.value.isRefreshing)
+        }
+
+        @Test
+        fun `leaving ADDED_BY_ME loads everyone's places again`() = runTest {
+            coEvery { placeRepository.syncPlacesByOwner("user-1") } returns OpResult.success(emptyList())
+            viewModel = createAndObserve()
+            viewModel.onSortOrderChange(PlaceListViewModel.SortOrder.ADDED_BY_ME)
+            advanceUntilIdle()
+
+            viewModel.onSortOrderChange(PlaceListViewModel.SortOrder.RECENTLY_ADDED)
+            advanceUntilIdle()
+
+            assertEquals(4, (viewModel.uiState.value.screenState as ScreenState.Content).data.size)
         }
 
         @Test
@@ -393,6 +426,56 @@ class PlaceListViewModelTest {
             val ids = places.map { it.id }
             assertEquals(ids.distinct(), ids)
             assertEquals(setOf("p1", "p2", "p3", "p4", "p5"), ids.toSet())
+        }
+
+        @Test
+        fun `filter searches further pages before showing an empty list`() = runTest {
+            val match = TestFixtures.place(id = "match", amenities = setOf(Amenity.CHANGING_TABLE))
+            coEvery {
+                placeRepository.getPlacesPage(any(), null, any(), any())
+            } returns OpResult.success(PagedResult(samplePlaces, "cursor-1"))
+            coEvery {
+                placeRepository.getPlacesPage(any(), "cursor-1", any(), any())
+            } returns OpResult.success(PagedResult(listOf(match), null))
+            viewModel = createAndObserve()
+            advanceUntilIdle()
+
+            viewModel.onAmenityToggled(Amenity.CHANGING_TABLE)
+            advanceUntilIdle()
+
+            val places = (viewModel.uiState.value.screenState as ScreenState.Content).data
+            assertEquals(listOf("match"), places.map { it.id })
+        }
+
+        @Test
+        fun `loading icon disappears when the server does not answer`() = runTest {
+            coEvery {
+                placeRepository.getPlacesPage(any(), any(), any(), any())
+            } coAnswers { kotlinx.coroutines.awaitCancellation() }
+
+            viewModel = createAndObserve()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isRefreshing)
+            assertTrue(viewModel.uiState.value.screenState is ScreenState.Error)
+        }
+
+        @Test
+        fun `loadMore gives up when the next page does not answer`() = runTest {
+            coEvery {
+                placeRepository.getPlacesPage(any(), null, any(), any())
+            } returns OpResult.success(PagedResult(samplePlaces, "cursor-1"))
+            coEvery {
+                placeRepository.getPlacesPage(any(), "cursor-1", any(), any())
+            } coAnswers { kotlinx.coroutines.awaitCancellation() }
+            viewModel = createAndObserve()
+            advanceUntilIdle()
+
+            viewModel.loadMore()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isLoadingMore)
+            assertFalse(viewModel.uiState.value.hasMore)
         }
 
         @Test

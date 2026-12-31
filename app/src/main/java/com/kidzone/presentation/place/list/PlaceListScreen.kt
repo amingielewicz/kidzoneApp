@@ -18,6 +18,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -448,19 +451,25 @@ private fun EmptyListState(
     val canClearFilters = state.searchQuery.isNotBlank() ||
             state.selectedCategory != null ||
             state.selectedAmenities.isNotEmpty()
-    EmptyState(
-        icon = Icons.Filled.Search,
-        title = emptyTitleFor(state),
-        message = emptyMessageFor(state),
-        action = if (canClearFilters) {
-            EmptyStateAction(
-                label = stringResource(R.string.clear_filters),
-                onClick = onClear
-            )
-        } else {
-            null
-        }
-    )
+    // Bez przewijania gest „pociągnij, aby odświeżyć” nie działa na pustej liście.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        EmptyState(
+            icon = Icons.Filled.Search,
+            title = emptyTitleFor(state),
+            message = emptyMessageFor(state),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            action = if (canClearFilters) {
+                EmptyStateAction(
+                    label = stringResource(R.string.clear_filters),
+                    onClick = onClear
+                )
+            } else {
+                null
+            }
+        )
+    }
 }
 
 @Composable
