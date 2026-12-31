@@ -109,6 +109,7 @@ users/{uid}/private/*
 ```
 
 - [ ] e-mail i dane profilu usunięte,
+- [ ] po kilku–kilkunastu sekundach przychodzi jeden e-mail z potwierdzeniem usunięcia,
 - [ ] ustawienia prywatne usunięte,
 - [ ] tokeny FCM usunięte lub unieważnione,
 - [ ] brak dokumentów pozwalających zidentyfikować użytkownika,
