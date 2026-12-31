@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Lock
@@ -52,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -172,6 +175,7 @@ fun ProfileScreen(
     val user by viewModel.user.collectAsState()
     val profileState by viewModel.profileState.collectAsState()
     val ui by viewModel.uiState.collectAsState()
+    val analyticsConsentGranted by viewModel.analyticsConsentGranted.collectAsState()
 
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
@@ -240,6 +244,8 @@ fun ProfileScreen(
                     onDeleteAccount = viewModel::openDeleteAccount,
                     onTermsOfService = viewModel::openTermsOfService,
                     onPrivacyPolicy = viewModel::openPrivacyPolicy,
+                    analyticsEnabled = analyticsConsentGranted == true,
+                    onAnalyticsChange = viewModel::setAnalyticsConsent,
                     onContact = viewModel::openContact,
                     onNotificationPrefs = viewModel::openNotificationPrefs,
                     selectedLanguage = ui.selectedLanguage,
@@ -404,6 +410,8 @@ private fun ProfileContent(
     onDeleteAccount: () -> Unit,
     onTermsOfService: () -> Unit,
     onPrivacyPolicy: () -> Unit,
+    analyticsEnabled: Boolean,
+    onAnalyticsChange: (Boolean) -> Unit,
     onContact: () -> Unit,
     onNotificationPrefs: () -> Unit,
     selectedLanguage: AppLanguage,
@@ -464,6 +472,8 @@ private fun ProfileContent(
             SettingsCard(
                 onTermsOfService = onTermsOfService,
                 onPrivacyPolicy = onPrivacyPolicy,
+                analyticsEnabled = analyticsEnabled,
+                onAnalyticsChange = onAnalyticsChange,
                 onContact = onContact,
                 onNotificationPrefs = onNotificationPrefs,
                 selectedLanguage = selectedLanguage,
@@ -1123,6 +1133,8 @@ private fun AccountSecurityCard(
 private fun SettingsCard(
     onTermsOfService: () -> Unit,
     onPrivacyPolicy: () -> Unit,
+    analyticsEnabled: Boolean,
+    onAnalyticsChange: (Boolean) -> Unit,
     onContact: () -> Unit,
     onNotificationPrefs: () -> Unit,
     selectedLanguage: AppLanguage,
@@ -1154,6 +1166,8 @@ private fun SettingsCard(
             label = stringResource(R.string.privacy_policy),
             onClick = onPrivacyPolicy,
         )
+
+        AnalyticsConsentRow(checked = analyticsEnabled, onCheckedChange = onAnalyticsChange)
 
         ProfileNavRow(
             icon = Icons.Filled.Email,
@@ -1535,6 +1549,40 @@ private fun languageFlag(
     AppLanguage.SYSTEM -> "🌐"
     AppLanguage.POLISH -> "🇵🇱"
     AppLanguage.ENGLISH -> "🇬🇧"
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun AnalyticsConsentRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = KidZoneSpacing.GapTiny, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Insights,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.analytics_setting_title),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = stringResource(R.string.analytics_setting_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }
 
 @Suppress("FunctionNaming", "LongParameterList")

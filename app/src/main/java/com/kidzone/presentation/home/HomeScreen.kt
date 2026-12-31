@@ -390,7 +390,7 @@ private fun WelcomeIntroCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Zamknij powitanie",
+                        contentDescription = stringResource(R.string.home_intro_close),
                         modifier = Modifier.size(14.dp)
                     )
                 }

@@ -33,11 +33,11 @@
     <h2>2. Zakres danych</h2>
     <ul>
       <li><strong>Dane konta:</strong> adres e-mail, identyfikator użytkownika Firebase, nick, opcjonalnie imię, nazwisko i avatar. Przy logowaniu przez Google otrzymujemy identyfikator, adres e-mail, nazwę i zdjęcie profilowe.</li>
-      <li><strong>Lokalizacja:</strong> lokalizacja przybliżona lub dokładna, używana po udzieleniu zgody systemowej podczas korzystania z mapy, miejsc w pobliżu, sortowania po odległości lub dodawania miejsca. Usługi analityczne Google mogą też ustalić przybliżony obszar na podstawie adresu IP.</li>
+      <li><strong>Lokalizacja:</strong> lokalizacja przybliżona lub dokładna, używana po udzieleniu zgody systemowej podczas korzystania z mapy, miejsc w pobliżu, sortowania po odległości lub dodawania miejsca. Jeżeli użytkownik zgodzi się na analitykę, usługi Google mogą też ustalić przybliżony obszar na podstawie adresu IP.</li>
       <li><strong>Treści użytkownika:</strong> miejsca, opisy, opinie, oceny, zdjęcia, zgłoszenia, propozycje zmian i dane związane z moderacją.</li>
       <li><strong>Kontakt:</strong> wiadomości wysłane przez formularz w Aplikacji, razem z nazwą konta i adresem e-mail.</li>
-      <li><strong>Aktywność w Aplikacji:</strong> wyświetlenia ekranów i miejsc, logowanie, rejestracja, interakcje z mapą, dodawanie i usuwanie treści oraz metryki wyszukiwania. Wpisana fraza wyszukiwania jest wysyłana do bazy tylko po to, aby zwrócić wyniki, i nie jest zapisywana; do analityki trafia jedynie długość frazy i liczba wyników.</li>
-      <li><strong>Dane techniczne:</strong> identyfikatory urządzenia lub instalacji, wersja aplikacji i systemu, logi awarii, diagnostyka i dane wydajnościowe. Aplikacja nie wyświetla reklam i nie pobiera identyfikatora reklamowego.</li>
+      <li><strong>Aktywność w Aplikacji (tylko za zgodą):</strong> wyświetlenia ekranów i miejsc, logowanie, rejestracja, interakcje z mapą, dodawanie i usuwanie treści oraz metryki wyszukiwania. Wpisana fraza wyszukiwania jest wysyłana do bazy tylko po to, aby zwrócić wyniki, i nie jest zapisywana; do analityki trafia jedynie długość frazy i liczba wyników.</li>
+      <li><strong>Dane techniczne:</strong> identyfikatory urządzenia lub instalacji, wersja aplikacji i systemu, logi awarii i diagnostyka, a za zgodą także dane o szybkości działania. Aplikacja nie wyświetla reklam i nie pobiera identyfikatora reklamowego.</li>
       <li><strong>Ochrona przed nadużyciami:</strong> przy wysyłce e-maili o koncie zapisujemy czas wysyłki i skróty (hash) adresu e-mail oraz adresu IP.</li>
       <li><strong>Powiadomienia:</strong> tokeny Firebase Cloud Messaging i preferencje powiadomień.</li>
       <li><strong>Dane widoczne dla innych:</strong> miejsca, opinie z nickiem autora, oceny i zdjęcia są publiczne; profil z nickiem, avatarem, statystykami i odznakami widzą zalogowani użytkownicy.</li>
@@ -50,8 +50,8 @@
       <li>wyświetlanie miejsc w pobliżu i obsługa mapy;</li>
       <li>publikowanie i moderowanie treści;</li>
       <li>bezpieczeństwo, przeciwdziałanie nadużyciom i ochrona integralności Aplikacji;</li>
-      <li>diagnostyka awarii, analiza wydajności i poprawa jakości;</li>
-      <li>analityka użycia funkcji i eksperymenty konfiguracyjne;</li>
+      <li>diagnostyka awarii i poprawa jakości;</li>
+      <li>za zgodą: analityka użycia funkcji, analiza wydajności i eksperymenty konfiguracyjne;</li>
       <li>wysyłka powiadomień oraz obsługa zgłoszeń i reklamacji.</li>
     </ul>
 
@@ -59,7 +59,7 @@
     <ul>
       <li><strong>Art. 6 ust. 1 lit. b RODO:</strong> wykonanie umowy o świadczenie usług, w tym konto, profil, miejsca, opinie i funkcje żądane przez użytkownika.</li>
       <li><strong>Art. 6 ust. 1 lit. f RODO:</strong> bezpieczeństwo, moderacja, zapobieganie nadużyciom, obsługa zgłoszeń, diagnostyka i ochrona roszczeń.</li>
-      <li><strong>Art. 6 ust. 1 lit. a RODO:</strong> zgoda, jeżeli jest wymagana dla określonego rodzaju przetwarzania, np. opcjonalnej analityki lub funkcji niewymaganych do świadczenia usługi.</li>
+      <li><strong>Art. 6 ust. 1 lit. a RODO:</strong> zgoda na analitykę użycia i pomiar wydajności. Aplikacja pyta o nią po akceptacji Regulaminu, a odmowa nie ogranicza żadnych funkcji.</li>
       <li><strong>Art. 6 ust. 1 lit. c RODO:</strong> realizacja obowiązków prawnych.</li>
     </ul>
     <p>Zgoda systemowa Androida na lokalizację, aparat, zdjęcia lub powiadomienia jest technicznym zezwoleniem na dostęp do funkcji urządzenia. Nie zawsze jest tożsama ze zgodą jako podstawą prawną w rozumieniu RODO.</p>
@@ -89,7 +89,7 @@
     </ul>
 
     <h2>8. Prawa użytkownika</h2>
-    <p>Użytkownik może żądać dostępu, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych oraz wnieść sprzeciw. Może też cofnąć zgodę w dowolnym momencie, bez wpływu na zgodność wcześniejszego przetwarzania z prawem.</p>
+    <p>Użytkownik może żądać dostępu, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych oraz wnieść sprzeciw. Zgodę na analitykę można cofnąć w dowolnym momencie w Aplikacji: Profil → Ustawienia → Analityka, bez wpływu na zgodność wcześniejszego przetwarzania z prawem.</p>
     <p>Skargę można wnieść do Prezesa Urzędu Ochrony Danych Osobowych.</p>
 
     <h2>9. Lokalizacja</h2>

@@ -212,6 +212,13 @@
     <string name="language_english">English</string>
     <string name="notification_settings">Email and push notifications</string>
     <string name="terms_of_service">Terms of service</string>
+    <string name="analytics_consent_title">Help improve kidZone?</string>
+    <string name="analytics_consent_message">With your consent, we check which features you use and how fast the app runs (Google Analytics and Performance Monitoring). We do not use this data for advertising.\n\nThe app works the same without your consent. You can change your decision at any time in the Profile tab.</string>
+    <string name="analytics_consent_accept">I agree</string>
+    <string name="analytics_consent_decline">I do not agree</string>
+    <string name="analytics_setting_title">Analytics</string>
+    <string name="analytics_setting_description">Data on app usage and speed</string>
+    <string name="home_intro_close">Close welcome card</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="privacy_policy_acc">Privacy policy</string>
     <string name="privacy_policy_effective_date">Effective from: %1$s</string>
@@ -231,9 +238,9 @@
     <string name="pp_section_1_title">1. Data controller</string>
     <string name="pp_section_1_body">The controller of your personal data is %1$s. For matters relating to the processing of your data, please contact us at e-mail: %2$s.</string>
     <string name="pp_section_2_title">2. What data we collect</string>
-    <string name="pp_section_2_body">"• Email address and account name (login) provided during registration.\n• First name, last name and avatar – only if you add them yourself in your profile.\n• Content you create in the app: added places, reviews, ratings, photos, reports, suggested changes and the location of those places.\n• Messages sent through the contact form, together with your account name and email address.\n• Google login data (if you choose to log in with Google) – we receive your ID, email, name and profile picture from Google.\n• Current location of your device – only with your permission and while you use the app: for the map, nearby places, sorting by distance and adding a place. We do not save location history.\n• Technical data: notification tokens, installation IDs, crash logs, diagnostic data, performance data and basic analytical events."</string>
+    <string name="pp_section_2_body">"• Email address and account name (login) provided during registration.\n• First name, last name and avatar – only if you add them yourself in your profile.\n• Content you create in the app: added places, reviews, ratings, photos, reports, suggested changes and the location of those places.\n• Messages sent through the contact form, together with your account name and email address.\n• Google login data (if you choose to log in with Google) – we receive your ID, email, name and profile picture from Google.\n• Current location of your device – only with your permission and while you use the app: for the map, nearby places, sorting by distance and adding a place. We do not save location history.\n• Technical data: notification tokens, installation IDs, crash logs and diagnostic data.\n• Data on app usage and speed – only with your consent, which you can withdraw in the Profile tab."</string>
     <string name="pp_section_3_title">3. For what purpose</string>
-    <string name="pp_section_3_body">We use the data only for the operation of the app: logging in, displaying a map of kid-friendly places, presenting reviews from other parents, notifications, handling reports, fault diagnostics, performance improvement and the leaderboard of the most active users. We do not use your data for advertising or profiling.</string>
+    <string name="pp_section_3_body">We use the data only for the operation of the app: logging in, displaying a map of kid-friendly places, presenting reviews from other parents, notifications, handling reports, fault diagnostics, improving the app (with your consent) and the leaderboard of the most active users. We do not use your data for advertising or profiling.</string>
     <string name="pp_section_4_title">4. Who we share data with</string>
     <string name="pp_section_4_body">"• Google Firebase: Authentication, Firestore, Storage, Crashlytics, Analytics, Performance Monitoring, Cloud Messaging, App Check and Remote Config – as technical services needed for the account, database, photos, notifications, security, diagnostics and quality of the app.\n• Google Cloud Functions and Gmail – to send emails about your account, reports and moderation.\n• Google Maps Platform and Google Play Services – for the map, location, Google login and system functions.\nGoogle servers may be located outside the European Economic Area; Google ensures an adequate level of protection within the mechanisms provided for by GDPR.\n• Other users of the app – see your login, avatar and content that you publish publicly (places, reviews, photos). Your first and last name remain private."</string>
     <string name="pp_section_5_title">5. Your rights</string>

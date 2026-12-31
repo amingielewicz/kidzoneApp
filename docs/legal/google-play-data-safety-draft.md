@@ -28,25 +28,26 @@ Zaznacz tylko poniższe typy. Przy każdym:
 
 | Kategoria | Typ danych | Wymagane czy opcjonalne | Cele |
 | --- | --- | --- | --- |
-| Lokalizacja | Przybliżona lokalizacja | wymagane | Funkcje aplikacji, Analityka |
+| Lokalizacja | Przybliżona lokalizacja | opcjonalne | Funkcje aplikacji, Analityka |
 | Lokalizacja | Dokładna lokalizacja | opcjonalne | Funkcje aplikacji |
 | Dane osobowe | Imię i nazwisko (także nick) | wymagane | Funkcje aplikacji, Zarządzanie kontem |
 | Dane osobowe | Adres e-mail | wymagane | Funkcje aplikacji, Zarządzanie kontem, Zapobieganie oszustwom i bezpieczeństwo |
 | Dane osobowe | Identyfikatory użytkowników | wymagane | Funkcje aplikacji, Zarządzanie kontem, Zapobieganie oszustwom i bezpieczeństwo |
 | Zdjęcia i filmy | Zdjęcia | opcjonalne | Funkcje aplikacji, Zarządzanie kontem |
-| Aktywność w aplikacji | Interakcje z aplikacją | wymagane | Analityka |
+| Aktywność w aplikacji | Interakcje z aplikacją | opcjonalne | Analityka |
 | Aktywność w aplikacji | Historia wyszukiwania w aplikacji | opcjonalne, **przetwarzane tymczasowo: tak** | Funkcje aplikacji |
 | Aktywność w aplikacji | Inne treści użytkowników | opcjonalne | Funkcje aplikacji |
 | Informacje o aplikacji i wydajność | Dzienniki awarii | wymagane | Analityka |
 | Informacje o aplikacji i wydajność | Diagnostyka | wymagane | Analityka |
-| Informacje o aplikacji i wydajność | Inne dane o wydajności | wymagane | Analityka |
+| Informacje o aplikacji i wydajność | Inne dane o wydajności | opcjonalne | Analityka |
 | Identyfikatory urządzenia | Identyfikatory urządzenia lub inne | wymagane | Funkcje aplikacji, Analityka, Zapobieganie oszustwom i bezpieczeństwo |
 
 Celów **Reklama lub marketing** i **Personalizacja** nie zaznaczaj nigdzie.
 
 ### Skąd te odpowiedzi
 
-- **Przybliżona lokalizacja** jest wymagana, bo Google Analytics ustala obszar z zamaskowanego adresu IP, czego użytkownik nie może wyłączyć w aplikacji.
+- **Przybliżona lokalizacja, interakcje i dane o wydajności** są opcjonalne: Analytics i Performance Monitoring działają dopiero po zgodzie, którą można cofnąć w Profilu. Analytics ustala obszar z zamaskowanego adresu IP.
+- **Awarie i diagnostyka** są wymagane, bo Crashlytics działa bez pytania o zgodę.
 - **Dokładna lokalizacja** wymaga zgody. Służy do mapy, miejsc w pobliżu, sortowania i dodawania miejsca; aplikacja działa bez niej. Zapisujemy współrzędne dodanego miejsca, a nie historię położenia użytkownika.
 - **Nick** jest wymagany, a imię i nazwisko nie. Formularz ma na to jedno pole, więc odpowiedź brzmi „wymagane”.
 - **Historia wyszukiwania:** wpisana fraza trafia do Firestore jako zapytanie, ale jej nie zapisujemy. Do Analytics idzie tylko długość frazy i liczba wyników.

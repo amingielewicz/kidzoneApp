@@ -17,6 +17,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
+- Aplikacja zbiera dane o używaniu i szybkości działania tylko za zgodą; decyzję można zmienić w Profilu.
 - Zaktualizowano politykę prywatności, regulamin i stronę usuwania konta.
 - Aplikacja nie pobiera identyfikatora reklamowego.
 - Usunięto niedziałającą lokalizację po adresie IP; bez zgody na lokalizację ekran Start pokazuje, jak dotąd, okolice Warszawy.

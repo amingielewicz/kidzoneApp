@@ -11,6 +11,7 @@ import com.kidzone.domain.model.User
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.PlaceRepository
 import com.kidzone.domain.repository.SignInProvider
+import com.kidzone.domain.service.AnalyticsConsent
 import com.kidzone.domain.service.BadgePreferences
 import com.kidzone.domain.usecase.NotificationPrefsUseCase
 import com.kidzone.i18n.AppLanguage
@@ -63,13 +64,15 @@ private const val INITIAL_BADGE_COLLECTION_DELAY_MS = 1500L
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
+@Suppress("LongParameterList")
 class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val placeRepository: PlaceRepository,
     private val badgePreferences: BadgePreferences,
     private val notificationPrefsUseCase: NotificationPrefsUseCase,
     private val languagePreferences: LanguagePreferences,
-    private val functions: FirebaseFunctions
+    private val functions: FirebaseFunctions,
+    private val analyticsConsent: AnalyticsConsent
 ) : ViewModel() {
 
     data class UiState(
@@ -385,6 +388,11 @@ class ProfileViewModel @Inject constructor(
 
     fun openTermsOfService() { _uiState.update { it.copy(isTermsOfServiceOpen = true) } }
     fun dismissTermsOfService() { _uiState.update { it.copy(isTermsOfServiceOpen = false) } }
+    /** Zgoda na analitykę; `null` oznacza brak odpowiedzi, czyli wyłączone zbieranie. */
+    val analyticsConsentGranted: StateFlow<Boolean?> = analyticsConsent.granted
+
+    fun setAnalyticsConsent(granted: Boolean) = analyticsConsent.setGranted(granted)
+
     fun openPrivacyPolicy() { _uiState.update { it.copy(isPrivacyPolicyOpen = true) } }
     fun dismissPrivacyPolicy() { _uiState.update { it.copy(isPrivacyPolicyOpen = false) } }
     fun openContact() { _uiState.update { it.copy(isContactOpen = true) } }
