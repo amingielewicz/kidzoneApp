@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.res.colorResource
@@ -113,7 +114,10 @@ fun LoginScreen(
 
     LaunchedEffect(state.message) {
         state.message?.let {
-            snackbarHostState.showSnackbar(it.asString(context))
+            snackbarHostState.showSnackbar(
+                message = it.asString(context),
+                duration = if (state.isMessageError) SnackbarDuration.Long else SnackbarDuration.Short
+            )
             viewModel.consumeMessage()
         }
     }
