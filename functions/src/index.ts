@@ -1,4 +1,4 @@
-import {onDocumentCreated, onDocumentDeleted, onDocumentUpdated} from "firebase-functions/v2/firestore";
+import {onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritten} from "firebase-functions/v2/firestore";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {HttpsError, onCall, onRequest} from "firebase-functions/v2/https";
 import {defineSecret} from "firebase-functions/params";
@@ -22,6 +22,7 @@ import {
   wasPhotoDeletedByAdmin,
 } from "./adminHelpers";
 import {anonymizeUserContent} from "./accountDeletion";
+import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, SendLimit, wrapInTemplate} from "./emailTemplate";
 
 admin.initializeApp();
@@ -99,16 +100,8 @@ async function verifyAdminRequest(
     const decoded = await admin.auth().verifyIdToken(idToken);
     const uid = decoded.uid;
 
-    // Sprawdzamy custom claim 'admin'
+    // Claim ustawia tylko onAdminRoleChanged na podstawie `user_roles`
     if (decoded.admin === true) {
-      return uid;
-    }
-
-    // Fallback do Firestore (dla nowo nadanych uprawnień przed odświeżeniem tokena)
-    const userDoc = await db.collection("users").doc(uid).get();
-    if (userDoc.exists && userDoc.data()?.role === "admin") {
-      // Przy okazji ustawiamy brakujący claim
-      await admin.auth().setCustomUserClaims(uid, {admin: true});
       return uid;
     }
 
@@ -857,6 +850,9 @@ export const onUserDeleted = onDocumentDeleted(
     secrets: [gmailEmail, gmailPassword, adminEmail],
   },
   async (event) => {
+    // Przed e-mailem, żeby błąd wysyłki nie zostawił roli po usuniętym koncie
+    await db.collection(USER_ROLES).doc(event.params.userId).delete();
+
     const data = event.data?.data();
     if (!data) return;
 
@@ -946,24 +942,12 @@ async function isAuthUserDeleted(userId: string): Promise<boolean> {
   }
 }
 
-// --- Trigger: zmiana roli użytkownika → Custom Claims ---
-export const onUserRoleChanged = onDocumentUpdated(
-  {document: "users/{userId}"},
+// --- Trigger: zmiana roli administratora → Custom Claims ---
+export const onAdminRoleChanged = onDocumentWritten(
+  {document: `${USER_ROLES}/{userId}`},
   async (event) => {
-    const afterData = event.data?.after?.data();
-    const beforeData = event.data?.before?.data();
-    if (!afterData || !beforeData) return;
-
-    if (afterData.role !== beforeData.role) {
-      const uid = event.params.userId;
-      if (afterData.role === "admin") {
-        await admin.auth().setCustomUserClaims(uid, {admin: true});
-        console.log(`Custom claim 'admin' set for user ${uid}`);
-      } else {
-        await admin.auth().setCustomUserClaims(uid, {admin: false});
-        console.log(`Custom claim 'admin' removed for user ${uid}`);
-      }
-    }
+    const isAdmin = await syncAdminClaim(db, admin.auth(), event.params.userId);
+    console.log(`Custom claim 'admin' set to ${isAdmin} for user ${event.params.userId}`);
   }
 );
 

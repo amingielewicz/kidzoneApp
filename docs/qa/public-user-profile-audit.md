@@ -15,7 +15,7 @@ Publiczny profil powinien zawierać tylko dane potrzebne do widoku społecznośc
 - `id`,
 - `name`,
 - `nameLowercase`,
-- `role`,
+- `role` (zawsze `user`; administratorzy są w `user_roles`),
 - `placesAddedCount`,
 - `reviewsCount`,
 - `badgeEarnedAt`,
@@ -62,7 +62,7 @@ Jeśli w `users/{uid}` występują prywatne pola:
 1. Skopiuj wartości do właściwego dokumentu prywatnego.
 2. Usuń prywatne pola z dokumentu publicznego.
 3. Zweryfikuj aplikację po migracji na koncie testowym.
-4. Nie usuwaj dokumentu publicznego w całości, jeśli zawiera liczniki lub role.
+4. Nie usuwaj dokumentu publicznego w całości, jeśli zawiera liczniki.
 
 ## Testy automatyczne
 

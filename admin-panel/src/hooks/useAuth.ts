@@ -7,8 +7,7 @@ import {
   signOut as firebaseSignOut,
   User,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '../services/firebase';
+import { auth } from '../services/firebase';
 
 const googleProvider = new GoogleAuthProvider();
 
@@ -31,21 +30,15 @@ export function useAuth() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         try {
-          // Sprawdź czy user ma rolę admin — najpierw z Custom Claims (token),
-          // fallback na Firestore doc jeśli claims jeszcze nie ustawione.
-          const tokenResult = await user.getIdTokenResult();
-          let isAdmin = tokenResult.claims.admin === true;
-
-          if (!isAdmin) {
-            // Fallback: sprawdź pole 'role' w dokumencie Firestore
-            const userDoc = await getDoc(doc(db, 'users', user.uid));
-            const userData = userDoc.data();
-            isAdmin = userData?.role === 'admin';
-          }
+          // Rola admina jest w Custom Claims. Świeżo nadanej może nie być w zapisanym tokenie,
+          // więc przed odmową pobieramy nowy.
+          let tokenResult = await user.getIdTokenResult();
+          if (tokenResult.claims.admin !== true) tokenResult = await user.getIdTokenResult(true);
+          const isAdmin = tokenResult.claims.admin === true;
 
           setState({ user, isAdmin, loading: false, error: null });
         } catch (err) {
-          // Firestore/network niedostępny — wpuść usera ale odmów admina
+          // Sieć niedostępna — wpuść usera ale odmów admina
           console.error('Failed to verify admin status:', err);
           setState({ user, isAdmin: false, loading: false, error: null });
         }

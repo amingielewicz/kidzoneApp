@@ -55,6 +55,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { getUserEmail } from '../services/userEmail';
+import { getAdminIds, setAdminRole } from '../services/userRole';
 import { callFunction } from '../services/cloudFunctions';
 import { sendPasswordReset } from '../services/passwordReset';
 import { useAuth } from '../hooks/useAuth';
@@ -171,13 +172,18 @@ export function UsersPage() {
   async function fetchUsers() {
     setLoading(true);
     try {
-      const snap = await getDocs(
-        query(collection(db, 'users'), orderBy('createdAtMillis', 'desc'), limit(500)),
-      );
+      const [snap, adminIds] = await Promise.all([
+        getDocs(query(collection(db, 'users'), orderBy('createdAtMillis', 'desc'), limit(500))),
+        getAdminIds(),
+      ]);
       const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppUser);
       setUsers(
         await Promise.all(
-          loaded.map(async (u) => ({ ...u, email: await getUserEmail(u.id, u.email) })),
+          loaded.map(async (u) => ({
+            ...u,
+            role: adminIds.has(u.id) ? 'admin' : 'user',
+            email: await getUserEmail(u.id, u.email),
+          })),
         ),
       );
     } catch (err) {
@@ -234,13 +240,10 @@ export function UsersPage() {
     if (!editUser) return;
     setSaving(true);
     try {
-      // Aktualizacja nazwy i roli w Firestore
-      const updates: any = { name: editName };
-      if (!isCurrentUser(editUser)) {
-        if (editRole === 'admin') updates.role = 'admin';
-        else updates.role = deleteField();
+      await updateDoc(doc(db, 'users', editUser.id), { name: editName });
+      if (!isCurrentUser(editUser) && editRole !== editUser.role) {
+        await setAdminRole(editUser.id, editRole === 'admin');
       }
-      await updateDoc(doc(db, 'users', editUser.id), updates);
 
       // Aktualizacja emaila przez Cloud Function (sync Auth + Firestore)
       if (editEmail !== editUser.email && editEmail.trim()) {
@@ -587,7 +590,7 @@ export function UsersPage() {
                     `${u.name || u.email} straci dostęp do panelu.`,
                     'error',
                     async () => {
-                      await updateDoc(doc(db, 'users', u.id), { role: deleteField() });
+                      await setAdminRole(u.id, false);
                       await fetchUsers();
                     },
                   );
@@ -610,7 +613,7 @@ export function UsersPage() {
                     `${u.name || u.email} uzyska pełny dostęp do panelu.`,
                     'success',
                     async () => {
-                      await updateDoc(doc(db, 'users', u.id), { role: 'admin' });
+                      await setAdminRole(u.id, true);
                       await fetchUsers();
                     },
                   );

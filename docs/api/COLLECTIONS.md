@@ -12,6 +12,7 @@ Dokument opisuje odpowiedzialność głównych kolekcji Firestore kidZone, relac
 | --- | --- | --- |
 | `users` | publiczny profil użytkownika | publiczny odczyt zgodny z produktem, zapis właściciela w ograniczonym zakresie |
 | `users/{uid}/private/*` | dane prywatne i tokeny | właściciel lub administrator |
+| `user_roles` | role administratorów, źródło custom claim `admin` | tylko administrator, bez zmiany własnej roli |
 | `places` | miejsca | publiczny odczyt dozwolonych statusów, zapis zalogowanych |
 | `reviews` | opinie i oceny | publiczny odczyt dozwolonych statusów, zapis autora |
 | `reports` | zgłoszenia naruszeń | autor tworzy, administrator obsługuje |
