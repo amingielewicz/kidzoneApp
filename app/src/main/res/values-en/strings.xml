@@ -399,6 +399,7 @@
     <string name="delete_account">Delete account</string>
     <string name="thank_you_review">Thank you for your review!</string>
     <string name="review_updated">Review updated</string>
+    <string name="error_delete_photo">Could not delete the photo. Please try again.</string>
     <string name="error_save_photo">Could not add the photo. Please try again.</string>
     <string name="duplicate_photo_error">This photo has already been added. Duplicates are not allowed.</string>
     <string name="back">Back</string>

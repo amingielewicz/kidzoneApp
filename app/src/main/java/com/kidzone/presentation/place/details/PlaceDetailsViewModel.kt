@@ -128,7 +128,7 @@ class PlaceDetailsViewModel @Inject constructor(
      * @property staleLocationAgeMinutes wiek nieaktualnej lokalizacji w minutach.
      * @property isUploadingPlacePhoto czy trwa przesyłanie nowego zdjęcia do miejsca.
      * @property placePhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w miejscu.
-     * @property placePhotoFailedEvent sygnał, że co najmniej jedno zdjęcie miejsca nie zostało zapisane.
+     * @property placePhotoError komunikat o nieudanym dodaniu lub usunięciu zdjęcia miejsca.
      * @property reviewPhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w opinii.
      * @property isPlaceReported czy bieżący użytkownik zgłosił już to miejsce.
      * @property reportedPhotoUrls zbiór URL-i zdjęć już zgłoszonych przez użytkownika.
@@ -154,7 +154,7 @@ class PlaceDetailsViewModel @Inject constructor(
         val staleLocationAgeMinutes: Int? = null,
         val isUploadingPlacePhoto: Boolean = false,
         val placePhotoDuplicateEvent: Boolean = false,
-        val placePhotoFailedEvent: Boolean = false,
+        val placePhotoError: UiText? = null,
         val reviewPhotoDuplicateEvent: Boolean = false,
         val isPlaceReported: Boolean = false,
         val reportedPhotoUrls: Set<String> = emptySet(),
@@ -772,8 +772,8 @@ class PlaceDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(placePhotoDuplicateEvent = false) }
     }
 
-    fun consumePlacePhotoFailedEvent() {
-        _uiState.update { it.copy(placePhotoFailedEvent = false) }
+    fun consumePlacePhotoError() {
+        _uiState.update { it.copy(placePhotoError = null) }
     }
 
     fun consumeReviewPhotoDuplicateEvent() {
@@ -804,8 +804,11 @@ class PlaceDetailsViewModel @Inject constructor(
                         isUploadingPlacePhoto = false,
                         placePhotoDuplicateEvent = it.placePhotoDuplicateEvent ||
                             PlacePhotoUploadResult.DUPLICATE in results,
-                        placePhotoFailedEvent = it.placePhotoFailedEvent ||
-                            PlacePhotoUploadResult.FAILED in results
+                        placePhotoError = if (PlacePhotoUploadResult.FAILED in results) {
+                            UiText.StringResource(R.string.error_save_photo)
+                        } else {
+                            it.placePhotoError
+                        }
                     )
                 }
             }
@@ -899,7 +902,7 @@ class PlaceDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingPlacePhoto = true) }
 
-            when (placeRepository.removePhotoUrl(place.id, photoUrl)) {
+            when (val result = placeRepository.removePhotoUrl(place.id, photoUrl)) {
                 is OpResult.Success -> {
                     try {
                         photoUploader.deletePhoto(photoUrl)
@@ -923,7 +926,13 @@ class PlaceDetailsViewModel @Inject constructor(
                 }
 
                 is OpResult.Failure -> {
-                    _uiState.update { it.copy(isUploadingPlacePhoto = false) }
+                    Timber.w(result.error, "Could not remove the photo from the place document")
+                    _uiState.update {
+                        it.copy(
+                            isUploadingPlacePhoto = false,
+                            placePhotoError = UiText.StringResource(R.string.error_delete_photo)
+                        )
+                    }
                 }
             }
         }

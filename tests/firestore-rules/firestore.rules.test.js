@@ -318,7 +318,7 @@ describe('photos on legacy places', () => {
   });
 
   it('lets the owner and other users add a photo with a hash', async () => {
-    const added = { photoUrls: [A, B], photoHashes: { [B]: 'hash' }, photoUploadedBy: { [B]: 'x' } };
+    const added = { photoUrls: [A, B], photoHashes: { [B]: 'hash' }, photoUploadedBy: { [B]: OTHER_UID } };
     await assertSucceeds(authedDb(OTHER_UID).doc('places/p1').update(added));
     await seed('places/p1', legacy);
     await assertSucceeds(authedDb(OWNER_UID).doc('places/p1').update(added));
@@ -360,6 +360,50 @@ describe('photos on legacy places', () => {
       })
     );
     await assertFails(db.doc('places/p1').update({ name: 'Cudza zmiana' }));
+  });
+
+  it('lets another user remove only their own photo', async () => {
+    const mine = {
+      ...legacy,
+      photoUrls: [A, B],
+      photoHashes: { [B]: 'b' },
+      photoUploadedBy: { [A]: OWNER_UID, [B]: OTHER_UID },
+    };
+    await seed('places/p1', mine);
+    const db = authedDb(OTHER_UID);
+    const ownRemoved = { photoUrls: [A], photoHashes: {}, photoUploadedBy: { [A]: OWNER_UID } };
+
+    await assertFails(
+      db.doc('places/p1').update({
+        photoUrls: [B], photoHashes: { [B]: 'b' }, photoUploadedBy: { [B]: OTHER_UID },
+      })
+    );
+    await assertFails(
+      db.doc('places/p1').update({ photoUrls: [], photoHashes: {}, photoUploadedBy: {} })
+    );
+    await assertFails(db.doc('places/p1').update({ ...ownRemoved, name: 'Cudza zmiana' }));
+    await assertFails(db.doc('places/p1').update({ ...ownRemoved, photoUploadedBy: { [A]: OTHER_UID } }));
+    await assertSucceeds(db.doc('places/p1').update(ownRemoved));
+  });
+
+  it('does not let another user take over authorship', async () => {
+    await seed('places/p1', { ...legacy, photoUploadedBy: { [A]: OWNER_UID } });
+    const db = authedDb(OTHER_UID);
+    await assertFails(db.doc('places/p1').update({ photoUploadedBy: { [A]: OTHER_UID } }));
+    await assertFails(
+      db.doc('places/p1').update({
+        photoUrls: [A, B],
+        photoHashes: { [B]: 'b' },
+        photoUploadedBy: { [A]: OTHER_UID, [B]: OTHER_UID },
+      })
+    );
+    await assertFails(
+      db.doc('places/p1').update({
+        photoUrls: [A, B],
+        photoHashes: { [B]: 'b' },
+        photoUploadedBy: { [A]: OWNER_UID, [B]: 'ktos-inny' },
+      })
+    );
   });
 
   it('does not let another user remove a photo', async () => {

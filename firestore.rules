@@ -107,10 +107,40 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(['fcmTokens']);
     }
 
-    function isOnlyAddingPhotos() {
+    // Mapa z dokumentu; brak pola lub stary format (lista) traktujemy jak pustą mapę.
+    function mapField(data, field) {
+      return data.get(field, {}) is map ? data.get(field, {}) : {};
+    }
+
+    // W mapach zdjęć wolno ruszyć tylko wpisy dla podanych URL-i, więc nie da się
+    // przejąć autorstwa cudzego zdjęcia.
+    function changesOnlyPhotoEntries(urls) {
+      return mapField(request.resource.data, 'photoUploadedBy')
+          .diff(mapField(resource.data, 'photoUploadedBy')).affectedKeys().hasOnly(urls)
+        && mapField(request.resource.data, 'photoHashes')
+          .diff(mapField(resource.data, 'photoHashes')).affectedKeys().hasOnly(urls);
+    }
+
+    function isAddingOwnPhoto(before, after) {
+      return after.hasAll(before)
+        && after.removeAll(before).size() == 1
+        && mapField(request.resource.data, 'photoUploadedBy').get(after.removeAll(before)[0], '') == request.auth.uid
+        && changesOnlyPhotoEntries(after.removeAll(before));
+    }
+
+    function isRemovingOwnPhoto(before, after) {
+      return before.hasAll(after)
+        && before.removeAll(after).size() == 1
+        && mapField(resource.data, 'photoUploadedBy').get(before.removeAll(after)[0], '') == request.auth.uid
+        && changesOnlyPhotoEntries(before.removeAll(after));
+    }
+
+    // Osoba trzecia: jedno własne zdjęcie na raz, bez innych zmian w miejscu.
+    function isOnlyChangingOwnPhoto() {
       return resource != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrls', 'photoUploadedBy', 'photoHashes'])
-        && request.resource.data.get('photoUrls', []).toSet().hasAll(resource.data.get('photoUrls', []).toSet());
+        && (isAddingOwnPhoto(resource.data.get('photoUrls', []), request.resource.data.get('photoUrls', []))
+          || isRemovingOwnPhoto(resource.data.get('photoUrls', []), request.resource.data.get('photoUrls', [])));
     }
 
     // Usuwanie konta: właściciel zrywa powiązanie z miejscem i nie zmienia nic więcej.
@@ -358,8 +388,8 @@ service cloud.firestore {
                 'reviewsCount',
                 'ownerUserId'
               ]))
-              // Osoby trzecie mogą tylko DODAWAC zdjęcia
-              || isOnlyAddingPhotos()
+              // Osoby trzecie mogą dodawać zdjęcia i usuwać tylko swoje
+              || isOnlyChangingOwnPhoto()
             )
           )
         ));
