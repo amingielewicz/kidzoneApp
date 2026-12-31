@@ -28,6 +28,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Usunięcie własnej opinii na stronie miejsca i własnego zdjęcia wymaga potwierdzenia.
 - E-mail powitalny przychodzi dopiero po potwierdzeniu adresu i pierwszym zalogowaniu.
 - Przycisk „Zaczynamy!” na ekranie powitalnym jest na tej samej wysokości co „Dalej”.
 - Limit błędnych haseł (5 na 15 minut) i resetów hasła, z czytelnym komunikatem po jego przekroczeniu.

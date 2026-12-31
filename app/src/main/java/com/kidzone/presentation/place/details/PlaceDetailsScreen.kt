@@ -37,8 +37,6 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -86,6 +84,7 @@ import com.kidzone.domain.model.Place
 import com.kidzone.domain.model.Review
 import com.kidzone.domain.model.User
 import com.kidzone.presentation.common.CategoryIcon
+import com.kidzone.presentation.common.DeleteConfirmationDialog
 import com.kidzone.presentation.common.formatDistance
 import com.kidzone.presentation.common.FullscreenPhotoAction
 import com.kidzone.presentation.common.KidZoneActionDialog
@@ -148,7 +147,6 @@ private val PLACE_DETAILS_DISTRIBUTION_BAR_HEIGHT = 6.dp
 private val PLACE_DETAILS_DISTRIBUTION_BAR_RADIUS = 3.dp
 private val PLACE_DETAILS_DISTRIBUTION_ICON_SIZE = 12.dp
 
-private val PLACE_DETAILS_DIALOG_PROGRESS_STROKE_WIDTH = 2.dp
 
 private val PLACE_DETAILS_PLACE_PHOTO_SIZE = 120.dp
 private val PLACE_DETAILS_REVIEW_PHOTO_SIZE = 64.dp
@@ -211,6 +209,7 @@ fun PlaceDetailsScreen(
 
     var showOverflow by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var reviewToDelete by remember { mutableStateOf<Review?>(null) }
     var showReportDialog by remember { mutableStateOf(false) }
     var showReportReviewDialog by remember { mutableStateOf(false) }
     var reviewToReport by remember { mutableStateOf<Review?>(null) }
@@ -507,7 +506,7 @@ fun PlaceDetailsScreen(
                             onSortOrderChange = viewModel::setSortOrder,
                             onAddReview = viewModel::openAddReviewSheet,
                             onEditReview = viewModel::openEditReviewSheet,
-                            onDeleteReview = { review -> viewModel.deleteReview(review.id) },
+                            onDeleteReview = { review -> reviewToDelete = review },
                             onReportReview = { review ->
                                 reviewToReport = review
                                 showReportReviewDialog = true
@@ -570,13 +569,28 @@ fun PlaceDetailsScreen(
     if (showDeleteDialog) {
         val currentPlace = (state.screenState as? ScreenState.Content)?.data
         DeleteConfirmationDialog(
-            placeName = currentPlace?.name.orEmpty(),
+            title = stringResource(R.string.delete_place_title),
+            message = currentPlace?.name?.takeIf { it.isNotBlank() }
+                ?.let { stringResource(R.string.delete_place_confirmation, it) }
+                ?: stringResource(R.string.delete_place_confirmation_generic),
             isDeleting = state.isDeleting,
             onConfirm = {
                 viewModel.delete()
                 showDeleteDialog = false
             },
             onDismiss = { if (!state.isDeleting) showDeleteDialog = false }
+        )
+    }
+
+    reviewToDelete?.let { review ->
+        DeleteConfirmationDialog(
+            title = stringResource(R.string.delete_review_title),
+            message = stringResource(R.string.delete_review_confirmation),
+            onConfirm = {
+                viewModel.deleteReview(review.id)
+                reviewToDelete = null
+            },
+            onDismiss = { reviewToDelete = null }
         )
     }
 
@@ -1699,59 +1713,6 @@ private val PlaceDetailsViewModel.ReviewSortOrder.sortMenuIcon: SortMenuIcon
         PlaceDetailsViewModel.ReviewSortOrder.HIGHEST -> SortMenuIcon.BEST_RATED
         PlaceDetailsViewModel.ReviewSortOrder.LOWEST -> SortMenuIcon.WORST_RATED
     }
-
-@Composable
-private fun DeleteConfirmationDialog(
-    placeName: String,
-    isDeleting: Boolean,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
-        },
-        title = { Text(stringResource(R.string.delete_place_title)) },
-        text = {
-            Text(
-                text = if (placeName.isNotBlank()) {
-                    stringResource(R.string.delete_place_confirmation, placeName)
-                } else {
-                    stringResource(R.string.delete_place_confirmation_generic)
-                }
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !isDeleting
-            ) {
-                if (isDeleting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(PLACE_DETAILS_REVIEW_ACTION_ICON_SIZE),
-                        strokeWidth = PLACE_DETAILS_DIALOG_PROGRESS_STROKE_WIDTH,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(stringResource(R.string.delete))
-                }
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                enabled = !isDeleting
-            ) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
-}
 
 @Composable
 private fun ReportPlaceDialog(
