@@ -137,6 +137,87 @@ describe('places rules', () => {
   });
 });
 
+describe('place reports and change requests rules', () => {
+  beforeEach(async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user', tosAcceptedAtMillis: TEST_TS });
+    await seed('places/place-1', { ownerUserId: OTHER_UID });
+  });
+
+  function report(reason) {
+    return {
+      placeId: 'place-1',
+      reporterId: OWNER_UID,
+      reason,
+      comment: '',
+      status: 'pending',
+      createdAtMillis: TEST_TS,
+    };
+  }
+
+  function changeRequest(type, changes) {
+    return {
+      placeId: 'place-1',
+      requesterId: OWNER_UID,
+      reporterId: OWNER_UID,
+      changes,
+      comment: '',
+      type,
+      createdAtMillis: TEST_TS,
+      status: 'pending',
+    };
+  }
+
+  // Reasons offered by PlaceDetailsScreen in the Android app.
+  it.each(['NOT_EXISTS', 'INAPPROPRIATE', 'DUPLICATE', 'FALSE_DATA', 'OTHER'])(
+    'accepts place report reason %s sent by the app',
+    async (reason) => {
+      const db = authedDb(OWNER_UID);
+      await assertSucceeds(db.doc('place_reports/r1').set(report(reason)));
+    }
+  );
+
+  it('rejects unknown place report reason', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(db.doc('place_reports/r1').set(report('HACK')));
+  });
+
+  it('accepts EDIT and LOCATION change requests', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertSucceeds(
+      db.doc('place_change_requests/c1').set(changeRequest('EDIT', { name: 'New' }))
+    );
+    await assertSucceeds(
+      db
+        .doc('place_change_requests/c2')
+        .set(changeRequest('LOCATION', { latitude: 52.2, longitude: 21, address: 'Warszawa' }))
+    );
+    await assertSucceeds(
+      db
+        .doc('place_change_requests/c3')
+        .set(changeRequest('LOCATION', { latitude: 52.2, longitude: 21 }))
+    );
+  });
+
+  it.each([
+    ['missing longitude', { latitude: 52.2 }],
+    ['latitude out of range', { latitude: 91, longitude: 21 }],
+    ['non-numeric latitude', { latitude: '52', longitude: 21 }],
+    ['extra field', { latitude: 52.2, longitude: 21, ownerUserId: OWNER_UID }],
+  ])('rejects LOCATION change request with %s', async (_name, changes) => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(
+      db.doc('place_change_requests/c1').set(changeRequest('LOCATION', changes))
+    );
+  });
+
+  it('rejects unknown change request type', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(
+      db.doc('place_change_requests/c1').set(changeRequest('DELETE', { name: 'x' }))
+    );
+  });
+});
+
 describe('reviews rules', () => {
   it('allows creating review ONLY IF TOS is accepted', async () => {
     await seed('places/place-1', { ownerUserId: OTHER_UID });
@@ -167,5 +248,52 @@ describe('reviews rules', () => {
         photoHashes: {},
       })
     );
+  });
+});
+
+describe('account deletion rules', () => {
+  const place = {
+    ownerUserId: OWNER_UID,
+    averageRating: 4,
+    reviewsCount: 1,
+    photoUrls: ['https://example.com/a'],
+  };
+
+  it('lets the owner anonymize content and delete the account', async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user' });
+    await seed(`users/${OWNER_UID}/private/profile`, { userId: OWNER_UID });
+    await seed(`users/${OWNER_UID}/private/messaging`, { userId: OWNER_UID });
+    // Legacy place: a photo without a hash.
+    await seed('places/p1', place);
+    await seed('reviews/r1', { userId: OWNER_UID, placeId: 'p2', rating: 5, authorName: 'A' });
+    const db = authedDb(OWNER_UID);
+
+    await assertSucceeds(
+      db.doc('reviews/r1').update({ authorName: 'Inactive user', userId: '' })
+    );
+    await assertSucceeds(db.doc('places/p1').update({ ownerUserId: '' }));
+    await assertSucceeds(db.doc(`users/${OWNER_UID}/private/profile`).delete());
+    await assertSucceeds(db.doc(`users/${OWNER_UID}/private/messaging`).delete());
+    await assertSucceeds(db.doc(`users/${OWNER_UID}`).delete());
+  });
+
+  it('does not let a banned user reset the ban by deleting the account document', async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user', bannedUntilMillis: -1 });
+    await assertFails(authedDb(OWNER_UID).doc(`users/${OWNER_UID}`).delete());
+  });
+
+  it('rejects anonymizing with other changes or by someone else', async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user' });
+    await seed(`users/${OTHER_UID}`, { role: 'user' });
+    await seed('places/p1', place);
+
+    await assertFails(
+      authedDb(OWNER_UID).doc('places/p1').update({ ownerUserId: '', averageRating: 5 })
+    );
+    await assertFails(
+      authedDb(OWNER_UID).doc('places/p1').update({ ownerUserId: OTHER_UID })
+    );
+    await assertFails(authedDb(OTHER_UID).doc('places/p1').update({ ownerUserId: '' }));
+    await assertFails(authedDb(OTHER_UID).doc(`users/${OWNER_UID}`).delete());
   });
 });

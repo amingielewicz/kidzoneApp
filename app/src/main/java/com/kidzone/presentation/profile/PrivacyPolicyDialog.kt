@@ -255,6 +255,7 @@ private fun PolicySectionTitle(
         text = text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
     )
 
     Spacer(

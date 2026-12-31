@@ -160,7 +160,8 @@ export function ChangeRequestsPageWithRowNavigation() {
           const descriptionHeader = document.createElement('th');
           descriptionHeader.setAttribute('data-description-column', 'true');
           descriptionHeader.setAttribute('scope', 'col');
-          descriptionHeader.className = 'MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall';
+          descriptionHeader.className =
+            'MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall';
           descriptionHeader.textContent = 'Opis';
           headerRow.insertBefore(descriptionHeader, headerRow.children.item(4));
         }
@@ -213,9 +214,7 @@ export function ChangeRequestsPageWithRowNavigation() {
           const copyButton = row.querySelector<HTMLButtonElement>(
             'button[aria-label^="Kopiuj ID miejsca "]',
           );
-          const placeId = copyButton
-            ?.getAttribute('aria-label')
-            ?.replace('Kopiuj ID miejsca ', '');
+          const placeId = copyButton?.getAttribute('aria-label')?.replace('Kopiuj ID miejsca ', '');
 
           if (placeId && copyButton) {
             const placeIdCell = copyButton.closest<HTMLTableCellElement>('td');
@@ -229,11 +228,14 @@ export function ChangeRequestsPageWithRowNavigation() {
           const changesCell = row.children.item(3) as HTMLTableCellElement | null;
           changesCell?.setAttribute('data-changes-cell', 'true');
 
-          let descriptionCell = row.querySelector<HTMLTableCellElement>('[data-description-cell="true"]');
+          let descriptionCell = row.querySelector<HTMLTableCellElement>(
+            '[data-description-cell="true"]',
+          );
           if (!descriptionCell) {
             descriptionCell = document.createElement('td');
             descriptionCell.setAttribute('data-description-cell', 'true');
-            descriptionCell.className = 'MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall';
+            descriptionCell.className =
+              'MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall';
             setDescriptionContent(descriptionCell, 'Ładowanie…');
             row.insertBefore(descriptionCell, row.children.item(4));
 
