@@ -297,3 +297,72 @@ describe('account deletion rules', () => {
     await assertFails(authedDb(OTHER_UID).doc(`users/${OWNER_UID}`).delete());
   });
 });
+
+describe('photos on legacy places', () => {
+  const A = 'https://example.com/a';
+  const B = 'https://example.com/b';
+  // Zdjęcie sprzed wprowadzenia hashy: `photoHashes` jest puste.
+  const legacy = {
+    ownerUserId: OWNER_UID,
+    name: 'Park',
+    averageRating: 4,
+    reviewsCount: 1,
+    photoUrls: [A],
+    photoHashes: {},
+  };
+
+  beforeEach(async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user' });
+    await seed(`users/${OTHER_UID}`, { role: 'user' });
+    await seed('places/p1', legacy);
+  });
+
+  it('lets the owner and other users add a photo with a hash', async () => {
+    const added = { photoUrls: [A, B], photoHashes: { [B]: 'hash' }, photoUploadedBy: { [B]: 'x' } };
+    await assertSucceeds(authedDb(OTHER_UID).doc('places/p1').update(added));
+    await seed('places/p1', legacy);
+    await assertSucceeds(authedDb(OWNER_UID).doc('places/p1').update(added));
+  });
+
+  it('lets the owner edit the name and remove the old photo', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertSucceeds(db.doc('places/p1').update({ name: 'Nowy park' }));
+    await assertSucceeds(db.doc('places/p1').update({ photoUrls: [] }));
+  });
+
+  it('still rejects new photos without a hash and more than five photos', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(db.doc('places/p1').update({ photoUrls: [A, B] }));
+    await assertFails(db.doc('places/p1').update({ photoHashes: { 'https://example.com/x': 'h' } }));
+    const more = [1, 2, 3, 4, 5].map((n) => `https://example.com/${n}`);
+    await assertFails(
+      db.doc('places/p1').update({
+        photoUrls: [A, ...more],
+        photoHashes: Object.fromEntries(more.map((url) => [url, 'h'])),
+      })
+    );
+  });
+
+  it('lets another user add the first and the next photo', async () => {
+    const db = authedDb(OTHER_UID);
+    const { photoUrls, photoHashes, ...withoutPhotos } = legacy;
+    await seed('places/p1', withoutPhotos);
+    await assertSucceeds(
+      db.doc('places/p1').update({
+        photoUrls: [A], photoHashes: { [A]: 'a' }, photoUploadedBy: { [A]: OTHER_UID },
+      })
+    );
+    await assertSucceeds(
+      db.doc('places/p1').update({
+        photoUrls: [A, B],
+        photoHashes: { [A]: 'a', [B]: 'b' },
+        photoUploadedBy: { [A]: OTHER_UID, [B]: OTHER_UID },
+      })
+    );
+    await assertFails(db.doc('places/p1').update({ name: 'Cudza zmiana' }));
+  });
+
+  it('does not let another user remove a photo', async () => {
+    await assertFails(authedDb(OTHER_UID).doc('places/p1').update({ photoUrls: [] }));
+  });
+});

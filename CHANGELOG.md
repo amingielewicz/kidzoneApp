@@ -23,6 +23,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Można znowu dodawać zdjęcia i zmieniać dane miejsc, które mają starsze zdjęcia; gdy zdjęcie się nie zapisze, pojawia się komunikat.
 - E-mail z potwierdzeniem po samodzielnym usunięciu konta.
 - Naprawiono błąd wielokrotnego wyświetlania gratulacji za tę samą odznakę.
 - Usunięto błąd formatowania adresu e-mail w ustawieniach profilu (%1$s).
