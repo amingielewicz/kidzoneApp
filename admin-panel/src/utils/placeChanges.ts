@@ -1,6 +1,7 @@
 import { encodeGeohash } from '../services/geohash';
 import { PLACE_CATEGORY_LABELS } from '../types';
 import { normalizeAmenities } from './amenities';
+import { UserFacingError } from './userFacingError';
 
 const isText = (value: unknown) => typeof value === 'string';
 const isWithin = (value: unknown, limit: number) =>
@@ -31,13 +32,14 @@ export function buildPlaceUpdates(changes: Record<string, unknown>): Record<stri
   for (const [field, value] of Object.entries(changes)) {
     const isValid = VALIDATORS.get(field);
     if (!isValid) continue;
-    if (!isValid(value)) throw new Error(`nieprawidłowa wartość pola „${field}”`);
+    if (!isValid(value)) throw new UserFacingError(`Nieprawidłowa wartość pola „${field}”.`);
     updates[field] = field === 'amenities' ? normalizeAmenities(value as string[]) : value;
   }
 
-  if (Object.keys(updates).length === 0) throw new Error('brak zmian do zapisania');
+  if (Object.keys(updates).length === 0)
+    throw new UserFacingError('Propozycja nie zawiera zmian, które można zapisać.');
   if ('latitude' in updates !== 'longitude' in updates) {
-    throw new Error('podano tylko jedną współrzędną');
+    throw new UserFacingError('Propozycja zawiera tylko jedną współrzędną.');
   }
   if ('latitude' in updates) {
     updates.geohash = encodeGeohash(updates.latitude as number, updates.longitude as number);

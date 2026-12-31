@@ -30,7 +30,8 @@ npx vitest --run src/adminHelpers.test.ts
 Panel admina (`admin-panel/`):
 
 ```bash
-npm run dev            # wymaga .env (wzór: .env.example)
+npm run dev            # wymaga .env (wzór: .env.example); łączy się z projektem z .env, czyli zwykle z produkcją
+npm run dev:emulators  # lokalne emulatory, projekt demo-kidzone
 npm run lint && npm run format:check && npm run a11y:check && npm test && npm run build
 ```
 

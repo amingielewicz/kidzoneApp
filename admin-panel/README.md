@@ -4,10 +4,11 @@ Panel administracyjny do zarządzania aplikacją kidZone.
 
 ## Funkcje
 
-- **Dashboard** — statystyki: liczba miejsc, opinii, użytkowników, oczekujących zgłoszeń
-- **Zgłoszenia** — zarządzanie zgłoszeniami (miejsca, opinie, zdjęcia): rozwiązanie lub odrzucenie
-- **Miejsca** — lista wszystkich miejsc z wyszukiwarką, podgląd szczegółów, usuwanie
-- **Użytkownicy** — lista użytkowników z wyszukiwarką
+- **Pulpit**: liczniki, nowe zgłoszenia, zablokowani użytkownicy oraz najnowsze miejsca, konta i opinie
+- **Zgłoszenia**: miejsca, opinie, zdjęcia i użytkownicy; usunięcie treści, rozwiązanie, odrzucenie lub przywrócenie
+- **Propozycje zmian**: porównanie obecnych i proponowanych danych miejsca, zatwierdzenie lub odrzucenie
+- **Miejsca**: wyszukiwarka, edycja danych, zdjęcia, opinie, usuwanie
+- **Użytkownicy**: wyszukiwarka, edycja, role, blokady, reset hasła, usuwanie konta
 
 ## Wymagania
 
@@ -37,7 +38,28 @@ Klucze Firebase znajdziesz w Firebase Console → Project Settings → General �
 npm run dev
 ```
 
-Panel będzie dostępny pod `http://localhost:5173`
+Panel będzie dostępny pod `http://localhost:5173`. Łączy się z projektem z `.env`, czyli zwykle z produkcją.
+
+Do prób użyj lokalnych emulatorów. Z katalogu głównego repozytorium:
+
+```bash
+firebase emulators:start --only auth,firestore,storage,functions:default --project demo-kidzone
+```
+
+a w `admin-panel/`:
+
+```bash
+npm run dev:emulators
+```
+
+Emulatory startują puste. Załóż konto w ich panelu (`http://localhost:4000`) i nadaj mu rolę `admin`.
+
+## Skąd panel bierze dane
+
+- Listy miejsc i użytkowników wczytują się po 500 i są pamiętane przez 5 minut. Przycisk odświeżania pobiera je od nowa.
+- Zgłoszenia i propozycje pobierają się tylko dla wybranej zakładki i statusu, najwyżej 200 najnowszych.
+- Liczniki w menu odświeżają się co 2 minuty, gdy karta przeglądarki jest widoczna.
+- Wylogowanie czyści zapamiętane dane.
 
 ## Deploy (Firebase Hosting)
 
