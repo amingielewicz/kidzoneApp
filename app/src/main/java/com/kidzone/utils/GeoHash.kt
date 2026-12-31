@@ -1,5 +1,7 @@
 package com.kidzone.utils
 
+import com.kidzone.domain.model.GeoBounds
+
 /**
  * 🎯 Odpowiedzialności:
  * - Kodowanie współrzędnych geograficznych (lat, lng) do formatu Geohash.
@@ -12,6 +14,10 @@ package com.kidzone.utils
  */
 object GeoHash {
 
+    private const val LAT_RANGE = 180.0
+    private const val LNG_RANGE = 360.0
+    private const val BITS_PER_CHAR = 5
+    private const val CELL_CENTER = 0.5
     private const val BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz"
 
     /**
@@ -69,5 +75,53 @@ object GeoHash {
         radiusKm <= 20.0 -> 4  // ~39 km bucket
         radiusKm <= 100.0 -> 3 // ~156 km bucket
         else -> 2              // ~600 km bucket
+    }
+
+    /** Liczba komórek o długości [precision] potrzebnych do pokrycia obszaru [bounds]. */
+    fun cellCount(bounds: GeoBounds, precision: Int): Long {
+        val rows = rowRange(bounds, precision)
+        return (rows.last - rows.first + 1) * columnRanges(bounds, precision).sumOf { it.last - it.first + 1 }
+    }
+
+    /**
+     * Zwraca wszystkie prefiksy o długości [precision], które razem pokrywają obszar [bounds],
+     * również gdy przecina on południk 180°.
+     */
+    fun cellsCovering(bounds: GeoBounds, precision: Int): List<String> {
+        val height = LAT_RANGE / (1L shl latBits(precision))
+        val width = LNG_RANGE / (1L shl lngBits(precision))
+        val columns = columnRanges(bounds, precision).flatten()
+        return rowRange(bounds, precision).flatMap { row ->
+            columns.map { column ->
+                encode(
+                    latitude = (row + CELL_CENTER) * height - LAT_RANGE / 2,
+                    longitude = (column + CELL_CENTER) * width - LNG_RANGE / 2,
+                    precision = precision
+                )
+            }
+        }.distinct()
+    }
+
+    private fun lngBits(precision: Int): Int = (precision * BITS_PER_CHAR + 1) / 2
+
+    private fun latBits(precision: Int): Int = precision * BITS_PER_CHAR / 2
+
+    private fun rowRange(bounds: GeoBounds, precision: Int): LongRange =
+        cellIndex(bounds.south, LAT_RANGE, latBits(precision))..cellIndex(bounds.north, LAT_RANGE, latBits(precision))
+
+    private fun columnRanges(bounds: GeoBounds, precision: Int): List<LongRange> {
+        val bits = lngBits(precision)
+        val west = cellIndex(bounds.west, LNG_RANGE, bits)
+        val east = cellIndex(bounds.east, LNG_RANGE, bits)
+        return if (bounds.west <= bounds.east) {
+            listOf(west..east)
+        } else {
+            listOf(west until (1L shl bits), 0L..east)
+        }
+    }
+
+    private fun cellIndex(value: Double, range: Double, bits: Int): Long {
+        val cells = 1L shl bits
+        return ((value + range / 2) / range * cells).toLong().coerceIn(0L, cells - 1)
     }
 }

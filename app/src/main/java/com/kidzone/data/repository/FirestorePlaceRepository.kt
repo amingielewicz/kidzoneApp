@@ -1,6 +1,7 @@
 package com.kidzone.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.kidzone.R
 import com.kidzone.analytics.PerformanceTraces
 import com.kidzone.data.local.PlaceDao
@@ -17,10 +18,8 @@ import com.kidzone.utils.AppConfig
 import com.kidzone.utils.GeoHash
 import com.kidzone.utils.OpResult
 import com.kidzone.utils.RepositoryException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -51,13 +50,14 @@ class FirestorePlaceRepository @Inject constructor(
 
     companion object {
         private const val GEO_QUERY_LIMIT = 1500
-        private const val MAP_GEOHASH_PREFIX_LIMIT = 9 // 3x3 grid (much faster loading)
-        private const val PER_PREFIX_FETCH_LIMIT = 200
+        private const val MAP_LOAD_TIMEOUT_MS = 10_000L
         private const val KM_PER_DEGREE = 111.0
         private const val MIN_LONGITUDE_COSINE = 0.1
         private const val ROOM_CURSOR_PREFIX = "room:"
         private const val CHANGE_REQUEST_COMMENT_MAX_LENGTH = 500
     }
+
+    private val mapPlacesLoader = MapPlacesLoader(fetchCell = ::fetchMapCell)
 
     private data class PlacesQueryKey(val category: PlaceCategory?, val query: String?)
     private val sharedPlaceFlows = ConcurrentHashMap<PlacesQueryKey, Flow<List<Place>>>()
@@ -183,47 +183,38 @@ class FirestorePlaceRepository @Inject constructor(
             }
         }
 
-    override suspend fun getPlacesInBounds(bounds: GeoBounds, category: PlaceCategory?, limit: Int): OpResult<List<Place>> {
-        return performanceTraces.measureResult(PerformanceTraces.MAP_PLACES_LOAD) {
+    override suspend fun getPlacesInBounds(
+        bounds: GeoBounds,
+        category: PlaceCategory?,
+        limit: Int
+    ): OpResult<List<Place>> = performanceTraces.measureResult(PerformanceTraces.MAP_PLACES_LOAD) {
+        try {
+            val remote = withTimeoutOrNull(MAP_LOAD_TIMEOUT_MS) { mapPlacesLoader.load(bounds) }
+                ?: throw TimeoutException("Map places timeout")
+            if (remote.isNotEmpty()) placeDao.upsertAll(remote.map(PlaceEntity::fromDomain))
+            OpResult.success(
+                remote.filter { category == null || it.category == category }
+                    .sortedByDescending { it.averageRating }
+                    .take(limit)
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Room zna tylko miejsca już oglądane, więc zastępuje serwer wyłącznie przy błędzie.
             val cached = getCachedPlacesInBounds(bounds, category, limit)
-            if (cached.isNotEmpty()) {
-                OpResult.success(cached)
-            } else {
-                try {
-                    val remote = fetchRemotePlacesInBounds(bounds, category, limit)
-                    if (remote.isNotEmpty()) placeDao.upsertAll(remote.map(PlaceEntity::fromDomain))
-                    OpResult.success(remote)
-                } catch (e: Exception) { OpResult.failure(e) }
-            }
+            if (cached.isNotEmpty()) OpResult.success(cached) else OpResult.failure(e)
         }
     }
 
-    private suspend fun fetchRemotePlacesInBounds(bounds: GeoBounds, category: PlaceCategory?, limit: Int): List<Place> {
-        val prefixes = viewportPrefixes(bounds)
-        return coroutineScope {
-            prefixes.map { prefix ->
-                async { fetchPlacesForPrefix(prefix, PER_PREFIX_FETCH_LIMIT) }
-            }.awaitAll()
-        }.flatten().distinctBy { it.id }
-            .filter { bounds.contains(it.latitude, it.longitude) }
-            .filter { category == null || it.category == category }
-            .sortedByDescending { it.averageRating }
-            .take(limit)
-    }
-
-    private suspend fun fetchPlacesForPrefix(prefix: String, limit: Int): List<Place> = try {
+    private suspend fun fetchMapCell(prefix: String, limit: Int): List<Place> =
         firestore.collection(FirestoreCollections.PLACES)
             .whereGreaterThanOrEqualTo("geohash", prefix)
             .whereLessThanOrEqualTo("geohash", prefix + "\uf8ff")
-            .orderBy("geohash")
-            .orderBy("averageRating", com.google.firebase.firestore.Query.Direction.DESCENDING)
-            .limit(limit.toLong()).get().await().documents.mapNotNull { it.toObject(PlaceDto::class.java)?.toDomain() }
-    } catch (e: Exception) {
-        firestore.collection(FirestoreCollections.PLACES)
-            .whereGreaterThanOrEqualTo("geohash", prefix)
-            .whereLessThanOrEqualTo("geohash", prefix + "\uf8ff")
-            .limit(limit.toLong()).get().await().documents.mapNotNull { it.toObject(PlaceDto::class.java)?.toDomain() }
-    }
+            .limit(limit.toLong())
+            .get(Source.SERVER)
+            .await()
+            .documents
+            .mapNotNull { it.toObject(PlaceDto::class.java)?.toDomain() }
 
     private suspend fun getCachedPlacesInBounds(bounds: GeoBounds, category: PlaceCategory?, limit: Int): List<Place> {
         val cached = if (bounds.west <= bounds.east) {
@@ -232,26 +223,6 @@ class FirestorePlaceRepository @Inject constructor(
             placeDao.getPlacesInWrappedBounds(bounds.north, bounds.east, bounds.south, bounds.west, limit)
         }
         return cached.map { it.toDomain() }.filter { category == null || it.category == category }.take(limit)
-    }
-
-    private fun viewportPrefixes(bounds: GeoBounds): List<String> {
-        val latSpan = bounds.north - bounds.south
-        val lngSpan = if (bounds.west <= bounds.east) bounds.east - bounds.west else 360.0 - bounds.west + bounds.east
-        val radiusKm = max(latSpan * KM_PER_DEGREE, lngSpan * KM_PER_DEGREE * cos(Math.toRadians(bounds.centerLatitude)).coerceAtLeast(MIN_LONGITUDE_COSINE)) / 2.0
-        val precision = when {
-            radiusKm < 10 -> 5
-            radiusKm < 50 -> 4
-            else -> 3
-        }
-        val steps = 3
-        val lats = (0 until steps).map { bounds.south + latSpan * it / (steps - 1) }
-        val lngs = (0 until steps).map {
-            var lng = bounds.west + lngSpan * it / (steps - 1)
-            if (lng > 180.0) lng -= 360.0
-            if (lng < -180.0) lng += 360.0
-            lng
-        }
-        return lats.flatMap { la -> lngs.map { lo -> GeoHash.encode(la, lo, precision) } }.distinct().take(MAP_GEOHASH_PREFIX_LIMIT)
     }
 
     override suspend fun getPlacesPage(
@@ -360,6 +331,7 @@ class FirestorePlaceRepository @Inject constructor(
                     .document(placeId)
                     .set(PlaceDto.fromDomain(placeWithId))
                     .await()
+                mapPlacesLoader.invalidate()
 
                 placeDao.upsert(
                     PlaceEntity.fromDomain(placeWithId)
@@ -373,12 +345,14 @@ class FirestorePlaceRepository @Inject constructor(
 
     override suspend fun updatePlace(place: Place): OpResult<Place> = try {
         placesCollection().document(place.id).set(PlaceDto.fromDomain(place)).await()
+        mapPlacesLoader.invalidate()
         placeDao.upsert(PlaceEntity.fromDomain(place))
         OpResult.success(place)
     } catch (e: Exception) { OpResult.failure(e) }
 
     override suspend fun deletePlace(id: String): OpResult<Unit> = try {
         placesCollection().document(id).delete().await()
+        mapPlacesLoader.invalidate()
         placeDao.deleteById(id)
         OpResult.success(Unit)
     } catch (e: Exception) { OpResult.failure(e) }

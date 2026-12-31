@@ -32,8 +32,6 @@ import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 private const val VIEWPORT_DEBOUNCE_MS = 300L
-private const val VIEWPORT_CACHE_SIZE = 20
-private const val CACHE_EXPIRATION_MS = 600_000L
 private const val TOP_RATED_THRESHOLD = 4.0
 
 private val MAP_ERROR_FALLBACK = UiText.StringResource(R.string.error_fetch_places)
@@ -118,18 +116,6 @@ class MapViewModel @Inject constructor(
         data class Error(val message: UiText, val previous: List<Place>) : PlacesLoad
     }
 
-    private val viewportCache = object : LinkedHashMap<String, CacheEntry>(
-        VIEWPORT_CACHE_SIZE,
-        0.75f,
-        true
-    ) {
-        override fun removeEldestEntry(eldest: Map.Entry<String, CacheEntry>?): Boolean {
-            return size > VIEWPORT_CACHE_SIZE
-        }
-    }
-
-    private data class CacheEntry(val places: List<Place>, val createdAtMillis: Long)
-
     private val placesLoad = combine(
         viewport
             .filterNotNull()
@@ -139,24 +125,13 @@ class MapViewModel @Inject constructor(
         retryRequest
     ) { bounds, category, retry -> Triple(bounds, category, retry) }
         .flatMapLatest { (bounds, category, _) ->
-            val cacheKey = "${category?.name ?: "all"}_${bounds.geohashPrefix()}"
-            val cached = viewportCache[cacheKey]
-
-            if (cached != null && System.currentTimeMillis() - cached.createdAtMillis < CACHE_EXPIRATION_MS) {
-                flowOf<PlacesLoad>(PlacesLoad.Success(cached.places))
-            } else {
-                flow<PlacesLoad> {
-                    emit(PlacesLoad.Loading(lastPlaces))
-                    val limit = performanceConfigProvider.performanceConfig.mapMarkersLimit
-                    when (val result = placeRepository.getPlacesInBounds(bounds, category, limit)) {
-                        is OpResult.Success -> {
-                            viewportCache[cacheKey] = CacheEntry(result.data, System.currentTimeMillis())
-                            emit(PlacesLoad.Success(result.data))
-                        }
-                        is OpResult.Failure -> {
-                            emit(PlacesLoad.Error(result.error.toPlacesErrorMessage(MAP_ERROR_FALLBACK), lastPlaces))
-                        }
-                    }
+            flow<PlacesLoad> {
+                emit(PlacesLoad.Loading(lastPlaces))
+                val limit = performanceConfigProvider.performanceConfig.mapMarkersLimit
+                when (val result = placeRepository.getPlacesInBounds(bounds, category, limit)) {
+                    is OpResult.Success -> emit(PlacesLoad.Success(result.data))
+                    is OpResult.Failure ->
+                        emit(PlacesLoad.Error(result.error.toPlacesErrorMessage(MAP_ERROR_FALLBACK), lastPlaces))
                 }
             }
         }
