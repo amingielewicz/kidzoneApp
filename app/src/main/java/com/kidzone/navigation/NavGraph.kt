@@ -23,6 +23,8 @@ import com.kidzone.presentation.place.details.PlaceDetailsScreen
 import com.kidzone.presentation.place.myplaces.MyPlacesScreen
 import com.kidzone.presentation.review.myreviews.MyReviewsScreen
 import com.kidzone.presentation.splash.SplashScreen
+import com.kidzone.utils.isUserFlagSet
+import com.kidzone.utils.setUserFlag
 
 /**
  * Klucze sygnalizujące "po dodaniu miejsca skacz na Map i wycentruj kamerę".
@@ -36,6 +38,9 @@ private const val NEW_PLACE_LNG = "newPlaceLng"
 /** SharedPreferences klucz – czy user widzial onboarding. */
 private const val ONBOARDING_PREFS = "kidzone_onboarding"
 private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+
+/** Sygnał z [Route.Register] do [Route.Login]: konto utworzone, pokaż prośbę o weryfikację. */
+private const val REGISTRATION_SUCCESS = "registrationSuccess"
 
 /**
  * 🎯 Odpowiedzialności:
@@ -76,6 +81,13 @@ fun KidZoneNavGraph(
         context.getSharedPreferences(ONBOARDING_PREFS, android.content.Context.MODE_PRIVATE)
     }
 
+    fun startRouteFor(userId: String): String =
+        if (onboardingPrefs.isUserFlagSet(KEY_ONBOARDING_COMPLETED, userId)) {
+            Route.Main.create(userId)
+        } else {
+            Route.Onboarding.create(userId)
+        }
+
     SharedTransitionLayout {
         NavHost(
             navController = navController,
@@ -83,7 +95,7 @@ fun KidZoneNavGraph(
         ) {
             composable(Route.Splash.path) {
                 SplashScreen(
-                    onSignedIn = {
+                    onSignedIn = { userId ->
                         // Gate: maintenance mode check (Remote Config)
                         val remoteConfig = dagger.hilt.android.EntryPointAccessors
                             .fromApplication(
@@ -97,9 +109,9 @@ fun KidZoneNavGraph(
                             return@SplashScreen
                         }
 
-                        val onboardingDone = onboardingPrefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
-                        val destination = if (onboardingDone) Route.Main.path else Route.Onboarding.path
-                        navController.navigate(destination) {
+                        // Onboarding jest przypisany do użytkownika, aby przy testowaniu
+                        // wielu kont na jednym urządzeniu każdy widział slajdy.
+                        navController.navigate(startRouteFor(userId)) {
                             popUpTo(Route.Splash.path) { inclusive = true }
                         }
                         // Obsłuż deep link z push notification
@@ -157,44 +169,59 @@ fun KidZoneNavGraph(
                 MaintenanceScreen(message = remoteConfig.maintenanceMessage)
             }
 
-            composable(Route.Login.path) {
+            composable(Route.Login.path) { backStackEntry ->
+                val registrationSuccess by backStackEntry.savedStateHandle
+                    .getStateFlow(REGISTRATION_SUCCESS, false)
+                    .collectAsState()
                 LoginScreen(
-                    onLoginSuccess = {
-                        val onboardingDone = onboardingPrefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
-                        val destination = if (onboardingDone) Route.Main.path else Route.Onboarding.path
-                        navController.navigate(destination) {
+                    onLoginSuccess = { userId ->
+                        navController.navigate(startRouteFor(userId)) {
                             popUpTo(Route.Login.path) { inclusive = true }
                         }
                     },
-                    onNavigateToRegister = { navController.navigate(Route.Register.path) }
+                    onNavigateToRegister = { navController.navigate(Route.Register.path) },
+                    registrationSuccess = registrationSuccess,
+                    onRegistrationSuccessShown = {
+                        backStackEntry.savedStateHandle[REGISTRATION_SUCCESS] = false
+                    }
                 )
             }
 
             composable(Route.Register.path) {
                 RegisterScreen(
                     onRegisterSuccess = {
-                        // Po rejestracji user jest wylogowany (musi potwierdzić email).
-                        // Wracamy na Login z komunikatem o weryfikacji.
-                        navController.navigate(Route.Login.path) {
-                            popUpTo(Route.Register.path) { inclusive = true }
-                        }
+                        // Po rejestracji wracamy na Login (który jest pod spodem)
+                        // i przekazujemy sygnał sukcesu przez SavedStateHandle.
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set(REGISTRATION_SUCCESS, true)
+
+                        navController.popBackStack()
                     },
                     onBack = { navController.popBackStack() }
                 )
             }
 
-            composable(Route.Onboarding.path) {
+            composable(
+                route = Route.Onboarding.path,
+                arguments = listOf(navArgument(Route.Onboarding.ARG_USER_ID) { type = NavType.StringType })
+            ) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString(Route.Onboarding.ARG_USER_ID).orEmpty()
                 OnboardingScreen(
                     onComplete = {
-                        onboardingPrefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
-                        navController.navigate(Route.Main.path) {
+                        onboardingPrefs.setUserFlag(KEY_ONBOARDING_COMPLETED, userId)
+                        navController.navigate(Route.Main.create(userId)) {
                             popUpTo(Route.Onboarding.path) { inclusive = true }
                         }
                     }
                 )
             }
 
-            composable(Route.Main.path) { backStackEntry ->
+            composable(
+                route = Route.Main.path,
+                arguments = listOf(navArgument(Route.Main.ARG_USER_ID) { type = NavType.StringType })
+            ) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString(Route.Main.ARG_USER_ID).orEmpty()
                 // Po pomyślnym `addPlace` (tryb create) NavGraph zapisuje
                 // współrzędne nowego miejsca w savedStateHandle tego wpisu –
                 // MainScreen je odczytuje i nawiguje na zakładkę Map +
@@ -217,6 +244,7 @@ fun KidZoneNavGraph(
                     .collectAsState()
 
                 MainScreen(
+                    userId = userId,
                     focusLatitude = focusLat,
                     focusLongitude = focusLng,
                     focusTab = focusTab,
