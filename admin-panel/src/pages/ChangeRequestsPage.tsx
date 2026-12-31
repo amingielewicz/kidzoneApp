@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import {
+  Alert,
   Box,
   Typography,
   Table,
@@ -31,7 +32,9 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { collection, query, orderBy, getDocs, doc, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { getUserEmail } from '../services/userEmail';
-import { encodeGeohash } from '../services/geohash';
+import { useErrorSnackbar } from '../hooks/useErrorSnackbar';
+import { AMENITY_LABELS } from '../utils/amenities';
+import { buildPlaceUpdates, isAllowedChange } from '../utils/placeChanges';
 import { PlaceChangeRequest, PLACE_CATEGORY_LABELS, PlaceCategory, ReportStatus } from '../types';
 
 function statusChip(status: string) {
@@ -77,35 +80,11 @@ function formatChangeValue(key: string, value: unknown): string {
   return String(value);
 }
 
-const AMENITY_LABELS: Record<string, string> = {
-  CHANGING_TABLE: 'Przewijak',
-  TOILET: 'Czysta toaleta',
-  STROLLER_ACCESS: 'Dostęp dla wózka',
-  PARKING: 'Parking',
-  FENCING: 'Ogrodzenie',
-  SOFT_SURFACE: 'Miękka nawierzchnia',
-  SHADED_BENCHES: 'Ławki w cieniu',
-  TODDLER_ZONE: 'Strefa 0–3',
-  CAR_FREE_AREA: 'Brak ruchu samochodowego',
-  KIDS_MENU: 'Menu dziecięce',
-  HIGH_CHAIR: 'Krzesełka do karmienia',
-  KIDS_TABLEWARE: 'Naczynia dziecięce',
-  FAST_SERVICE: 'Szybka obsługa',
-  KIDS_ENTERTAINMENT: 'Kredki, zabawki',
-  KIDS_CORNER_VISIBLE: 'Kącik widoczny od stolika',
-  AGE_ZONES: 'Podział na strefy wiekowe',
-  ANIMATOR: 'Animator',
-  MONITORING: 'Monitoring',
-  TOY_SANITIZATION: 'Dezynfekcja zabawek',
-  PARENT_ZONE: 'Strefa dla rodziców',
-  LOCKERS: 'Szafki na rzeczy',
-  WIFI: 'WiFi',
-};
-
 type SortField = 'createdAtMillis' | 'type';
 type SortDir = 'asc' | 'desc';
 
 export function ChangeRequestsPage() {
+  const { showError, errorSnackbar } = useErrorSnackbar();
   const [requests, setRequests] = useState<PlaceChangeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<ReportStatus | 'all'>('pending');
@@ -125,7 +104,12 @@ export function ChangeRequestsPage() {
   }
 
   async function handleConfirm() {
-    if (confirmActionRef.current) await confirmActionRef.current();
+    try {
+      await confirmActionRef.current?.();
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      showError(`Nie udało się zapisać zmiany: ${reason}`, err);
+    }
     setConfirmOpen(false);
     confirmActionRef.current = null;
   }
@@ -208,14 +192,7 @@ export function ChangeRequestsPage() {
     const placeSnap = await getDoc(placeRef);
 
     if (placeSnap.exists()) {
-      const updates: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(request.changes)) {
-        updates[key] = value;
-      }
-      if (typeof updates.latitude === 'number' && typeof updates.longitude === 'number') {
-        updates.geohash = encodeGeohash(updates.latitude, updates.longitude);
-      }
-      await updateDoc(placeRef, updates);
+      await updateDoc(placeRef, buildPlaceUpdates(request.changes || {}));
     }
 
     await updateDoc(doc(db, 'place_change_requests', request.id), {
@@ -243,7 +220,12 @@ export function ChangeRequestsPage() {
     } else {
       updates.resolvedAtMillis = Date.now();
     }
-    await updateDoc(doc(db, 'place_change_requests', requestId), updates);
+    try {
+      await updateDoc(doc(db, 'place_change_requests', requestId), updates);
+    } catch (err) {
+      showError('Nie udało się zmienić statusu propozycji. Spróbuj ponownie.', err);
+      return;
+    }
     setDetailRequest(null);
     await fetchRequests();
   }
@@ -258,6 +240,9 @@ export function ChangeRequestsPage() {
 
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
   const filteredRequests = getFilteredRequests();
+  const skippedFields = Object.keys(detailRequest?.changes || {}).filter(
+    (field) => !isAllowedChange(field),
+  );
 
   return (
     <Box>
@@ -497,6 +482,12 @@ export function ChangeRequestsPage() {
                     ))}
                   </TableBody>
                 </Table>
+                {skippedFields.length > 0 && (
+                  <Alert severity="warning">
+                    Tych pól nie można zmienić przez propozycję, więc zostaną pominięte:{' '}
+                    {skippedFields.join(', ')}
+                  </Alert>
+                )}
               </Box>
             </DialogContent>
             <DialogActions
@@ -579,11 +570,13 @@ export function ChangeRequestsPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>Anuluj</Button>
-          <Button variant="contained" color="primary" onClick={handleConfirm}>
+          <Button variant="contained" color="primary" autoFocus onClick={handleConfirm}>
             Potwierdź
           </Button>
         </DialogActions>
       </Dialog>
+
+      {errorSnackbar}
     </Box>
   );
 }

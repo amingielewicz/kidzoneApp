@@ -116,6 +116,14 @@ export function removePhotoFields(data: Record<string, unknown>, photoUrl: strin
   return updates;
 }
 
+/**
+ * Zgłoszenie można też rozwiązać bez usuwania zdjęcia. Wtedy zdjęcie jest nadal używane,
+ * więc sprzątanie nie może skasować jego pliku. Pole `action` ustawia `adminDeletePhoto`.
+ */
+export function wasPhotoDeletedByAdmin(report: Record<string, unknown>): boolean {
+  return report.status === "resolved" && report.action === "deleted";
+}
+
 export function mapReason(reason: string): string {
   const reasons: Record<string, string> = {
     "NOT_EXISTS": "Miejsce nie istnieje / zamknięte",

@@ -126,33 +126,6 @@ export function Layout({ children }: LayoutProps) {
     };
   }, [location.pathname]);
 
-  useEffect(() => {
-    function handleConfirmationKeys(event: KeyboardEvent) {
-      const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-      if (!dialog) return;
-
-      if (event.key === 'Escape') return;
-      if (event.key !== 'Enter') return;
-
-      const target = event.target as HTMLElement | null;
-      if (target?.matches('textarea, input, [contenteditable="true"]')) return;
-
-      const buttons = Array.from(
-        dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
-      );
-      const confirmButton = buttons.find((button) =>
-        /^(potwierdź|zatwierdź|usuń|odrzuć)$/i.test(button.textContent?.trim() || ''),
-      );
-      if (confirmButton) {
-        event.preventDefault();
-        confirmButton.click();
-      }
-    }
-
-    document.addEventListener('keydown', handleConfirmationKeys);
-    return () => document.removeEventListener('keydown', handleConfirmationKeys);
-  }, []);
-
   function renderMenuItems(items: MenuItemDefinition[]) {
     return items.map((item) => (
       <ListItemButton

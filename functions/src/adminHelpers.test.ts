@@ -13,9 +13,16 @@ import {
   renderAdminResponse,
   safePhotoUrl,
   waitUntil,
+  wasPhotoDeletedByAdmin,
 } from "./adminHelpers";
 
 describe("adminHelpers", () => {
+  it("cleans up only photos that an admin deleted", () => {
+    expect(wasPhotoDeletedByAdmin({status: "resolved", action: "deleted"})).toBe(true);
+    expect(wasPhotoDeletedByAdmin({status: "resolved"})).toBe(false);
+    expect(wasPhotoDeletedByAdmin({status: "pending", action: "deleted"})).toBe(false);
+  });
+
   describe("extractBearerToken", () => {
     it("returns token from a valid Authorization header", () => {
       expect(extractBearerToken({authorization: "Bearer abc.def"})).toBe("abc.def");

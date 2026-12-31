@@ -48,6 +48,7 @@ import {
   orderBy,
   getDocs,
   doc,
+  getDoc,
   updateDoc,
   deleteField,
   limit,
@@ -57,6 +58,8 @@ import { getUserEmail } from '../services/userEmail';
 import { callFunction } from '../services/cloudFunctions';
 import { sendPasswordReset } from '../services/passwordReset';
 import { useAuth } from '../hooks/useAuth';
+import { useErrorSnackbar } from '../hooks/useErrorSnackbar';
+import { deleteAndVerify } from '../utils/deletion';
 import { AppUser } from '../types';
 
 function formatDate(millis: number): string {
@@ -82,6 +85,7 @@ type SortDir = 'asc' | 'desc';
 
 export function UsersPage() {
   const { user: currentUser } = useAuth();
+  const { showError, errorSnackbar } = useErrorSnackbar();
   const [users, setUsers] = useState<AppUser[]>([]);
   const [filteredUsers, setFilteredUsers] = useState<AppUser[]>([]);
   const [searchParams] = useSearchParams();
@@ -209,8 +213,10 @@ export function UsersPage() {
   }
 
   async function handleConfirm() {
-    if (confirmActionRef.current) {
-      await confirmActionRef.current();
+    try {
+      await confirmActionRef.current?.();
+    } catch (err) {
+      showError('Nie udało się zmienić roli. Spróbuj ponownie.', err);
     }
     setConfirmOpen(false);
     confirmActionRef.current = null;
@@ -247,7 +253,7 @@ export function UsersPage() {
       setEditUser(null);
       await fetchUsers();
     } catch (err) {
-      console.error(err);
+      showError('Nie udało się zapisać wszystkich zmian. Sprawdź dane i spróbuj ponownie.', err);
     } finally {
       setSaving(false);
     }
@@ -277,7 +283,7 @@ export function UsersPage() {
       setBanTargetUser(null);
       await fetchUsers();
     } catch (err) {
-      console.error(err);
+      showError('Nie udało się zablokować użytkownika. Spróbuj ponownie.', err);
     } finally {
       setSaving(false);
     }
@@ -285,10 +291,15 @@ export function UsersPage() {
 
   async function unbanUser(user: AppUser) {
     closeMenu();
-    await updateDoc(doc(db, 'users', user.id), {
-      bannedUntilMillis: deleteField(),
-      banReason: deleteField(),
-    });
+    try {
+      await updateDoc(doc(db, 'users', user.id), {
+        bannedUntilMillis: deleteField(),
+        banReason: deleteField(),
+      });
+    } catch (err) {
+      showError('Nie udało się odblokować użytkownika. Spróbuj ponownie.', err);
+      return;
+    }
     await fetchUsers();
   }
 
@@ -306,12 +317,17 @@ export function UsersPage() {
   async function handleDeleteUser() {
     if (!deleteUserTarget || !deleteUserReason.trim()) return;
     try {
-      await callFunction('adminDeleteUser', {
-        userId: deleteUserTarget.id,
-        reason: deleteUserReason,
-      });
-    } catch (e) {
-      console.error('Failed to delete user:', e);
+      await deleteAndVerify(
+        () =>
+          callFunction('adminDeleteUser', {
+            userId: deleteUserTarget.id,
+            reason: deleteUserReason,
+          }),
+        async () => !(await getDoc(doc(db, 'users', deleteUserTarget.id))).exists(),
+      );
+    } catch (err) {
+      showError('Nie udało się usunąć użytkownika. Spróbuj ponownie.', err);
+      return;
     }
     setDeleteUserDialogOpen(false);
     await fetchUsers();
@@ -324,8 +340,7 @@ export function UsersPage() {
       await sendPasswordReset(user.email);
       setSnackbarMsg(`Email z resetem hasła wysłany do ${user.email}`);
     } catch (err) {
-      console.error('Failed to send password reset:', err);
-      setSnackbarMsg('Błąd wysyłania emaila z resetem hasła');
+      showError('Nie udało się wysłać e-maila z resetem hasła.', err);
     }
   }
 
@@ -814,7 +829,7 @@ export function UsersPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>Anuluj</Button>
-          <Button variant="contained" color={confirmColor} onClick={handleConfirm}>
+          <Button variant="contained" color={confirmColor} autoFocus onClick={handleConfirm}>
             Potwierdź
           </Button>
         </DialogActions>
@@ -831,6 +846,8 @@ export function UsersPage() {
           {snackbarMsg}
         </Alert>
       </Snackbar>
+
+      {errorSnackbar}
     </Box>
   );
 }

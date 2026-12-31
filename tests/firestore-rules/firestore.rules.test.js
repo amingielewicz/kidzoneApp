@@ -375,6 +375,14 @@ describe('photos on legacy places', () => {
     await assertSucceeds(authedDb(OWNER_UID).doc('places/p1').update(added));
   });
 
+  it('requires a hash also when an admin adds a photo', async () => {
+    await seed('users/panel-admin', { role: 'admin' });
+    const place = authedDb('panel-admin').doc('places/p1');
+    const photo = { photoUrls: [A, B], photoUploadedBy: { [B]: 'admin' } };
+    await assertFails(place.update(photo));
+    await assertSucceeds(place.update({ ...photo, photoHashes: { [B]: 'hash' } }));
+  });
+
   it('lets the owner edit the name and remove the old photo', async () => {
     const db = authedDb(OWNER_UID);
     await assertSucceeds(db.doc('places/p1').update({ name: 'Nowy park' }));
