@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.res.colorResource
 import com.kidzone.presentation.common.SystemStatusIcons
 import com.kidzone.R
 import com.kidzone.presentation.common.NetworkStatus
@@ -159,13 +160,11 @@ fun LoginScreen(
         if (state.isSignedIn) onLoginSuccess(state.userId.orEmpty())
     }
 
-    // Kolory tła gradient są celowo oparte na #F5F8FB (jak SplashScreen) +
-    // czysty biały - dzięki temu przejście Splash -> Login jest płynne,
-    // bez "klatki" o innym tonie.
+    // Gradient zaczyna się kolorem SplashScreen, żeby przejście Splash -> Login było płynne.
     val backgroundBrush = Brush.verticalGradient(
         colors = listOf(
-            Color(0xFFF5F8FB),
-            Color(0xFFFFFFFF)
+            colorResource(R.color.splash_background),
+            colorResource(R.color.auth_background_end)
         )
     )
 
@@ -235,7 +234,7 @@ fun LoginScreen(
                         .widthIn(max = 480.dp),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = colorResource(R.color.auth_card)
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
