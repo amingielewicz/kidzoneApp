@@ -75,10 +75,12 @@ Opcjonalnie także `targetType`, jeśli panel filtruje po typie zasobu.
 ### Propozycje zmian
 
 ```text
-changeRequests
+place_change_requests
 status ascending
-createdAt descending
+createdAtMillis descending
 ```
+
+Panel administracyjny filtruje propozycje w bazie, więc ten indeks musi być gotowy przed wdrożeniem panelu.
 
 ### Powiadomienia użytkownika
 

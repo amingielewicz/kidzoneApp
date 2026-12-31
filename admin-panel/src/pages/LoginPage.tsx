@@ -16,7 +16,7 @@ import { useAuth } from '../hooks/useAuth';
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { signIn, signInWithGoogle, loading, error, user, isAdmin } = useAuth();
+  const { signIn, signInWithGoogle, signingIn, error, user, isAdmin } = useAuth();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,8 +70,8 @@ export function LoginPage() {
             variant="outlined"
             size="large"
             startIcon={<GoogleIcon />}
-            disabled={loading}
-            aria-busy={loading}
+            disabled={signingIn}
+            aria-busy={signingIn}
             aria-describedby={
               error ? 'login-error' : showAccessDenied ? 'login-access-denied' : undefined
             }
@@ -88,7 +88,7 @@ export function LoginPage() {
               },
             }}
           >
-            {loading ? (
+            {signingIn ? (
               <>
                 <CircularProgress size={20} aria-hidden="true" sx={{ mr: 1 }} />
                 Logowanie...
@@ -135,11 +135,11 @@ export function LoginPage() {
               fullWidth
               variant="contained"
               size="large"
-              disabled={loading}
-              aria-busy={loading}
+              disabled={signingIn}
+              aria-busy={signingIn}
               sx={{ mt: 2 }}
             >
-              {loading ? (
+              {signingIn ? (
                 <>
                   <CircularProgress size={20} color="inherit" aria-hidden="true" sx={{ mr: 1 }} />
                   Logowanie...

@@ -82,6 +82,14 @@
       ]
     },
     {
+      "collectionGroup": "place_change_requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAtMillis", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "place_reports",
       "queryScope": "COLLECTION",
       "fields": [
