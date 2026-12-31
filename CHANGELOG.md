@@ -5,6 +5,28 @@ Wszystkie istotne zmiany w projekcie kidZone.
 Format oparty na [Keep a Changelog](https://keepachangelog.com/pl/1.0.0/),
 a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 
+## [1.1.0] — w przygotowaniu
+
+### Dodane
+- Obowiązkowy pop-up akceptacji Regulaminu (TOS) i Polityki prywatności dla wszystkich użytkowników (Email + Google).
+- System blokowania użytkowników (Bans) na poziomie aplikacji i reguł Firestore.
+- Geolokalizacja oparta o adres IP (fallback przy braku GPS).
+- Walidacja siły hasła z interaktywną checklistą wymagań.
+- Wyświetlanie przybliżonej odległości do miejsc w sekcjach na ekranie Start.
+- Linki do pełnych wersji Regulaminu i Polityki prywatności na stronie kidZone.
+
+### Zmienione
+- Sekcja „Nowości w okolicy” pokazuje miejsca z ostatnich 30 dni w promieniu 5 km; gdy takich nie ma, sekcja jest ukryta.
+- Docelowa wersja Androida: 16 (API 36).
+- Podbicie JDK do wersji 21 dla wszystkich procesów CI/CD.
+- Ujednolicenie walidacji formularza rejestracji (real-time feedback).
+
+### Poprawki
+- E-mail z potwierdzeniem po samodzielnym usunięciu konta.
+- Naprawiono błąd wielokrotnego wyświetlania gratulacji za tę samą odznakę.
+- Usunięto błąd formatowania adresu e-mail w ustawieniach profilu (%1$s).
+- Poprawiono kolejność wyświetlania okien powitalnych (Intro przed TOS).
+
 ## [1.0.0] — 2026-06-15
 
 ### Dodane

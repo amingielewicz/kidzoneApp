@@ -108,7 +108,6 @@
     <string name="home_open_map_subtitle">Zobacz wszystkie miejsca w okolicy</string>
     <string name="home_open_map_description">Otwórz mapę i zobacz miejsca w okolicy</string>
     <string name="home_go_to_map">Przejdź do mapy</string>
-    <string name="home_no_recent_nearby_places">Brak nowych miejsc w okolicy</string>
     <string name="home_no_top_places">Brak ocenionych miejsc w pobliżu</string>
     <string name="home_no_nearby_places">Nie znaleźliśmy miejsc w pobliżu</string>
     <string name="home_enable_location">Włącz lokalizację</string>

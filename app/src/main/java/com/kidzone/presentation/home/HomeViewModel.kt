@@ -29,6 +29,9 @@ import javax.inject.Inject
 
 /** Okno czasowe używane przez sekcję ostatnio dodanych miejsc (30 dni). */
 private const val RECENTLY_ADDED_WINDOW_MILLIS = 30L * 24L * 60L * 60L * 1000L
+
+/** Promień sekcji ostatnio dodanych miejsc. */
+private const val RECENTLY_ADDED_RADIUS_KM = 5.0
 private const val LOCATION_RETRY_DELAY_MS = 1_000L
 private const val LOCATION_RETRY_COUNT = 3
 private const val ONE_MINUTE_MILLIS = 60_000L
@@ -104,10 +107,9 @@ class HomeViewModel @Inject constructor(
      *
      * @property topPlaces lokalny ranking najlepiej ocenianych miejsc w pobliżu.
      * @property nearbyPlaces miejsca najbliższe pozycji użytkownika.
-     * @property recentlyAddedPlaces miejsca dodane w ciągu ostatnich 14 dni.
+     * @property recentlyAddedPlaces miejsca do 5 km dodane w ciągu ostatnich 30 dni; pusta lista ukrywa sekcję.
      * @property isTopLoading czy trwa ładowanie sekcji top.
      * @property isNearbyLoading czy trwa ładowanie sekcji najbliższych miejsc.
-     * @property isRecentlyAddedLoading czy trwa ładowanie sekcji nowych miejsc.
      * @property isRefreshing czy trwa jawne odświeżenie użytkownika.
      * @property locationGranted czy aplikacja ma co najmniej przybliżone uprawnienie lokalizacji.
      * @property errorMessage zmapowany komunikat ostatniego błędu pobierania.
@@ -122,7 +124,6 @@ class HomeViewModel @Inject constructor(
         val recentlyAddedPlaces: List<PlaceWithDistance> = emptyList(),
         val isTopLoading: Boolean = false,
         val isNearbyLoading: Boolean = false,
-        val isRecentlyAddedLoading: Boolean = false,
         val isRefreshing: Boolean = false,
         val locationGranted: Boolean = false,
         val errorMessage: UiText? = null,
@@ -206,7 +207,6 @@ class HomeViewModel @Inject constructor(
                     locationGranted = false,
                     isTopLoading = false,
                     isNearbyLoading = false,
-                    isRecentlyAddedLoading = false,
                     isAcquiringLocation = false,
                     isUsingStaleLocation = false,
                     staleLocationAgeMinutes = null,
@@ -222,7 +222,6 @@ class HomeViewModel @Inject constructor(
                 it.copy(
                     isTopLoading = true,
                     isNearbyLoading = true,
-                    isRecentlyAddedLoading = true,
                     errorMessage = null,
                     hasWeakGpsSignal = false,
                     isGlobalFallback = false
@@ -297,7 +296,6 @@ class HomeViewModel @Inject constructor(
                     isRefreshing = false,
                     isTopLoading = false,
                     isNearbyLoading = false,
-                    isRecentlyAddedLoading = false,
                     isAcquiringLocation = false,
                     isUsingStaleLocation = false,
                     staleLocationAgeMinutes = null,
@@ -319,7 +317,6 @@ class HomeViewModel @Inject constructor(
                     isRefreshing = false,
                     isTopLoading = false,
                     isNearbyLoading = false,
-                    isRecentlyAddedLoading = false,
                     isAcquiringLocation = false,
                     isUsingStaleLocation = true,
                     staleLocationAgeMinutes = fallbackLocation.ageMinutes(),
@@ -374,7 +371,6 @@ class HomeViewModel @Inject constructor(
                         it.copy(
                             isTopLoading = false,
                             isNearbyLoading = false,
-                            isRecentlyAddedLoading = false,
                             isRefreshing = false,
                             errorMessage = result.error.toPlacesErrorMessage(
                                 UiText.StringResource(com.kidzone.R.string.error_fetch_places)
@@ -400,7 +396,6 @@ class HomeViewModel @Inject constructor(
                 recentlyAddedPlaces = homeSections.recentlyAddedPlaces,
                 isTopLoading = false,
                 isNearbyLoading = false,
-                isRecentlyAddedLoading = false,
                 isRefreshing = false,
                 isAcquiringLocation = false,
                 isUsingStaleLocation = isStale,
@@ -413,7 +408,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * Pobiera dane globalne (Top, Recent) oraz z domyślnego miasta, gdy nie można użyć GPS.
+     * Pobiera dane globalne (Top) oraz z przybliżonej lokalizacji lub domyślnego miasta, gdy nie można użyć GPS.
      */
     private fun loadGlobalFallbackPlaces() {
         viewModelScope.launch {
@@ -421,7 +416,6 @@ class HomeViewModel @Inject constructor(
                 it.copy(
                     isTopLoading = true,
                     isNearbyLoading = true,
-                    isRecentlyAddedLoading = true,
                     errorMessage = null,
                     isGlobalFallback = true
                 )
@@ -435,25 +429,26 @@ class HomeViewModel @Inject constructor(
                 val nearbyTask = async {
                     placeRepository.getPlacesNear(coords.first, coords.second, performanceConfig.homeFetchRadiusKm)
                 }
-                val recentTask = async {
-                    placeRepository.getPlacesPage(pageSize = performanceConfig.homeRecentlyAddedLimit)
-                }
 
                 val topResult = topTask.await()
                 val nearbyResult = nearbyTask.await()
-                val recentResult = recentTask.await()
+                val nearbyPlaces = (nearbyResult as? OpResult.Success)?.data.orEmpty()
+                // Te same zasady co przy GPS, liczone od przybliżonej lokalizacji.
+                val recentlyAdded = buildHomeSections(
+                    placesWithDistance = nearbyPlaces.map {
+                        it to GeoUtils.haversineKm(coords.first, coords.second, it.latitude, it.longitude)
+                    },
+                    performanceConfig = performanceConfig
+                ).recentlyAddedPlaces
 
                 _uiState.update { state ->
                     state.copy(
                         topPlaces = (topResult as? OpResult.Success)?.data
                             ?.map { PlaceWithDistance(it, null) }.orEmpty(),
-                        nearbyPlaces = (nearbyResult as? OpResult.Success)?.data
-                            ?.map { PlaceWithDistance(it, null) }.orEmpty(),
-                        recentlyAddedPlaces = (recentResult as? OpResult.Success)?.data?.items
-                            ?.map { PlaceWithDistance(it, null) }.orEmpty(),
+                        nearbyPlaces = nearbyPlaces.map { PlaceWithDistance(it, null) },
+                        recentlyAddedPlaces = recentlyAdded.map { it.copy(distanceKm = null) },
                         isTopLoading = false,
                         isNearbyLoading = false,
-                        isRecentlyAddedLoading = false,
                         isRefreshing = false,
                         isAcquiringLocation = false,
                         isUsingStaleLocation = false,
@@ -513,7 +508,7 @@ class HomeViewModel @Inject constructor(
  *
  * @property topPlaces najlepiej oceniane miejsca w lokalnym promieniu.
  * @property nearbyPlaces najbliższe miejsca.
- * @property recentlyAddedPlaces miejsca dodane w ostatnim oknie czasowym.
+ * @property recentlyAddedPlaces miejsca do 5 km dodane w ciągu ostatnich 30 dni.
  */
 internal data class HomeSections(
     val topPlaces: List<HomeViewModel.PlaceWithDistance>,
@@ -553,8 +548,8 @@ internal fun buildHomeSections(
 
     val recentThresholdMillis = nowMillis - RECENTLY_ADDED_WINDOW_MILLIS
     val recentlyAdded = placesWithDistance
-        .filter { (place, _) ->
-            place.createdAtMillis >= recentThresholdMillis
+        .filter { (place, distanceKm) ->
+            place.createdAtMillis >= recentThresholdMillis && distanceKm <= RECENTLY_ADDED_RADIUS_KM
         }
         .sortedWith(
             compareByDescending<Pair<Place, Double>> { it.first.createdAtMillis }

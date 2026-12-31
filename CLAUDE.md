@@ -17,7 +17,7 @@ Android (z katalogu głównego; w PowerShell `.\gradlew.bat`):
 ./gradlew connectedDebugAndroidTest   # wymaga emulatora lub urządzenia
 ```
 
-Build wymaga JDK 21 (README podaje 17, ale toolchain w `app/build.gradle.kts` i CI używają 21), pliku `app/google-services.json` (wzór: `app/google-services.json.template`) oraz `MAPS_API_KEY` w `local.properties`.
+Build wymaga JDK 21, pliku `app/google-services.json` (wzór: `app/google-services.json.template`) oraz `MAPS_API_KEY` w `local.properties`.
 
 Cloud Functions (`functions/`, Node 22):
 
