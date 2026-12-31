@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -22,17 +23,32 @@ import com.kidzone.R
 
 /**
  * 🎯 Odpowiedzialności:
- * - Wyświetlanie komunikatu o trwającej przerwie technicznej lub braku wsparcia wersji.
+ * - Wyświetlanie komunikatu o trwającej przerwie technicznej.
  * - Blokowanie dostępu do aplikacji w sytuacjach awaryjnych serwera.
  *
  * 📥 Wejście:
  * - [message] komunikat przekazany z serwera (Remote Config).
- *
- * 📤 Wyjście:
- * - Wyjście z aplikacji lub przekierowanie do sklepu.
  */
 @Composable
 fun MaintenanceScreen(message: String) {
+    BlockingMessage(
+        icon = Icons.Default.Construction,
+        title = stringResource(R.string.maintenance_title),
+        // Wiadomość z Remote Config może być już zlokalizowana po stronie serwera,
+        // ale jeśli fetch zawiedzie, używamy domyślnego klucza (obsłużone w VM/Service).
+        message = message.ifBlank { stringResource(R.string.maintenance_message) }
+    )
+}
+
+/** Pełnoekranowy komunikat zastępujący aplikację, z opcjonalną akcją pod tekstem. */
+@Composable
+@Suppress("FunctionNaming")
+internal fun BlockingMessage(
+    icon: ImageVector,
+    title: String,
+    message: String,
+    action: @Composable () -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -41,25 +57,24 @@ fun MaintenanceScreen(message: String) {
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = Icons.Default.Construction,
+            imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(72.dp),
             tint = MaterialTheme.colorScheme.primary
         )
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = stringResource(R.string.maintenance_title),
+            text = title,
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            // Wiadomość z Remote Config może być już zlokalizowana po stronie serwera,
-            // ale jeśli fetch zawiedzie, używamy domyślnego klucza (obsłużone w VM/Service).
-            text = message.ifBlank { stringResource(R.string.maintenance_message) },
+            text = message,
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        action()
     }
 }

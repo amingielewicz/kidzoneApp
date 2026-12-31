@@ -412,6 +412,9 @@
     <string name="correct_location">Koryguj lokalizację</string>
     <string name="report">Zgłoś</string>
     <string name="error_load_place">Nie udało się wczytać miejsca</string>
+    <string name="update_required_title">Zaktualizuj aplikację</string>
+    <string name="update_required_message">Ta wersja kidZone nie jest już obsługiwana. Pobierz najnowszą, aby korzystać z aplikacji.</string>
+    <string name="update_required_button">Otwórz Sklep Play</string>
     <string name="maintenance_title">Przerwa techniczna</string>
     <string name="maintenance_message">Aplikacja jest chwilowo niedostępna. Spróbuj ponownie później.</string>
     <string name="retry">Spróbuj ponownie</string>
