@@ -43,6 +43,7 @@ class FirebaseAuthRepositorySignOutTest {
         firebaseStorage = mockk(),
         database = mockk(),
         authEmailSender = mockk(),
+        imageCompressor = mockk(),
         appContext = mockk(),
         // Anulowany zakres pomija czyszczenie lokalnych danych w tle.
         externalScope = CoroutineScope(Job().apply { cancel() })
