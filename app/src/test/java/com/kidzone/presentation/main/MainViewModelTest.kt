@@ -26,6 +26,8 @@ class MainViewModelTest {
         @JvmField
         @RegisterExtension
         val mainDispatcherRule = MainDispatcherRule()
+
+        const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 
     private val profile = MutableStateFlow<User?>(null)
@@ -60,15 +62,29 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `analytics question waits until terms are accepted`() = runTest {
+    fun `analytics question does not follow the terms on the first day`() = runTest {
         profile.value = TestFixtures.user().copy(tosAcceptedAtMillis = 0L)
         coEvery { authRepository.acceptTos() } returns OpResult.success(Unit)
         val viewModel = MainViewModel(authRepository, consent)
+        viewModel.onAppOpened(now = DAY_MS * 10)
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.showAnalyticsConsentDialog)
 
         viewModel.acceptTos()
+        profile.value = TestFixtures.user().copy(tosAcceptedAtMillis = DAY_MS * 10)
         advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showAnalyticsConsentDialog)
+    }
+
+    @Test
+    fun `analytics question appears when the app is opened a day after accepting the terms`() = runTest {
+        profile.value = TestFixtures.user().copy(tosAcceptedAtMillis = 1L)
+        val viewModel = MainViewModel(authRepository, consent)
+        viewModel.onAppOpened(now = DAY_MS)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showAnalyticsConsentDialog)
+
+        viewModel.onAppOpened(now = DAY_MS + 1L)
         assertTrue(viewModel.uiState.value.showAnalyticsConsentDialog)
     }
 
@@ -76,6 +92,7 @@ class MainViewModelTest {
     fun `analytics question disappears after any answer`() = runTest {
         profile.value = TestFixtures.user().copy(tosAcceptedAtMillis = 1L)
         val viewModel = MainViewModel(authRepository, consent)
+        viewModel.onAppOpened(now = DAY_MS * 2)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.showAnalyticsConsentDialog)
 
