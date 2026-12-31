@@ -26,6 +26,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Mapa pokazuje miejsca z całego widocznego obszaru, a nie tylko z jednego miasta.
 - Można znowu dodawać zdjęcia i zmieniać dane miejsc, które mają starsze zdjęcia; gdy zdjęcie się nie zapisze, pojawia się komunikat.
 - Można usunąć własne zdjęcie dodane do cudzego miejsca.
 - E-mail z potwierdzeniem po samodzielnym usunięciu konta.
