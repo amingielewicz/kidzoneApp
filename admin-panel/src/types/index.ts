@@ -135,6 +135,32 @@ export const PHOTO_REPORT_REASON_LABELS: Record<PhotoReportReason, string> = {
   OTHER: 'Inne',
 };
 
+export interface UserReport {
+  id: string;
+  reportedUserId: string;
+  reporterId: string;
+  reason: UserReportReason;
+  comment: string;
+  status: ReportStatus;
+  createdAtMillis: number;
+  resolvedAtMillis?: number;
+}
+
+export type UserReportReason =
+  | 'HARASSMENT'
+  | 'SPAM'
+  | 'IMPERSONATION'
+  | 'INAPPROPRIATE_PROFILE'
+  | 'OTHER';
+
+export const USER_REPORT_REASON_LABELS: Record<UserReportReason, string> = {
+  HARASSMENT: 'Nękanie lub obrażanie innych',
+  SPAM: 'Spam / reklama',
+  IMPERSONATION: 'Podszywanie się pod kogoś',
+  INAPPROPRIATE_PROFILE: 'Nieodpowiednia nazwa lub zdjęcie',
+  OTHER: 'Inne',
+};
+
 export type ReportStatus = 'pending' | 'resolved' | 'dismissed';
 
 // --- Place Change Requests ---

@@ -218,6 +218,57 @@ describe('place reports and change requests rules', () => {
   });
 });
 
+describe('user reports rules', () => {
+  const report = (overrides = {}) => ({
+    reportedUserId: OTHER_UID,
+    reporterId: OWNER_UID,
+    reason: 'SPAM',
+    comment: '',
+    status: 'pending',
+    createdAtMillis: TEST_TS,
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    await seed(`users/${OWNER_UID}`, { name: 'Owner', tosAcceptedAtMillis: TEST_TS });
+    await seed(`users/${OTHER_UID}`, { name: 'Other', tosAcceptedAtMillis: TEST_TS });
+  });
+
+  it('allows a signed-in user to report another user', async () => {
+    const db = authedDb(OWNER_UID);
+    for (const reason of ['HARASSMENT', 'SPAM', 'IMPERSONATION', 'INAPPROPRIATE_PROFILE', 'OTHER']) {
+      await assertSucceeds(db.doc(`user_reports/${reason}`).set(report({ reason })));
+    }
+  });
+
+  it('rejects invalid reports', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(db.doc('user_reports/r1').set(report({ reportedUserId: OWNER_UID })));
+    await assertFails(db.doc('user_reports/r1').set(report({ reportedUserId: 'missing-user' })));
+    await assertFails(db.doc('user_reports/r1').set(report({ reporterId: OTHER_UID })));
+    await assertFails(db.doc('user_reports/r1').set(report({ reason: 'HACK' })));
+    await assertFails(db.doc('user_reports/r1').set(report({ status: 'resolved' })));
+    await assertFails(db.doc('user_reports/r1').set(report({ comment: 'x'.repeat(501) })));
+    await assertFails(publicDb().doc('user_reports/r1').set(report()));
+  });
+
+  it('rejects reports from a banned user', async () => {
+    await seed(`users/${OWNER_UID}`, { tosAcceptedAtMillis: TEST_TS, bannedUntilMillis: -1 });
+    await assertFails(authedDb(OWNER_UID).doc('user_reports/r1').set(report()));
+  });
+
+  it('shows a report only to its author and the admin', async () => {
+    await seed('user_reports/r1', report());
+    await assertSucceeds(authedDb(OWNER_UID).doc('user_reports/r1').get());
+    await assertSucceeds(authedDb(ADMIN_UID, { admin: true }).doc('user_reports/r1').get());
+    await assertFails(authedDb(OTHER_UID).doc('user_reports/r1').get());
+    await assertFails(authedDb(OWNER_UID).doc('user_reports/r1').update({ status: 'dismissed' }));
+    await assertSucceeds(
+      authedDb(ADMIN_UID, { admin: true }).doc('user_reports/r1').update({ status: 'resolved' })
+    );
+  });
+});
+
 describe('reviews rules', () => {
   it('allows creating review ONLY IF TOS is accepted', async () => {
     await seed('places/place-1', { ownerUserId: OTHER_UID });

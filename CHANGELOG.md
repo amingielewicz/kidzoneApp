@@ -14,6 +14,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Wyświetlanie przybliżonej odległości do miejsc w sekcjach na ekranie Start.
 - Ekran „Zaktualizuj aplikację” dla wersji starszych niż minimalna ustawiona w Remote Config.
 - Linki do pełnych wersji Regulaminu i Polityki prywatności na stronie kidZone.
+- Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
 - Zaktualizowano politykę prywatności, regulamin i stronę usuwania konta.

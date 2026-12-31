@@ -192,6 +192,8 @@
     <string name="error_already_reported_place">You have already reported this place</string>
     <string name="error_already_reported_photo">You have already reported this photo</string>
     <string name="error_already_reported_review">You have already reported this review</string>
+    <string name="error_already_reported_user">You have already reported this user. The administrator will review it.</string>
+    <string name="error_report_user">The report could not be sent. Please try again.</string>
     <string name="error_duplicate_change_request">This change suggestion is already pending review</string>
     <string name="error_timeout_report_place">Timed out while saving the report</string>
     <string name="error_offline_sync_disabled">Could not save the review offline. Check your connection and try again.</string>
@@ -447,6 +449,7 @@
     <string name="edit_your_review">Edit your review</string>
     <string name="delete_your_review">Delete your review</string>
     <string name="report_review">Report review</string>
+    <string name="report_user">Report user</string>
     <string name="edited_with_date">· edited %1$s</string>
     <string name="average_rating">Average rating</string>
     <string name="error_owner_cannot_review">You cannot review your own place</string>
@@ -459,6 +462,7 @@
     <string name="thank_you_suggest_edit">Thank you! Your suggestion has been sent for verification.</string>
     <string name="thank_you_location_correction">Thank you! Location correction has been sent for verification.</string>
     <string name="thank_you_report_review">Thank you for reporting this review!</string>
+    <string name="thank_you_report_user">Thank you! The administrator will review your report.</string>
     <string name="thank_you_report_photo">Thank you for reporting this photo!</string>
     <string name="photos_with_count">Photos (%1$d)</string>
     <string name="photo_index">Photo %1$d</string>
@@ -517,6 +521,9 @@
     <string name="report_reason_not_related">Not related to this place</string>
     <string name="report_reason_copyright">Copyright violation</string>
     <string name="report_reason_offensive_vulgar">Offensive / vulgar</string>
+    <string name="report_reason_harassment">Harassing or insulting others</string>
+    <string name="report_reason_impersonation">Impersonating someone</string>
+    <string name="report_reason_inappropriate_profile">Inappropriate name or photo</string>
     <string name="report_choose_reason">Choose reason for reporting:</string>
     <string name="report_comment_label">Comment (optional)</string>
     <string name="report_submit">Send report</string>
@@ -529,6 +536,7 @@
     <string name="ban_reason_terms_violation">Violation of terms of service</string>
     <string name="ban_reason_other">Other violations</string>
     <string name="report_review_context">You are reporting user %1$s’s review.</string>
+    <string name="report_user_context">You are reporting user %1$s. Only the administrator will see this report.</string>
     <!-- Badges -->
     <string name="badge_first_place_label">First Trace</string>
     <string name="badge_first_place_desc">Add your first place on the map</string>

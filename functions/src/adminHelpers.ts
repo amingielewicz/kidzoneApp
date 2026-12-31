@@ -152,6 +152,18 @@ export function mapPhotoReason(reason: string): string {
   return `${label} [${reason}]`;
 }
 
+export function mapUserReason(reason: string): string {
+  const reasons: Record<string, string> = {
+    "HARASSMENT": "Nękanie lub obrażanie innych",
+    "SPAM": "Spam / reklama",
+    "IMPERSONATION": "Podszywanie się pod kogoś",
+    "INAPPROPRIATE_PROFILE": "Nieodpowiednia nazwa lub zdjęcie",
+    "OTHER": "Inne",
+  };
+  const label = reasons[reason] || reason;
+  return `${label} [${reason}]`;
+}
+
 export function renderAdminResponse(title: string, message: string): string {
   return `<!DOCTYPE html>
 <html>

@@ -7,6 +7,7 @@ import {
   mapPhotoReason,
   mapReason,
   mapReviewReason,
+  mapUserReason,
   removePhotoFields,
   renderAdminResponse,
   safePhotoUrl,
@@ -67,6 +68,7 @@ describe("adminHelpers", () => {
   it("maps known report reasons and keeps unknown reason codes visible", () => {
     expect(mapReason("DUPLICATE")).toBe("Duplikat innego miejsca [DUPLICATE]");
     expect(mapReviewReason("OFFENSIVE")).toBe("Obraźliwa treść [OFFENSIVE]");
+    expect(mapUserReason("SPAM")).toBe("Spam / reklama [SPAM]");
     expect(mapPhotoReason("COPYRIGHT")).toBe("Narusza prawa autorskie [COPYRIGHT]");
     expect(mapReason("CUSTOM")).toBe("CUSTOM [CUSTOM]");
   });
