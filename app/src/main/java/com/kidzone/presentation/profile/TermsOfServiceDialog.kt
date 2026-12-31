@@ -1,15 +1,17 @@
 package com.kidzone.presentation.profile
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,8 +24,11 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
+import com.kidzone.presentation.common.ModalDialogShape
+import com.kidzone.presentation.common.ModalTextButton
 
 private val TermsLinkRegex = Regex("""(https?://\S+|mailto:\S+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})""")
 private val LinkTrailingPunctuation = setOf('.', ',', ';', ':', ')', ']')
@@ -35,17 +40,27 @@ private val LinkTrailingPunctuation = setOf('.', ',', ';', ':', ')', ']')
 fun TermsOfServiceDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = ModalDialogShape,
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close))
-            }
+            ModalTextButton(
+                text = stringResource(R.string.close),
+                onClick = onDismiss,
+            )
         },
-        title = { Text(stringResource(R.string.terms_of_service)) },
+        title = {
+            Text(
+                text = stringResource(R.string.terms_of_service),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 480.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
                     .verticalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp)
             ) {
                 SectionTitle2(stringResource(R.string.tos_section_1_title))
                 TermsText(stringResource(R.string.tos_section_1_body))
@@ -113,7 +128,8 @@ private fun TermsText(
     val linkColor = MaterialTheme.colorScheme.primary
     Text(
         text = text.linkified(linkColor),
-        color = color
+        color = color,
+        style = MaterialTheme.typography.bodyMedium
     )
 }
 
@@ -122,7 +138,7 @@ private fun SectionTitle2(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary
     )
     Spacer(Modifier.height(4.dp))
@@ -133,7 +149,7 @@ private fun BulletPoint2(text: String) {
     val linkColor = MaterialTheme.colorScheme.primary
     Text(
         text = stringResource(R.string.bullet_point, text).linkified(linkColor),
-        style = MaterialTheme.typography.bodySmall
+        style = MaterialTheme.typography.bodyMedium
     )
 }
 
