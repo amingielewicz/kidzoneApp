@@ -1,0 +1,45 @@
+import {describe, expect, it} from "vitest";
+import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, wrapInTemplate} from "./emailTemplate";
+
+const LINK = "https://example.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=abc&lang=en";
+
+describe("emailTemplate", () => {
+  it("shows the logo and styles plain tags inline", () => {
+    const html = wrapInTemplate("Tytuł", "<p>Treść</p><table><tr><td>A</td><td>B</td></tr></table>");
+    expect(html).toContain("kidzone-logo.png");
+    expect(html).not.toMatch(/<(p|td|table)>/);
+    expect(html).not.toContain("<style");
+  });
+
+  it("escapes the button address and label", () => {
+    expect(emailButton("https://a.pl/?a=1&b=\"x", "<b>")).toContain("href=\"https://a.pl/?a=1&amp;b=&quot;x\"");
+    expect(emailButton("https://a.pl", "<b>")).toContain("&lt;b&gt;");
+  });
+
+  it.each<[AuthEmailType, EmailLanguage, string]>([
+    ["verify", "pl", "Potwierdź adres"],
+    ["reset", "pl", "Ustaw nowe hasło"],
+    ["change", "pl", "Potwierdź nowy adres"],
+    ["verify", "en", "Confirm address"],
+    ["reset", "en", "Set a new password"],
+    ["change", "en", "Confirm new address"],
+  ])("builds the %s email in %s with a button instead of a bare link", (type, language, button) => {
+    const {html, text} = authEmail(type, language, "Ala", LINK);
+    expect(html).toContain(`>${button}</a>`);
+    expect(html.match(/oobCode=abc/g)).toHaveLength(1);
+    expect(html).toContain(`lang=${language}`);
+    expect(text).toContain("oobCode=abc");
+  });
+
+  it("escapes the user name and copes with a missing one", () => {
+    expect(authEmail("verify", "pl", "<img src=x>", LINK).html).not.toContain("<img src=x>");
+    expect(authEmail("verify", "pl", "", LINK).html).toContain("Cześć!");
+  });
+
+  it("limits sends within an hour", () => {
+    const now = 10_000_000;
+    expect(nextSendTimes(undefined, now, 2)).toEqual([now]);
+    expect(nextSendTimes([now - 2, now - 1], now, 2)).toBeNull();
+    expect(nextSendTimes([now - 3_600_001, now - 1], now, 2)).toEqual([now - 1, now]);
+  });
+});
