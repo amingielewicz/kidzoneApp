@@ -4,6 +4,7 @@ import {
   escapeHtml,
   extractBearerToken,
   farewellRecipient,
+  isFirstTermsAcceptance,
   mapPhotoReason,
   mapReason,
   mapReviewReason,
@@ -106,6 +107,14 @@ describe("adminHelpers", () => {
   it("leaves the legacy photoHashes list untouched", () => {
     expect(removePhotoFields({photoUrls: ["https://a"], photoHashes: ["h1"]}, "https://a"))
       .toEqual({photoUrls: []});
+  });
+
+  it("detects only the first terms acceptance", () => {
+    expect(isFirstTermsAcceptance({tosAcceptedAtMillis: 0}, {tosAcceptedAtMillis: 5})).toBe(true);
+    expect(isFirstTermsAcceptance({}, {tosAcceptedAtMillis: 5})).toBe(true);
+    expect(isFirstTermsAcceptance({tosAcceptedAtMillis: 0}, {tosAcceptedAtMillis: 0, name: "A"})).toBe(false);
+    expect(isFirstTermsAcceptance({tosAcceptedAtMillis: 5}, {tosAcceptedAtMillis: 9})).toBe(false);
+    expect(isFirstTermsAcceptance({}, {})).toBe(false);
   });
 
   it("renders escaped admin response HTML", () => {

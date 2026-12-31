@@ -46,7 +46,7 @@ Skutki:
 - utworzenie wymaganych danych profilu,
 - ustawienie wartości domyślnych,
 - inicjalizacja danych prywatnych,
-- opcjonalna wiadomość powitalna.
+- powiadomienie administratora (powitanie użytkownika dopiero po pierwszej akceptacji regulaminu).
 
 Powtórne wykonanie nie może nadpisać danych użytkownika ani utworzyć duplikatów.
 
