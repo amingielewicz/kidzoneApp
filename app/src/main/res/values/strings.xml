@@ -22,7 +22,7 @@
     <string name="register_title">Stwórz konto</string>
     <string name="register_subtitle">Dołącz do społeczności kidZone i zacznij odkrywać miejsca przyjazne dzieciom</string>
     <string name="username">Nazwa użytkownika</string>
-    <string name="username_helper">Widoczna w opiniach, miejscach i rankingu</string>
+    <string name="username_helper">Widoczna dla innych</string>
     <string name="invalid_email_format">Niepoprawny format e-maila</string>
     <string name="register_success_title">Konto utworzone!</string>
     <string name="register_success_message">Wysłaliśmy link weryfikacyjny na podany adres e-mail. Kliknij link w wiadomości, aby potwierdzić konto i móc się zalogować.</string>

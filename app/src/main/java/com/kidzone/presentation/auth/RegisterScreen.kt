@@ -70,6 +70,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kidzone.R
@@ -186,7 +187,13 @@ fun RegisterScreen(
                             value = state.name,
                             onValueChange = viewModel::onNameChange,
                             label = { RequiredFieldLabel(stringResource(R.string.username)) },
-                            placeholder = { Text(stringResource(R.string.username_helper)) },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.username_helper),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             leadingIcon = {
                                 Icon(Icons.Default.Person, contentDescription = null)
                             },

@@ -22,7 +22,7 @@
     <string name="register_title">Create account</string>
     <string name="register_subtitle">Join the kidZone community and start discovering kid-friendly places</string>
     <string name="username">Username</string>
-    <string name="username_helper">Visible in reviews, places, and leaderboard</string>
+    <string name="username_helper">Visible to others</string>
     <string name="invalid_email_format">Invalid email format</string>
     <string name="register_success_title">Account created!</string>
     <string name="register_success_message">We sent a verification link to the email address you provided. Click the link in the email to verify your account and sign in.</string>
