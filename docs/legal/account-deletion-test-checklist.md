@@ -121,6 +121,7 @@ Sprawdź miejsca, opinie, oceny, zdjęcia, zgłoszenia i ranking.
 
 - [ ] publiczne treści nie pokazują e-maila ani danych prywatnych,
 - [ ] autor jest usunięty albo zanonimizowany zgodnie z polityką,
+- [ ] to samo dzieje się, gdy konto usuwa administrator w panelu,
 - [ ] ranking nie prowadzi do aktywnego profilu usuniętego konta,
 - [ ] szczegóły miejsca i opinii nie crashują bez autora,
 - [ ] zgłoszenia administracyjne zachowują dane tylko w uzasadnionym zakresie.

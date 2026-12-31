@@ -21,6 +21,7 @@ import {
   waitUntil,
   wasPhotoDeletedByAdmin,
 } from "./adminHelpers";
+import {anonymizeUserContent} from "./accountDeletion";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, wrapInTemplate} from "./emailTemplate";
 
 admin.initializeApp();
@@ -2035,6 +2036,15 @@ export const adminDeleteUser = onRequest(
         if ((authErr as {code?: string}).code !== "auth/user-not-found") throw authErr;
       }
 
+      // Przed usunięciem dokumentu: po błędzie administrator nadal widzi konto i może ponowić próbę.
+      const anonymized = await anonymizeUserContent(db, userId);
+
+      try {
+        await admin.storage().bucket().deleteFiles({prefix: `avatars/${userId}/`});
+      } catch (storageErr) {
+        console.warn(`Could not delete avatar of ${userId}: ${storageErr}`);
+      }
+
       // Znacznik dla onPrivateProfileDeleted: użytkownik dostaje niżej email z powodem, bez pożegnalnego.
       await db.collection("users").doc(userId).collection("private").doc("profile")
         .set({deletedByAdmin: true}, {merge: true});
@@ -2048,6 +2058,7 @@ export const adminDeleteUser = onRequest(
         userName,
         userEmail,
         reason,
+        anonymized,
       });
 
       // Wyślij email z powodem usunięcia
@@ -2362,9 +2373,12 @@ export const dailyCleanup = onSchedule(
     // ─── 2. Orphaned photos (Storage cleanup) ────────────────────────────
     try {
       // Zgłoszenia, przy których administrator usunął zdjęcie, a plik mógł zostać w Storage.
+      // Przedział zamiast samej górnej granicy: inaczej limit(50) co noc brałby te same, najstarsze.
       const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
       const resolvedPhotoReports = await db.collection("photo_reports")
         .where("status", "==", "resolved")
+        .where("resolvedAtMillis", ">", fourteenDaysAgo)
         .where("resolvedAtMillis", "<", sevenDaysAgo)
         .limit(50)
         .get();
