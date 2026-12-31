@@ -27,6 +27,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
+import com.kidzone.utils.AppConfig
 import com.kidzone.presentation.common.ModalDialogShape
 import com.kidzone.presentation.common.ModalTextButton
 
@@ -114,6 +115,8 @@ fun TermsOfServiceDialog(onDismiss: () -> Unit) {
 
                 SectionTitle2(stringResource(R.string.tos_section_9_title))
                 TermsText(stringResource(R.string.tos_section_9_body))
+
+                LegalDocumentLink(url = AppConfig.TERMS_OF_SERVICE_URL)
             }
         }
     )

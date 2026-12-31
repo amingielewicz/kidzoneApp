@@ -65,6 +65,12 @@ object AppConfig {
      */
     const val PRIVACY_CONTACT_EMAIL: String = "bonoboczemunie@gmail.com"
 
+    /** Publiczna polityka prywatności; ten sam adres jest podany w Google Play Console. */
+    const val PRIVACY_POLICY_URL: String = "https://playground-705e7162.web.app/privacy-policy"
+
+    /** Publiczny regulamin. */
+    const val TERMS_OF_SERVICE_URL: String = "https://playground-705e7162.web.app/terms-of-service"
+
     /**
      * Data wejścia w życie aktualnej wersji polityki prywatności.
      *
