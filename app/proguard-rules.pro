@@ -20,18 +20,12 @@
 -keep class javax.inject.** { *; }
 -keep class * extends dagger.hilt.android.internal.managers.ViewComponentManager$FragmentContextWrapper { *; }
 
-# --- Gson (used by Retrofit converter) ---
+# --- Gson ---
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
 -keep,allowobfuscation class * {
     @com.google.gson.annotations.SerializedName <fields>;
-}
-
-# --- Retrofit ---
--dontwarn retrofit2.**
--keepclasseswithmembers class * {
-    @retrofit2.http.* <methods>;
 }
 
 # --- OkHttp ---

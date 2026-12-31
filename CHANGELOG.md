@@ -10,13 +10,15 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 ### Dodane
 - Obowiązkowy pop-up akceptacji Regulaminu (TOS) i Polityki prywatności dla wszystkich użytkowników (Email + Google).
 - System blokowania użytkowników (Bans) na poziomie aplikacji i reguł Firestore.
-- Geolokalizacja oparta o adres IP (fallback przy braku GPS).
 - Walidacja siły hasła z interaktywną checklistą wymagań.
 - Wyświetlanie przybliżonej odległości do miejsc w sekcjach na ekranie Start.
 - Ekran „Zaktualizuj aplikację” dla wersji starszych niż minimalna ustawiona w Remote Config.
 - Linki do pełnych wersji Regulaminu i Polityki prywatności na stronie kidZone.
 
 ### Zmienione
+- Zaktualizowano politykę prywatności, regulamin i stronę usuwania konta.
+- Aplikacja nie pobiera identyfikatora reklamowego.
+- Usunięto niedziałającą lokalizację po adresie IP; bez zgody na lokalizację ekran Start pokazuje, jak dotąd, okolice Warszawy.
 - Nowy wygląd e-maili: logo kidZone i przyciski zamiast długich linków, także przy weryfikacji konta, resecie hasła i zmianie adresu.
 - Sekcja „Nowości w okolicy” pokazuje miejsca z ostatnich 30 dni w promieniu 5 km; gdy takich nie ma, sekcja jest ukryta.
 - Docelowa wersja Androida: 16 (API 36).

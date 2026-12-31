@@ -21,7 +21,7 @@
 <body>
   <div class="container">
     <h1>Polityka Prywatności</h1>
-    <p class="date">Ostatnia aktualizacja: 13 lipca 2026</p>
+    <p class="date">Ostatnia aktualizacja: 31 grudnia 2026</p>
 
     <p>Aplikacja <strong>kidZone</strong> ("Aplikacja") umożliwia pełnoletnim rodzicom i opiekunom odkrywanie, dodawanie i ocenianie miejsc przyjaznych dzieciom. Niniejsza Polityka opisuje przetwarzanie danych osobowych zgodnie z RODO.</p>
 
@@ -32,13 +32,15 @@
 
     <h2>2. Zakres danych</h2>
     <ul>
-      <li><strong>Dane konta:</strong> adres e-mail, identyfikator użytkownika Firebase, nick, opcjonalnie imię, nazwisko i avatar.</li>
-      <li><strong>Lokalizacja:</strong> lokalizacja przybliżona lub dokładna, używana na żądanie podczas korzystania z mapy, miejsc w pobliżu lub dodawania miejsca.</li>
-      <li><strong>Treści użytkownika:</strong> miejsca, opisy, opinie, oceny, zdjęcia, zgłoszenia i dane związane z moderacją.</li>
-      <li><strong>Aktywność w Aplikacji:</strong> wyświetlenia ekranów i miejsc, logowanie, rejestracja, interakcje z mapą, dodawanie i usuwanie treści oraz metryki wyszukiwania. Treść wpisanej frazy wyszukiwania nie jest wysyłana przez własny kod Analytics; przesyłana może być długość frazy i liczba wyników.</li>
-      <li><strong>Dane techniczne:</strong> identyfikatory urządzenia lub instalacji, wersja aplikacji i systemu, logi awarii, diagnostyka i dane wydajnościowe.</li>
+      <li><strong>Dane konta:</strong> adres e-mail, identyfikator użytkownika Firebase, nick, opcjonalnie imię, nazwisko i avatar. Przy logowaniu przez Google otrzymujemy identyfikator, adres e-mail, nazwę i zdjęcie profilowe.</li>
+      <li><strong>Lokalizacja:</strong> lokalizacja przybliżona lub dokładna, używana po udzieleniu zgody systemowej podczas korzystania z mapy, miejsc w pobliżu, sortowania po odległości lub dodawania miejsca. Usługi analityczne Google mogą też ustalić przybliżony obszar na podstawie adresu IP.</li>
+      <li><strong>Treści użytkownika:</strong> miejsca, opisy, opinie, oceny, zdjęcia, zgłoszenia, propozycje zmian i dane związane z moderacją.</li>
+      <li><strong>Kontakt:</strong> wiadomości wysłane przez formularz w Aplikacji, razem z nazwą konta i adresem e-mail.</li>
+      <li><strong>Aktywność w Aplikacji:</strong> wyświetlenia ekranów i miejsc, logowanie, rejestracja, interakcje z mapą, dodawanie i usuwanie treści oraz metryki wyszukiwania. Wpisana fraza wyszukiwania jest wysyłana do bazy tylko po to, aby zwrócić wyniki, i nie jest zapisywana; do analityki trafia jedynie długość frazy i liczba wyników.</li>
+      <li><strong>Dane techniczne:</strong> identyfikatory urządzenia lub instalacji, wersja aplikacji i systemu, logi awarii, diagnostyka i dane wydajnościowe. Aplikacja nie wyświetla reklam i nie pobiera identyfikatora reklamowego.</li>
+      <li><strong>Ochrona przed nadużyciami:</strong> przy wysyłce e-maili o koncie zapisujemy czas wysyłki i skróty (hash) adresu e-mail oraz adresu IP.</li>
       <li><strong>Powiadomienia:</strong> tokeny Firebase Cloud Messaging i preferencje powiadomień.</li>
-      <li><strong>Dane publiczne:</strong> nick, miejsca, opinie, oceny i zdjęcia mogą być widoczne dla innych użytkowników.</li>
+      <li><strong>Dane widoczne dla innych:</strong> miejsca, opinie z nickiem autora, oceny i zdjęcia są publiczne; profil z nickiem, avatarem, statystykami i odznakami widzą zalogowani użytkownicy.</li>
     </ul>
 
     <h2>3. Cele przetwarzania</h2>
@@ -67,6 +69,7 @@
       <li>Firebase Authentication, Cloud Firestore i Firebase Storage;</li>
       <li>Firebase Analytics, Crashlytics i Performance Monitoring;</li>
       <li>Firebase Cloud Messaging, App Check i Remote Config;</li>
+      <li>Google Cloud Functions i Gmail (wysyłka e-maili o koncie, zgłoszeniach i moderacji);</li>
       <li>Google Maps Platform i Google Play Services.</li>
     </ul>
     <p>Dane mogą być przetwarzane przez Google Ireland Limited, Google LLC oraz ich podwykonawców jako dostawców usług. Dane nie są sprzedawane.</p>
@@ -78,10 +81,11 @@
     <ul>
       <li>Dane konta są przechowywane do usunięcia konta lub zakończenia świadczenia usług.</li>
       <li>Dane identyfikujące konto są usuwane lub anonimizowane co do zasady w ciągu 30 dni od skutecznego potwierdzenia żądania.</li>
-      <li>Publiczne miejsca, opinie i oceny mogą pozostać wyłącznie w formie zanonimizowanej, bez powiązania z kontem, jeżeli nie zawierają danych osobowych.</li>
-      <li>Avatar, prywatne zdjęcia i tokeny FCM są usuwane lub odłączane od konta zgodnie z procedurą usuwania.</li>
-      <li>Zgłoszenia moderacyjne i logi bezpieczeństwa mogą być przechowywane przez okres potrzebny do obsługi sprawy, przeciwdziałania nadużyciom i ochrony roszczeń.</li>
-      <li>Dane Analytics, Crashlytics i Performance są przechowywane zgodnie z okresami skonfigurowanymi w używanych usługach Google/Firebase. Administrator powinien okresowo weryfikować i ograniczać te okresy do niezbędnego minimum.</li>
+      <li>Publiczne miejsca, opinie i oceny mogą pozostać po usunięciu nazwy autora i powiązania z kontem, jeżeli nie zawierają danych osobowych. Przy zdjęciach może pozostać techniczny identyfikator usuniętego konta, bez nazwy i adresu e-mail.</li>
+      <li>Avatar i tokeny FCM są usuwane razem z kontem.</li>
+      <li>Zgłoszenia, wiadomości z formularza kontaktowego i logi bezpieczeństwa mogą być przechowywane, także po usunięciu konta, przez okres potrzebny do obsługi sprawy, przeciwdziałania nadużyciom i ochrony roszczeń. Można zażądać ich usunięcia. Odrzucone zgłoszenia są usuwane po 90 dniach.</li>
+      <li>Liczniki wysyłki e-maili są usuwane codziennie, gdy mają ponad 24 godziny.</li>
+      <li>Dane Analytics, Crashlytics i Performance są przechowywane zgodnie z okresami skonfigurowanymi w używanych usługach Google/Firebase.</li>
     </ul>
 
     <h2>8. Prawa użytkownika</h2>
@@ -103,7 +107,7 @@
     <p>Żądanie złożone poza Aplikacją prowadzi, po weryfikacji właściciela konta, do usunięcia konta Firebase Authentication i danych powiązanych na takich samych zasadach jak żądanie wykonane w Aplikacji.</p>
 
     <h2>13. Zgłoszenia naruszeń</h2>
-    <p>Treść, miejsce, opinię, zdjęcie lub użytkownika można zgłosić za pomocą funkcji dostępnych w Aplikacji lub e-mailem na adres kontaktowy.</p>
+    <p>Miejsce, opinię lub zdjęcie można zgłosić funkcją „Zgłoś” w Aplikacji. Użytkownika można zgłosić e-mailem na adres kontaktowy.</p>
 
     <h2>14. Zmiany Polityki</h2>
     <p>O istotnych zmianach użytkownicy zostaną poinformowani w Aplikacji lub e-mailem. Aktualna wersja będzie dostępna pod publicznym adresem Polityki Prywatności.</p>

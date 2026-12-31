@@ -80,7 +80,7 @@ object AppConfig {
      * Format `dd.MM.yyyy` (czytelny dla polskiego usera). Ręcznie aktualizuj
      * przy każdej istotnej zmianie tekstu w [com.kidzone.presentation.profile.PrivacyPolicyDialog].
      */
-    const val PRIVACY_POLICY_EFFECTIVE_DATE: String = "29.05.2026"
+    const val PRIVACY_POLICY_EFFECTIVE_DATE: String = "31.12.2026"
 
     /**
      * Domyślny czas oczekiwania dla subskrypcji Flow (StateFlow).

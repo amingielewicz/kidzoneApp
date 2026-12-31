@@ -6,9 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.kidzone.data.remote.PerformanceConfig
 import com.kidzone.data.remote.PerformanceConfigProvider
 import com.kidzone.domain.model.Place
-import com.kidzone.domain.repository.IpLocationRepository
 import com.kidzone.domain.repository.PlaceRepository
-import com.kidzone.domain.service.LocationPreferences
 import com.kidzone.domain.service.LocationProvider
 import com.kidzone.utils.GeoUtils
 import com.kidzone.utils.OpResult
@@ -79,8 +77,6 @@ private const val DEFAULT_CITY_LNG = 21.0122
 class HomeViewModel @Inject constructor(
     private val placeRepository: PlaceRepository,
     private val locationProvider: LocationProvider,
-    private val ipLocationRepository: IpLocationRepository,
-    private val locationPreferences: LocationPreferences,
     private val performanceConfigProvider: PerformanceConfigProvider,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
@@ -421,22 +417,25 @@ class HomeViewModel @Inject constructor(
                 )
             }
 
-            val coords = resolveFallbackCoordinates()
             val performanceConfig = performanceConfigProvider.performanceConfig
 
             coroutineScope {
                 val topTask = async { placeRepository.getTopPlaces(performanceConfig.homeTopPlacesLimit) }
                 val nearbyTask = async {
-                    placeRepository.getPlacesNear(coords.first, coords.second, performanceConfig.homeFetchRadiusKm)
+                    placeRepository.getPlacesNear(
+                        DEFAULT_CITY_LAT,
+                        DEFAULT_CITY_LNG,
+                        performanceConfig.homeFetchRadiusKm
+                    )
                 }
 
                 val topResult = topTask.await()
                 val nearbyResult = nearbyTask.await()
                 val nearbyPlaces = (nearbyResult as? OpResult.Success)?.data.orEmpty()
-                // Te same zasady co przy GPS, liczone od przybliżonej lokalizacji.
+                // Te same zasady co przy GPS, liczone od domyślnego miasta.
                 val recentlyAdded = buildHomeSections(
                     placesWithDistance = nearbyPlaces.map {
-                        it to GeoUtils.haversineKm(coords.first, coords.second, it.latitude, it.longitude)
+                        it to GeoUtils.haversineKm(DEFAULT_CITY_LAT, DEFAULT_CITY_LNG, it.latitude, it.longitude)
                     },
                     performanceConfig = performanceConfig
                 ).recentlyAddedPlaces
@@ -457,20 +456,6 @@ class HomeViewModel @Inject constructor(
                     )
                 }
             }
-        }
-    }
-
-    private suspend fun resolveFallbackCoordinates(): Pair<Double, Double> {
-        if (locationPreferences.isIpLocationValid()) {
-            locationPreferences.getIpLocation()?.let { return it }
-        }
-
-        return when (val ipResult = ipLocationRepository.getApproximateLocation()) {
-            is OpResult.Success -> {
-                locationPreferences.saveIpLocation(ipResult.data.first, ipResult.data.second)
-                ipResult.data
-            }
-            else -> DEFAULT_CITY_LAT to DEFAULT_CITY_LNG
         }
     }
 
