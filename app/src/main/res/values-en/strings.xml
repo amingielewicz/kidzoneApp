@@ -22,7 +22,7 @@
     <string name="register_title">Create account</string>
     <string name="register_subtitle">Join the kidZone community and start discovering kid-friendly places</string>
     <string name="username">Username</string>
-    <string name="username_helper">Visible in reviews, places, and leaderboard</string>
+    <string name="username_helper">Visible to others</string>
     <string name="invalid_email_format">Invalid email format</string>
     <string name="register_success_title">Account created!</string>
     <string name="register_success_message">We sent a verification link to the email address you provided. Click the link in the email to verify your account and sign in.</string>
@@ -399,6 +399,7 @@
     <string name="delete_account">Delete account</string>
     <string name="thank_you_review">Thank you for your review!</string>
     <string name="review_updated">Review updated</string>
+    <string name="error_save_photo">Could not add the photo. Please try again.</string>
     <string name="duplicate_photo_error">This photo has already been added. Duplicates are not allowed.</string>
     <string name="back">Back</string>
     <string name="more_actions">More actions</string>

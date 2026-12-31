@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -101,6 +102,48 @@ class PlaceDetailsViewModelTest {
         inAppReviewManager,
         analyticsHelper
     )
+
+    @Nested
+    @DisplayName("Adding photos")
+    inner class AddingPhotos {
+
+        private fun addPhoto(saveResult: OpResult<Unit>) {
+            every { authRepository.currentUser } returns MutableStateFlow(TestFixtures.user())
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
+            coEvery { imageCompressor.compressToWebp(any()) } returns byteArrayOf(1)
+            every { photoHasher.computeHash(any()) } returns "hash"
+            coEvery { photoUploader.uploadPlacePhoto(any(), any(), any()) } returns "https://example.com/new"
+            coEvery { placeRepository.addPhotoUrl(any(), any(), any(), any()) } returns saveResult
+            viewModel = createViewModel()
+        }
+
+        @Test
+        fun `rejected save is reported to the user`() = runTest {
+            addPhoto(OpResult.failure(Exception("PERMISSION_DENIED")))
+            backgroundScope.launch { viewModel.currentUser.collect {} }
+            advanceUntilIdle()
+
+            viewModel.addPhotoToPlace(mockk())
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.placePhotoFailedEvent)
+            assertEquals(false, viewModel.uiState.value.isUploadingPlacePhoto)
+        }
+
+        @Test
+        fun `saved photo appears without an error`() = runTest {
+            addPhoto(OpResult.success(Unit))
+            backgroundScope.launch { viewModel.currentUser.collect {} }
+            advanceUntilIdle()
+
+            viewModel.addPhotoToPlace(mockk())
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(false, state.placePhotoFailedEvent)
+            assertTrue("https://example.com/new" in (state.screenState as ScreenState.Content).data.photoUrls)
+        }
+    }
 
     @Nested
     @DisplayName("Initial state & loading")

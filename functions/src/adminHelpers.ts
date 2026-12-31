@@ -116,8 +116,8 @@ export function averageRating(ratings: unknown[]): number {
 }
 
 /**
- * Pola dokumentu (miejsce lub opinia) po usunięciu zdjęcia. Reguły wymagają równej liczby
- * wpisów w `photoUrls` i `photoHashes`, inaczej właściciel nie zapisze już żadnej zmiany.
+ * Pola dokumentu (miejsce lub opinia) po usunięciu zdjęcia. Reguły nie pozwalają, by
+ * przybywało zdjęć bez wpisu w `photoHashes`, a hash bez zdjęcia odrzucają.
  * Stary format `photoHashes` (lista) zostaje bez zmian.
  */
 export function removePhotoFields(data: Record<string, unknown>, photoUrl: string): Record<string, unknown> {

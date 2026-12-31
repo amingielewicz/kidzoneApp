@@ -128,6 +128,7 @@ class PlaceDetailsViewModel @Inject constructor(
      * @property staleLocationAgeMinutes wiek nieaktualnej lokalizacji w minutach.
      * @property isUploadingPlacePhoto czy trwa przesyłanie nowego zdjęcia do miejsca.
      * @property placePhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w miejscu.
+     * @property placePhotoFailedEvent sygnał, że co najmniej jedno zdjęcie miejsca nie zostało zapisane.
      * @property reviewPhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w opinii.
      * @property isPlaceReported czy bieżący użytkownik zgłosił już to miejsce.
      * @property reportedPhotoUrls zbiór URL-i zdjęć już zgłoszonych przez użytkownika.
@@ -153,6 +154,7 @@ class PlaceDetailsViewModel @Inject constructor(
         val staleLocationAgeMinutes: Int? = null,
         val isUploadingPlacePhoto: Boolean = false,
         val placePhotoDuplicateEvent: Boolean = false,
+        val placePhotoFailedEvent: Boolean = false,
         val reviewPhotoDuplicateEvent: Boolean = false,
         val isPlaceReported: Boolean = false,
         val reportedPhotoUrls: Set<String> = emptySet(),
@@ -763,11 +765,15 @@ class PlaceDetailsViewModel @Inject constructor(
     private enum class PlacePhotoUploadResult {
         ADDED,
         DUPLICATE,
-        SKIPPED
+        FAILED
     }
 
     fun consumePlacePhotoDuplicateEvent() {
         _uiState.update { it.copy(placePhotoDuplicateEvent = false) }
+    }
+
+    fun consumePlacePhotoFailedEvent() {
+        _uiState.update { it.copy(placePhotoFailedEvent = false) }
     }
 
     fun consumeReviewPhotoDuplicateEvent() {
@@ -783,12 +789,11 @@ class PlaceDetailsViewModel @Inject constructor(
         val user = currentUser.value ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingPlacePhoto = true) }
-            var duplicateSkipped = false
+            var results = setOf(PlacePhotoUploadResult.FAILED)
             try {
-                val result = withTimeoutOrNull(PLACE_PHOTO_UPLOAD_TIMEOUT_MS) {
+                withTimeoutOrNull(PLACE_PHOTO_UPLOAD_TIMEOUT_MS) {
                     uploadPickedPlacePhotos(photoUris, user.id)
-                }
-                duplicateSkipped = result ?: false
+                }?.let { results = it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -797,7 +802,10 @@ class PlaceDetailsViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isUploadingPlacePhoto = false,
-                        placePhotoDuplicateEvent = it.placePhotoDuplicateEvent || duplicateSkipped
+                        placePhotoDuplicateEvent = it.placePhotoDuplicateEvent ||
+                            PlacePhotoUploadResult.DUPLICATE in results,
+                        placePhotoFailedEvent = it.placePhotoFailedEvent ||
+                            PlacePhotoUploadResult.FAILED in results
                     )
                 }
             }
@@ -807,17 +815,16 @@ class PlaceDetailsViewModel @Inject constructor(
     private suspend fun uploadPickedPlacePhotos(
         photoUris: List<android.net.Uri>,
         userId: String
-    ): Boolean {
-        var duplicateSkipped = false
+    ): Set<PlacePhotoUploadResult> {
+        val results = mutableSetOf<PlacePhotoUploadResult>()
         for (photoUri in photoUris) {
-            val place = (_uiState.value.screenState as? ScreenState.Content)?.data ?: return duplicateSkipped
+            val place = (_uiState.value.screenState as? ScreenState.Content)?.data ?: return results
             if (place.photoUrls.size >= MAX_PLACE_PHOTOS_ON_DETAILS) {
-                return duplicateSkipped
+                return results
             }
-            val result = uploadPickedPlacePhoto(photoUri, place, userId)
-            duplicateSkipped = duplicateSkipped || result == PlacePhotoUploadResult.DUPLICATE
+            results += uploadPickedPlacePhoto(photoUri, place, userId)
         }
-        return duplicateSkipped
+        return results
     }
 
     private suspend fun uploadPickedPlacePhoto(
@@ -826,7 +833,7 @@ class PlaceDetailsViewModel @Inject constructor(
         userId: String
     ): PlacePhotoUploadResult {
         val newBytes = imageCompressor.compressToWebp(photoUri)
-            ?: return PlacePhotoUploadResult.SKIPPED
+            ?: return PlacePhotoUploadResult.FAILED
         val newHash = photoHasher.computeHash(newBytes)
 
         if (photoHasher.isDuplicate(newHash, placePhotoHashes)) {
@@ -839,19 +846,22 @@ class PlaceDetailsViewModel @Inject constructor(
                 placeId = place.id,
                 imageBytes = newBytes
             )
-            when (placeRepository.addPhotoUrl(place.id, url, userId, newHash)) {
+            when (val result = placeRepository.addPhotoUrl(place.id, url, userId, newHash)) {
                 is OpResult.Success -> {
                     addUploadedPlacePhoto(url, userId, newHash)
                     PlacePhotoUploadResult.ADDED
                 }
 
-                is OpResult.Failure -> PlacePhotoUploadResult.SKIPPED
+                is OpResult.Failure -> {
+                    Timber.w(result.error, "Could not save the photo in the place document")
+                    PlacePhotoUploadResult.FAILED
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Could not upload place photo")
-            PlacePhotoUploadResult.SKIPPED
+            PlacePhotoUploadResult.FAILED
         }
     }
 

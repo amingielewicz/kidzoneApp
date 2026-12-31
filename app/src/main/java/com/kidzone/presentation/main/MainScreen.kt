@@ -463,9 +463,8 @@ fun MainScreen(
         )
     }
 
-    // Intro jest tylko na zakładce Home; na pozostałych nie może wstrzymywać Regulaminu.
-    val isIntroVisible = showHomeIntro && (currentRoute == null || currentRoute == Route.Home.path)
-    if (state.showTosDialog && !isIntroVisible) {
+    // Nie czeka na zamknięcie karty powitalnej: bez zgody nie można korzystać z żadnego ekranu.
+    if (state.showTosDialog) {
         MandatoryTosDialog(
             onAccept = { viewModel.acceptTos() },
             isAccepting = state.isAcceptingTos

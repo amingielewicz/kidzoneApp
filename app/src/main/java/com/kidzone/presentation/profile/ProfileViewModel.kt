@@ -26,6 +26,7 @@ import com.kidzone.utils.toAuthErrorMessage
 import com.kidzone.utils.toUploadErrorMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -237,8 +238,12 @@ class ProfileViewModel @Inject constructor(
         profileReload.update { it + 1 }
     }
 
+    private var signOutJob: Job? = null
+
     fun signOut(onSignedOut: () -> Unit) {
-        viewModelScope.launch { authRepository.signOut(); onSignedOut() }
+        // Wylogowanie czeka chwilę na serwer, więc ignorujemy kolejne kliknięcia.
+        if (signOutJob?.isActive == true) return
+        signOutJob = viewModelScope.launch { authRepository.signOut(); onSignedOut() }
     }
 
     fun openEditSheet() { _uiState.update { it.copy(isEditOpen = true, saveError = null) } }

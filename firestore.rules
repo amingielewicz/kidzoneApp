@@ -68,6 +68,22 @@ service cloud.firestore {
           && request.resource.data.get('photoHashes', {}).size() == request.resource.data.get('photoUrls', []).size();
     }
 
+    function photosWithoutHash(data) {
+      return data.get('photoUrls', []).size()
+        - (data.get('photoHashes', {}) is map ? data.get('photoHashes', {}).size() : 0);
+    }
+
+    // Starsze miejsca mają zdjęcia bez hashy, więc równość liczb blokowałaby każdą ich zmianę.
+    // Wystarczy, że takich zdjęć nie przybywa.
+    function keepsPhotoHashes() {
+      return isNotUpdating(['photoUrls', 'photoHashes'])
+        || (request.resource.data.get('photoHashes', {}) is map
+          && request.resource.data.get('photoUrls', []) is list
+          && request.resource.data.get('photoUrls', []).size() <= 5
+          && request.resource.data.get('photoHashes', {}).keys().hasOnly(request.resource.data.get('photoUrls', []))
+          && photosWithoutHash(request.resource.data) <= photosWithoutHash(resource.data));
+    }
+
     function hasNoPrivateUserFields() {
       return !request.resource.data.keys().hasAny([
         'email',
@@ -98,7 +114,6 @@ service cloud.firestore {
     }
 
     // Usuwanie konta: właściciel zrywa powiązanie z miejscem i nie zmienia nic więcej.
-    // Bez hasValidPhotoHashes(), bo starsze miejsca mają zdjęcia bez hashy.
     function isAnonymizingOwnPlace() {
       return isNotBanned()
         && resource.data.ownerUserId == request.auth.uid
@@ -332,7 +347,7 @@ service cloud.firestore {
         && hasValidPhotoHashes();
 
       allow update: if isAnonymizingOwnPlace()
-        || (hasValidPhotoHashes() && (
+        || (keepsPhotoHashes() && (
           isAdmin()
           || (
             isNotBanned()

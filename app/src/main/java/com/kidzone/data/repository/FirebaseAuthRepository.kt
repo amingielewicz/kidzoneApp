@@ -45,6 +45,9 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Ile najdłużej wylogowanie czeka na odpięcie tokenu powiadomień. */
+private const val TOKEN_REMOVAL_TIMEOUT_MS = 3_000L
+
 /**
  * 🎯 Odpowiedzialności:
  * - Implementacja [AuthRepository] oparta o Firebase Authentication + Firestore.
@@ -311,21 +314,25 @@ class FirebaseAuthRepository @Inject constructor(
     override suspend fun signOut() {
         val uid = firebaseAuth.currentUser?.uid
         
-        // 1. Próbujemy usunąć token FCM w tle. 
+        // 1. Odpinamy token FCM jeszcze jako zalogowany użytkownik: po wylogowaniu reguły odrzucą zapis,
+        // a telefon dalej dostawałby powiadomienia tego konta. Bez sieci nie czekamy w nieskończoność.
         if (uid != null) {
             try {
-                com.google.firebase.messaging.FirebaseMessaging.getInstance().token
-                    .addOnSuccessListener { token ->
-                        firestore.collection(FirestoreCollections.USERS)
-                            .document(uid)
-                            .collection("private")
-                            .document("messaging")
-                            .update("fcmTokens", com.google.firebase.firestore.FieldValue.arrayRemove(token))
-                    }
-            } catch (_: Exception) { }
+                withTimeoutOrNull(TOKEN_REMOVAL_TIMEOUT_MS) {
+                    val token = com.google.firebase.messaging.FirebaseMessaging.getInstance().token.await()
+                    privateMessagingRef(uid)
+                        .update("fcmTokens", com.google.firebase.firestore.FieldValue.arrayRemove(token))
+                        .await()
+                    true
+                } ?: Timber.w("Push token removal timed out during sign-out")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Push token removal failed during sign-out")
+            }
         }
 
-        // 2. Lokalny logout – Firebase Auth wylogowujemy natychmiast, 
+        // 2. Lokalny logout – Firebase Auth wylogowujemy od razu,
         // a ciężkie czyszczenie bazy robimy w tle, żeby nie blokować nawigacji.
         firebaseAuth.signOut()
         externalScope.launch {
