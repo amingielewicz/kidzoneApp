@@ -97,6 +97,26 @@ class MapViewModelTest {
     }
 
     @Test
+    fun `zooming out around the same centre loads the wider area`() = runTest {
+        val lodz = GeoBounds(north = 52.3, east = 20.0, south = 51.3, west = 19.0)
+        val poland = GeoBounds(north = 56.6, east = 24.5, south = 47.0, west = 14.5)
+        val lodzPlace = TestFixtures.place(id = "lodz")
+        val warsawPlace = TestFixtures.place(id = "warsaw")
+        coEvery { placeRepository.getPlacesInBounds(lodz, null, LIMIT) } returns
+            OpResult.success(listOf(lodzPlace))
+        coEvery { placeRepository.getPlacesInBounds(poland, null, LIMIT) } returns
+            OpResult.success(listOf(lodzPlace, warsawPlace))
+
+        val viewModel = createAndObserve()
+        viewModel.onViewportChanged(lodz)
+        advanceUntilIdle()
+        viewModel.onViewportChanged(poland)
+        advanceUntilIdle()
+
+        assertEquals(listOf(lodzPlace, warsawPlace), viewModel.uiState.value.places)
+    }
+
+    @Test
     fun `category change refetches current viewport with server filter`() = runTest {
         val playground = TestFixtures.place(id = "playground", category = PlaceCategory.PLAYGROUND)
         coEvery {

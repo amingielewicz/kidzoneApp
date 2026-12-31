@@ -2,10 +2,7 @@
 
 package com.kidzone.domain.model
 
-import com.kidzone.utils.GeoHash
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.max
 
 /**
  * Prostokątny obszar geograficzny używany przez mapę i zapytania viewportu.
@@ -75,28 +72,5 @@ data class GeoBounds(
             abs(east - other.east) < threshold &&
             abs(south - other.south) < threshold &&
             abs(west - other.west) < threshold
-    }
-
-    /**
-     * Generuje prefiks geohasha dla centrum viewportu.
-     *
-     * Precyzja maleje wraz z rozmiarem obszaru, co pozwala grupować podobne viewporty w cache i
-     * ograniczać liczbę zapytań podczas ruchu mapy.
-     *
-     * @return geohash centrum o precyzji dopasowanej do przybliżonego promienia viewportu.
-     */
-    fun geohashPrefix(): String {
-        val latSpan = north - south
-        val lngSpan = if (west <= east) east - west else 360.0 - west + east
-        val radiusKm = max(
-            latSpan * 111.0,
-            lngSpan * 111.0 * cos(Math.toRadians(centerLatitude))
-        ) / 2.0
-        val precision = when {
-            radiusKm < 10 -> 5
-            radiusKm < 50 -> 4
-            else -> 3
-        }
-        return GeoHash.encode(centerLatitude, centerLongitude, precision)
     }
 }

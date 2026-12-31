@@ -1,5 +1,6 @@
 package com.kidzone.utils
 
+import com.kidzone.domain.model.GeoBounds
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -11,6 +12,32 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
 class GeoHashTest {
+
+    @Nested
+    @DisplayName("cellsCovering()")
+    inner class CellsCovering {
+
+        @Test
+        fun `covers every point of the area`() {
+            val poland = GeoBounds(north = 55.0, east = 24.2, south = 49.0, west = 14.1)
+            val cells = GeoHash.cellsCovering(poland, 3)
+
+            assertEquals(GeoHash.cellCount(poland, 3), cells.size.toLong())
+            for (latStep in 0..60) {
+                for (lngStep in 0..100) {
+                    val hash = GeoHash.encode(49.0 + latStep * 0.1, 14.1 + lngStep * 0.1, 3)
+                    assertTrue(hash in cells, hash)
+                }
+            }
+        }
+
+        @Test
+        fun `covers an area crossing the 180th meridian`() {
+            val cells = GeoHash.cellsCovering(GeoBounds(north = 1.0, east = -179.0, south = 0.1, west = 179.0), 2)
+
+            assertEquals(setOf(GeoHash.encode(0.5, 179.5, 2), GeoHash.encode(0.5, -179.5, 2)), cells.toSet())
+        }
+    }
 
     @Nested
     @DisplayName("encode()")
