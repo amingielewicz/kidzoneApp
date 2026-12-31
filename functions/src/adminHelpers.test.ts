@@ -3,12 +3,14 @@ import {
   averageRating,
   escapeHtml,
   extractBearerToken,
+  farewellRecipient,
   mapPhotoReason,
   mapReason,
   mapReviewReason,
   removePhotoFields,
   renderAdminResponse,
   safePhotoUrl,
+  waitUntil,
 } from "./adminHelpers";
 
 describe("adminHelpers", () => {
@@ -25,6 +27,35 @@ describe("adminHelpers", () => {
       expect(extractBearerToken({})).toBeNull();
       expect(extractBearerToken({authorization: "Basic abc"})).toBeNull();
       expect(extractBearerToken({authorization: "Bearer   "})).toBeNull();
+    });
+  });
+
+  describe("farewellRecipient", () => {
+    it("takes the address from the deleted private profile", () => {
+      expect(farewellRecipient({email: " user@example.com "})).toBe("user@example.com");
+    });
+
+    it("returns nothing without an address or when an admin deleted the account", () => {
+      expect(farewellRecipient(undefined)).toBe("");
+      expect(farewellRecipient({email: null})).toBe("");
+      expect(farewellRecipient({email: "user@example.com", deletedByAdmin: true})).toBe("");
+    });
+  });
+
+  describe("waitUntil", () => {
+    it("retries until the condition is met", async () => {
+      let calls = 0;
+      expect(await waitUntil(async () => ++calls === 3, 5, 0)).toBe(true);
+      expect(calls).toBe(3);
+    });
+
+    it("gives up after the last attempt", async () => {
+      let calls = 0;
+      expect(await waitUntil(async () => {
+        calls++;
+        return false;
+      }, 3, 0)).toBe(false);
+      expect(calls).toBe(3);
     });
   });
 
