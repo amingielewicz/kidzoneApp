@@ -23,4 +23,10 @@ interface ImageCompressorPort {
      * @return skompresowane bajty albo `null`, gdy obrazu nie można odczytać lub zdekodować.
      */
     fun compressToWebp(uri: Uri): ByteArray?
+
+    /**
+     * Jak [compressToWebp], ale do rozmiaru avatara. Wynik nie zawiera metadanych oryginału,
+     * w tym miejsca wykonania zdjęcia.
+     */
+    fun compressAvatarToWebp(uri: Uri): ByteArray?
 }

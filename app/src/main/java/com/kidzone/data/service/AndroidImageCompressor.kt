@@ -27,4 +27,10 @@ class AndroidImageCompressor @Inject constructor(
             ImageCompressor.compressToWebp(context, uri)
         }
     }
+
+    override fun compressAvatarToWebp(uri: Uri): ByteArray? {
+        return performanceTraces.measureSync(PerformanceTraces.IMAGE_COMPRESS) {
+            ImageCompressor.compressToWebp(context, uri, ImageCompressor.AVATAR_MAX_DIMENSION)
+        }
+    }
 }

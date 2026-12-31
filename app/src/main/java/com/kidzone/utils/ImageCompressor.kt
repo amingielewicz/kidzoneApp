@@ -24,6 +24,9 @@ import java.io.ByteArrayOutputStream
  */
 object ImageCompressor {
 
+    /** Największy avatar na ekranie ma 96 dp, więc 512 px wystarcza na ostry obraz. */
+    const val AVATAR_MAX_DIMENSION = 512
+
     /** Maksymalna szerokość/wysokość po resize. */
     private const val MAX_DIMENSION = 1024
 
@@ -35,9 +38,11 @@ object ImageCompressor {
      *
      * @param context do otwarcia ContentResolver
      * @param uri URI zdjęcia (z photo pickera lub kamery)
+     * @param maxDimension największa dozwolona szerokość i wysokość wyniku
      * @return ByteArray skompresowanego WebP, lub null jeśli decode się nie powiódł
      */
-    fun compressToWebp(context: Context, uri: Uri): ByteArray? {
+    @Suppress("ReturnCount")
+    fun compressToWebp(context: Context, uri: Uri, maxDimension: Int = MAX_DIMENSION): ByteArray? {
         val inputStream = context.contentResolver.openInputStream(uri) ?: return null
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(inputStream, null, options)
@@ -45,7 +50,7 @@ object ImageCompressor {
 
         // Oblicz inSampleSize (downsampling przy decode – oszczędza RAM)
         val (origWidth, origHeight) = options.outWidth to options.outHeight
-        options.inSampleSize = calculateInSampleSize(origWidth, origHeight, MAX_DIMENSION)
+        options.inSampleSize = calculateInSampleSize(origWidth, origHeight, maxDimension)
         options.inJustDecodeBounds = false
 
         val stream2 = context.contentResolver.openInputStream(uri) ?: return null
@@ -59,7 +64,7 @@ object ImageCompressor {
         val rotated = autoRotate(context, uri, bitmap)
 
         // Resize do max dimension (inSampleSize może dać trochę większy wynik)
-        val resized = resizeIfNeeded(rotated, MAX_DIMENSION)
+        val resized = resizeIfNeeded(rotated, maxDimension)
 
         // Compress do WebP
         val output = ByteArrayOutputStream()

@@ -16,6 +16,7 @@ import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
 import com.kidzone.data.local.KidZoneDatabase
 import com.kidzone.data.local.UserEntity
 import com.kidzone.data.remote.AuthEmailSender
@@ -26,6 +27,7 @@ import com.kidzone.di.ApplicationScope
 import com.kidzone.domain.model.User
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.SignInProvider
+import com.kidzone.domain.service.ImageCompressorPort
 import com.kidzone.utils.AuthException
 import com.kidzone.utils.DateUtils
 import com.kidzone.utils.OpResult
@@ -93,6 +95,7 @@ class FirebaseAuthRepository @Inject constructor(
     private val firebaseStorage: FirebaseStorage,
     private val database: KidZoneDatabase,
     private val authEmailSender: AuthEmailSender,
+    private val imageCompressor: ImageCompressorPort,
     @ApplicationContext private val appContext: Context,
     @ApplicationScope private val externalScope: kotlinx.coroutines.CoroutineScope
 ) : AuthRepository {
@@ -497,7 +500,10 @@ class FirebaseAuthRepository @Inject constructor(
         val storageRef = firebaseStorage.reference
             .child("avatars/${firebaseUser.uid}/avatar.jpg")
 
-        storageRef.putFile(localUri).await()
+        val avatar = withContext(Dispatchers.IO) { imageCompressor.compressAvatarToWebp(localUri) }
+            ?: error("Avatar could not be decoded")
+        // Nazwa zostaje „avatar.jpg”, bo tej ścieżki używa też usuwanie konta; o formacie mówi MIME.
+        storageRef.putBytes(avatar, StorageMetadata.Builder().setContentType("image/webp").build()).await()
         val downloadUrl = storageRef.downloadUrl.await().toString()
         OpResult.success(downloadUrl)
     } catch (e: Exception) {
