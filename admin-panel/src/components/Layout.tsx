@@ -35,9 +35,7 @@ import {
 
 const DRAWER_WIDTH = 240;
 
-const dashboardItems = [
-  { path: '/', label: 'Dashboard', icon: <DashboardIcon /> },
-];
+const dashboardItems = [{ path: '/', label: 'Dashboard', icon: <DashboardIcon /> }];
 
 const communityItems = [
   { path: '/reports', label: 'Zgłoszenia', icon: <ReportIcon /> },
@@ -73,7 +71,11 @@ export function Layout({ children }: LayoutProps) {
     async function fetchHeaderNotifications() {
       try {
         const reportQueries = ['place_reports', 'review_reports', 'photo_reports'].map((name) =>
-          query(collection(db, name), where('status', '==', 'pending'), orderBy('createdAtMillis', 'desc')),
+          query(
+            collection(db, name),
+            where('status', '==', 'pending'),
+            orderBy('createdAtMillis', 'desc'),
+          ),
         );
         const changeRequestsQuery = query(
           collection(db, 'place_change_requests'),
@@ -89,7 +91,9 @@ export function Layout({ children }: LayoutProps) {
         const clearedAt = getDashboardReportsClearedAt();
         const reportsCount = snapshots.reduce(
           (sum, snapshot) =>
-            sum + snapshot.docs.filter((document) => (document.data().createdAtMillis || 0) > clearedAt).length,
+            sum +
+            snapshot.docs.filter((document) => (document.data().createdAtMillis || 0) > clearedAt)
+              .length,
           0,
         );
 
@@ -128,7 +132,9 @@ export function Layout({ children }: LayoutProps) {
       const target = event.target as HTMLElement | null;
       if (target?.matches('textarea, input, [contenteditable="true"]')) return;
 
-      const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+      const buttons = Array.from(
+        dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+      );
       const confirmButton = buttons.find((button) =>
         /^(potwierdź|zatwierdź|usuń|odrzuć)$/i.test(button.textContent?.trim() || ''),
       );
@@ -170,23 +176,21 @@ export function Layout({ children }: LayoutProps) {
   const drawer = (
     <Box component="nav" aria-label="Nawigacja panelu administracyjnego">
       <Toolbar>
-        <Typography variant="h6" fontWeight={700} color="primary">kidZone Admin</Typography>
+        <Typography variant="h6" fontWeight={700} color="primary">
+          kidZone Admin
+        </Typography>
       </Toolbar>
       <Divider />
-      <List aria-label="Dashboard">
-        {renderMenuItems(dashboardItems)}
-      </List>
+      <List aria-label="Dashboard">{renderMenuItems(dashboardItems)}</List>
       <Divider sx={{ mx: 2 }} />
-      <List aria-label="Zgłoszenia społeczności">
-        {renderMenuItems(communityItems)}
-      </List>
+      <List aria-label="Zgłoszenia społeczności">{renderMenuItems(communityItems)}</List>
       <Divider sx={{ mx: 2 }} />
-      <List aria-label="Zarządzanie administracyjne">
-        {renderMenuItems(administrationItems)}
-      </List>
+      <List aria-label="Zarządzanie administracyjne">{renderMenuItems(administrationItems)}</List>
       <Divider />
       <Box px={2} py={1}>
-        <Typography variant="caption" color="text.secondary">{user?.email}</Typography>
+        <Typography variant="caption" color="text.secondary">
+          {user?.email}
+        </Typography>
       </Box>
     </Box>
   );
@@ -263,9 +267,13 @@ export function Layout({ children }: LayoutProps) {
             transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           >
             <Box sx={{ px: 2, py: 1, maxWidth: 260 }}>
-              <Typography variant="body2" fontWeight={600} noWrap>{avatarLabel}</Typography>
+              <Typography variant="body2" fontWeight={600} noWrap>
+                {avatarLabel}
+              </Typography>
               {user?.displayName && user?.email && (
-                <Typography variant="caption" color="text.secondary" noWrap>{user.email}</Typography>
+                <Typography variant="caption" color="text.secondary" noWrap>
+                  {user.email}
+                </Typography>
               )}
             </Box>
             <Divider />
@@ -294,7 +302,10 @@ export function Layout({ children }: LayoutProps) {
       <Drawer
         variant="permanent"
         PaperProps={{ 'aria-label': 'Nawigacja panelu administracyjnego' }}
-        sx={{ display: { xs: 'none', md: 'block' }, '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box' } }}
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box' },
+        }}
         open
       >
         {drawer}
@@ -303,7 +314,14 @@ export function Layout({ children }: LayoutProps) {
       <Box
         component="main"
         aria-label="Główna treść panelu administracyjnego"
-        sx={{ flexGrow: 1, p: 3, width: { md: `calc(100% - ${DRAWER_WIDTH}px)` }, ml: { md: `${DRAWER_WIDTH}px` }, mt: '64px', minHeight: 'calc(100vh - 64px)' }}
+        sx={{
+          flexGrow: 1,
+          p: 3,
+          width: { md: `calc(100% - ${DRAWER_WIDTH}px)` },
+          ml: { md: `${DRAWER_WIDTH}px` },
+          mt: '64px',
+          minHeight: 'calc(100vh - 64px)',
+        }}
       >
         {children}
       </Box>

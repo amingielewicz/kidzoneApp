@@ -11,8 +11,8 @@ on:
       - 'gradle.properties'
       - 'CONTRIBUTING.md'
       - '.github/workflows/**'
-  # Bez filtra paths: lint-build-test jest wymagany na main, a pominięty workflow
-  # nie zgłasza wyniku i blokuje PR (np. zmieniający tylko functions/ lub dokumentację).
+  # Bez filtra paths: `lint-build-test` jest wymagany do merge'a, a pominięty workflow
+  # nigdy nie zgłasza wyniku i blokuje PR-y, które nie dotykają aplikacji.
   pull_request:
     branches: [main]
 
