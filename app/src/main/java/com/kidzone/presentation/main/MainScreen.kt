@@ -74,6 +74,7 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.LatLng
 import com.kidzone.R
 import com.kidzone.navigation.Route
+import com.kidzone.presentation.common.AnalyticsConsentDialog
 import com.kidzone.presentation.common.MandatoryTosDialog
 import com.kidzone.presentation.common.NetworkStatus
 import com.kidzone.presentation.common.NotificationPromptReason
@@ -469,6 +470,10 @@ fun MainScreen(
             onAccept = { viewModel.acceptTos() },
             isAccepting = state.isAcceptingTos
         )
+    }
+
+    if (state.showAnalyticsConsentDialog) {
+        AnalyticsConsentDialog(onAnswer = viewModel::answerAnalyticsConsent)
     }
 }
 

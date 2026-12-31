@@ -78,7 +78,8 @@ class ProfileViewModelTest {
             badgePreferences,
             notificationPrefsUseCase,
             languagePreferences,
-            functions
+            functions,
+            mockk(relaxed = true)
         )
         // Background collection to keep StateFlow active
         mainDispatcherRule.testDispatcher.scheduler.run {

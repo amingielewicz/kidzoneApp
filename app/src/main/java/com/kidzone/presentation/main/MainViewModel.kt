@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kidzone.domain.model.User
 import com.kidzone.domain.repository.AuthRepository
+import com.kidzone.domain.service.AnalyticsConsent
 import com.kidzone.utils.OpResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,22 +23,34 @@ import javax.inject.Inject
  * 🎯 Odpowiedzialności:
  * - Zarządzanie globalnym stanem powłoki aplikacji (MainScreen).
  * - Weryfikacja wymogu akceptacji Regulaminu (TOS) po zalogowaniu.
+ * - Jednorazowe pytanie o zgodę na analitykę, zawsze po akceptacji Regulaminu.
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val analyticsConsent: AnalyticsConsent
 ) : ViewModel() {
 
     data class UiState(
         val showTosDialog: Boolean = false,
-        val isAcceptingTos: Boolean = false
-    )
+        val isAcceptingTos: Boolean = false,
+        val isTosAccepted: Boolean = false,
+        val isAnalyticsConsentAnswered: Boolean = true
+    ) {
+        val showAnalyticsConsentDialog: Boolean
+            get() = isTosAccepted && !isAnalyticsConsentAnswered
+    }
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            analyticsConsent.granted.collect { granted ->
+                _uiState.update { it.copy(isAnalyticsConsentAnswered = granted != null) }
+            }
+        }
         viewModelScope.launch {
             authRepository.currentUser
                 .flatMapLatest { user ->
@@ -56,7 +69,12 @@ class MainViewModel @Inject constructor(
                     // zalogowaniu). Dokument powstaje przy logowaniu, więc czekamy na niego,
                     // zamiast mignąć Regulaminem komuś, kto już go zaakceptował.
                     val needsTos = fullUser != null && fullUser.tosAcceptedAtMillis == 0L
-                    _uiState.update { it.copy(showTosDialog = needsTos) }
+                    _uiState.update {
+                        it.copy(
+                            showTosDialog = needsTos,
+                            isTosAccepted = fullUser != null && !needsTos
+                        )
+                    }
                 }
         }
     }
@@ -69,8 +87,10 @@ class MainViewModel @Inject constructor(
                 // Przy błędzie przywracamy dialog
                 _uiState.update { it.copy(showTosDialog = true, isAcceptingTos = false) }
             } else {
-                _uiState.update { it.copy(isAcceptingTos = false) }
+                _uiState.update { it.copy(isAcceptingTos = false, isTosAccepted = true) }
             }
         }
     }
+
+    fun answerAnalyticsConsent(granted: Boolean) = analyticsConsent.setGranted(granted)
 }
