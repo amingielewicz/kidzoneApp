@@ -90,6 +90,8 @@ import com.kidzone.presentation.place.add.isLocationServiceEnabled
 import com.kidzone.presentation.place.list.PlaceListScreen
 import com.kidzone.presentation.profile.ProfileScreen
 import com.kidzone.presentation.ranking.RankingScreen
+import com.kidzone.utils.isUserFlagSet
+import com.kidzone.utils.setUserFlag
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
 
@@ -116,6 +118,7 @@ private const val LOCATION_REQUEST_MIN_INTERVAL_MS = 5_000L
 @Suppress("FunctionNaming", "LongMethod", "LongParameterList")
 @Composable
 fun MainScreen(
+    userId: String,
     onOpenPlaceDetails: (placeId: String, source: String?) -> Unit,
     onOpenAddPlace: () -> Unit,
     onOpenMyPlaces: () -> Unit,
@@ -141,11 +144,8 @@ fun MainScreen(
         context.getSharedPreferences(MAIN_UI_PREFS, Context.MODE_PRIVATE)
     }
     val networkStatus by rememberNetworkStatus()
-    var showHomeIntro by remember {
-        mutableStateOf(
-            !prefs.getBoolean(KEY_HOME_INTRO_USED, false) &&
-                    !hasRuntimePermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-        )
+    var showHomeIntro by remember(userId) {
+        mutableStateOf(!prefs.isUserFlagSet(KEY_HOME_INTRO_USED, userId))
     }
     var showAddPlaceFabLabel by remember {
         mutableStateOf(!prefs.getBoolean(KEY_ADD_PLACE_FAB_LABEL_USED, false))
@@ -160,10 +160,8 @@ fun MainScreen(
     val locationServiceEnabled = rememberLocationServiceEnabled(locationRefreshSignal)
 
     fun markHomeIntroUsed() {
-        if (showHomeIntro) {
-            showHomeIntro = false
-            prefs.edit().putBoolean(KEY_HOME_INTRO_USED, true).apply()
-        }
+        showHomeIntro = false
+        prefs.setUserFlag(KEY_HOME_INTRO_USED, userId)
     }
 
     fun openAddPlaceFromFab() {
@@ -465,7 +463,9 @@ fun MainScreen(
         )
     }
 
-    if (state.showTosDialog) {
+    // Intro jest tylko na zakładce Home; na pozostałych nie może wstrzymywać Regulaminu.
+    val isIntroVisible = showHomeIntro && (currentRoute == null || currentRoute == Route.Home.path)
+    if (state.showTosDialog && !isIntroVisible) {
         MandatoryTosDialog(
             onAccept = { viewModel.acceptTos() },
             isAccepting = state.isAcceptingTos
