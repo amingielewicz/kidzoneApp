@@ -29,6 +29,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - E-mail z potwierdzeniem po samodzielnym usunięciu konta.
 - Naprawiono błąd wielokrotnego wyświetlania gratulacji za tę samą odznakę.
 - Usunięto błąd formatowania adresu e-mail w ustawieniach profilu (%1$s).
+- Lista „dodane przeze mnie” ładuje się od razu i pokazuje wszystkie własne miejsca; ikona ładowania znika najpóźniej po kilkunastu sekundach, a pustą listę można odświeżyć gestem.
 - Po wylogowaniu telefon nie dostaje już powiadomień poprzedniego konta.
 - Regulamin do akceptacji pojawia się od razu po wejściu do aplikacji, bez czekania na zamknięcie karty powitalnej.
 

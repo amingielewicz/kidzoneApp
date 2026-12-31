@@ -20,13 +20,16 @@ import com.kidzone.utils.UiText
 import com.kidzone.utils.toPlacesErrorMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.atan2
@@ -36,6 +39,9 @@ import kotlin.math.sqrt
 
 private const val LIST_PAGE_SIZE = 15
 private const val SEARCH_PREFETCH_PAGE_SIZE = 500
+
+/** Najdłuższy czas kręcenia się ikony; dłuższy niż 10 s, po których Firestore sam sięga do pamięci. */
+private const val LOAD_TIMEOUT_MS = 15_000L
 private val LIST_ERROR_FALLBACK = UiText.StringResource(R.string.error_fetch_list)
 private val LIST_MORE_ERROR_FALLBACK = UiText.StringResource(R.string.error_fetch_more)
 
@@ -158,6 +164,7 @@ class PlaceListViewModel @Inject constructor(
     // Flag helping to restore scroll position when returning from details
     private var isReturningFromDetails = false
     private var isPrefetchingSearchPool = false
+    private var loadJob: Job? = null
     var savedScrollIndex = 0
         private set
     var savedScrollOffset = 0
@@ -229,7 +236,12 @@ class PlaceListViewModel @Inject constructor(
 
         val screenState = when {
             loading.paged != null -> {
-                if (filtered.isEmpty()) ScreenState.Empty else ScreenState.Content(filtered)
+                when {
+                    filtered.isNotEmpty() -> ScreenState.Content(filtered)
+                    // Dalsze strony są jeszcze przeszukiwane, więc za wcześnie na „brak wyników”.
+                    loading.refreshing && loading.paged.hasMore -> ScreenState.Loading
+                    else -> ScreenState.Empty
+                }
             }
             loading.error != null -> ScreenState.Error(loading.error)
             else -> ScreenState.Loading
@@ -261,13 +273,45 @@ class PlaceListViewModel @Inject constructor(
         refreshLocation()
     }
 
+    /** Ładuje listę od nowa. Przerywa trwające ładowanie, żeby wyniki się nie nakładały. */
     fun refresh() {
-        viewModelScope.launch {
-            _isRefreshing.value = true
-            _errorMessage.value = null
-            loadPage(null)
+        loadJob?.cancel()
+        _isLoadingMore.value = false
+        _isRefreshing.value = true
+        _errorMessage.value = null
+        loadJob = viewModelScope.launch {
+            val finished = withTimeoutOrNull(LOAD_TIMEOUT_MS) {
+                val loaded = if (sortOrder.value == SortOrder.ADDED_BY_ME) loadOwnPlaces() else loadPage(null)
+                if (loaded && visiblePlacesCount() == 0) loadUntilNewPlaceVisible()
+                true
+            }
+            if (finished == null) {
+                _errorMessage.value = LIST_ERROR_FALLBACK
+                stopPagination()
+            }
             _isRefreshing.value = false
         }
+    }
+
+    /** Miejsca użytkownika jednym zapytaniem; ze stron wspólnej listy trzeba by przejrzeć całą bazę. */
+    private suspend fun loadOwnPlaces(): Boolean {
+        val userId = authRepository.currentUser.first()?.id
+        val places = when {
+            userId == null -> emptyList()
+            else -> when (val result = placeRepository.syncPlacesByOwner(userId)) {
+                is OpResult.Success -> result.data
+                is OpResult.Failure -> {
+                    val cached = placeRepository.observePlacesByOwner(userId).first()
+                    if (cached.isEmpty()) {
+                        _errorMessage.value = result.error.toPlacesErrorMessage(LIST_ERROR_FALLBACK)
+                        return false
+                    }
+                    cached
+                }
+            }
+        }
+        _lastResult.value = PagedResult(items = places, nextCursor = null)
+        return true
     }
 
     fun refreshLocation() {
@@ -314,19 +358,40 @@ class PlaceListViewModel @Inject constructor(
 
     fun loadMore() {
         if (searchQuery.value.isNotBlank()) return
+        if (_lastResult.value?.nextCursor == null || _isLoadingMore.value || _isRefreshing.value) return
 
-        val current = _lastResult.value
-        if (current?.nextCursor == null || _isLoadingMore.value) return
-
-        viewModelScope.launch {
-            _isLoadingMore.value = true
-            val loaded = loadPage(current.nextCursor)
-            if (!loaded) {
-                _lastResult.value = _lastResult.value?.copy(nextCursor = null, hasMore = false)
-            }
+        _isLoadingMore.value = true
+        loadJob = viewModelScope.launch {
+            withTimeoutOrNull(LOAD_TIMEOUT_MS) { loadUntilNewPlaceVisible() } ?: stopPagination()
             _isLoadingMore.value = false
         }
     }
+
+    /** Dociąga strony, aż przybędzie miejsce pasujące do filtrów albo strony się skończą. */
+    private suspend fun loadUntilNewPlaceVisible() {
+        val visibleBefore = visiblePlacesCount()
+        while (visiblePlacesCount() <= visibleBefore) {
+            val cursor = _lastResult.value?.nextCursor ?: return
+            if (!loadPage(cursor)) stopPagination()
+        }
+    }
+
+    /** Po błędzie lub upływie czasu ikona ładowania ma zniknąć do następnego odświeżenia. */
+    private fun stopPagination() {
+        _lastResult.update { it?.copy(nextCursor = null, hasMore = false) }
+    }
+
+    private fun visiblePlacesCount(): Int = filterAndSort(
+        _lastResult.value?.items.orEmpty(),
+        FilterParams(
+            location = null,
+            userId = null,
+            order = SortOrder.RECENTLY_ADDED,
+            query = searchQuery.value,
+            category = selectedCategory.value,
+            amenities = selectedAmenities.value
+        )
+    ).size
 
     private suspend fun loadPage(cursor: String?): Boolean {
         val result = placeRepository.getPlacesPage(
@@ -378,7 +443,13 @@ class PlaceListViewModel @Inject constructor(
     }
 
     fun onSortOrderChange(order: SortOrder) {
+        val previous = sortOrder.value
         sortOrder.value = order
+        // „Dodane przeze mnie” ma inne źródło danych niż pozostałe sortowania.
+        if (previous != order && SortOrder.ADDED_BY_ME in setOf(previous, order)) {
+            _lastResult.value = null
+            refresh()
+        }
     }
 
     fun onSearchQueryChange(query: String) {
