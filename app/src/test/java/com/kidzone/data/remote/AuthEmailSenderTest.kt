@@ -6,7 +6,9 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.HttpsCallableResult
+import com.kidzone.utils.AuthException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -14,6 +16,7 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /** E-mail musi wyjść także wtedy, gdy funkcja `sendAuthEmail` nie działa. */
 class AuthEmailSenderTest {
@@ -63,6 +66,21 @@ class AuthEmailSenderTest {
             firebaseAuth.sendPasswordResetEmail("a@b.pl")
             user.verifyBeforeUpdateEmail("new@b.pl")
         }
+    }
+
+    @Test
+    fun `standard email does not bypass an exhausted limit`() = runTest {
+        functionReturns(
+            Tasks.forException(
+                mockk<FirebaseFunctionsException>(relaxed = true) {
+                    every { code } returns FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED
+                }
+            )
+        )
+
+        assertThrows<AuthException.TooManyAttempts> { sender.sendPasswordReset("a@b.pl") }
+
+        verify(exactly = 0) { firebaseAuth.sendPasswordResetEmail(any()) }
     }
 
     @Test

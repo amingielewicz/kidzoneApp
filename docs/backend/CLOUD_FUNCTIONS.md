@@ -38,9 +38,11 @@ Funkcja musi być odporna na ponowne wykonanie i nie może nadpisywać danych wp
 `sendAuthEmail` (callable) wysyła w szacie kidZone link do weryfikacji konta, resetu hasła i zmiany adresu.
 
 - Szablon i treści PL/EN: `functions/src/emailTemplate.ts`. Z tego samego szablonu korzystają pozostałe e-maile.
-- Limity: 5 wiadomości na godzinę na adres i rodzaj, 30 na godzinę na IP. Liczniki są w `email_limits` pod skrótem SHA-256, a `dailyCleanup` usuwa je po 24 godzinach.
+- Reset hasła: 5 na 15 minut i 10 na dobę na adres, 20 na 15 minut i 60 na dobę na IP.
+- Weryfikacja i zmiana adresu: 5 na godzinę na adres i rodzaj, 30 na godzinę na IP. Liczniki są w `email_limits` pod skrótem SHA-256, a `dailyCleanup` usuwa je po 24 godzinach.
 - Reset hasła nie zdradza, czy konto istnieje.
-- Gdy funkcja zawiedzie, aplikacja (`AuthEmailSender`) i panel wysyłają standardowy e-mail Firebase.
+- Gdy funkcja zawiedzie, aplikacja (`AuthEmailSender`) i panel wysyłają standardowy e-mail Firebase. Nie robią tego po wyczerpaniu limitu.
+- Błędne hasła: aplikacja (`LoginAttemptLimiter`) dopuszcza 5 na 15 minut na adres, a próby z pominięciem aplikacji ogranicza Firebase Auth.
 - Poczta wychodzi z konta Gmail, które ma dzienny limit wysyłki.
 
 ### User deleted

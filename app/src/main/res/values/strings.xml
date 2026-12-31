@@ -40,6 +40,7 @@
     <string name="change_password_action">Zmień hasło</string>
     <string name="error_user_not_found">Konto z podanym e-mailem nie istnieje</string>
     <string name="error_invalid_credentials">Nieprawidłowy e-mail lub hasło</string>
+    <string name="error_too_many_attempts">Za dużo prób. Spróbuj ponownie później, najwcześniej za 15 minut.</string>
     <string name="error_email_already_in_use">Konto z tym adresem e-mail już istnieje</string>
     <string name="email_same_as_current">Nowy adres e-mail musi być inny niż aktualny</string>
     <string name="error_username_taken">Ta nazwa użytkownika jest już zajęta. Wybierz inną.</string>

@@ -155,9 +155,16 @@ export function authEmail(
   };
 }
 
-/** Zwraca wysyłki z ostatniej godziny razem z nową albo `null`, gdy limit jest wyczerpany. */
-export function nextSendTimes(previous: unknown, now: number, maxPerHour: number): number[] | null {
-  const recent = (Array.isArray(previous) ? previous : [])
-    .filter((time): time is number => typeof time === "number" && time > now - 60 * 60 * 1000);
-  return recent.length >= maxPerHour ? null : [...recent, now];
+/** Najwyżej `max` wysyłek w ciągu ostatnich `minutes` minut. */
+export interface SendLimit {
+  max: number;
+  minutes: number;
+}
+
+/** Zwraca wysyłki z najdłuższego okna razem z nową albo `null`, gdy któryś limit jest wyczerpany. */
+export function nextSendTimes(previous: unknown, now: number, limits: SendLimit[]): number[] | null {
+  const since = (minutes: number) => (Array.isArray(previous) ? previous : [])
+    .filter((time): time is number => typeof time === "number" && time > now - minutes * 60 * 1000);
+  if (limits.some(({max, minutes}) => since(minutes).length >= max)) return null;
+  return [...since(Math.max(...limits.map(({minutes}) => minutes))), now];
 }

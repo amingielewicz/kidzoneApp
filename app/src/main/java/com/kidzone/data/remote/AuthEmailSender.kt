@@ -3,6 +3,8 @@ package com.kidzone.data.remote
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.kidzone.utils.AuthException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -17,6 +19,7 @@ import javax.inject.Inject
  * ✅ Gwarancje:
  * - Gdy funkcja zawiedzie lub nie odpowie na czas, wychodzi standardowy e-mail Firebase.
  *   To jego wyjątki trafiają do wywołującego, więc mapowanie błędów się nie zmienia.
+ * - Wyczerpany limit kończy się [AuthException.TooManyAttempts], bo standardowy e-mail by go omijał.
  */
 class AuthEmailSender @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
@@ -50,6 +53,9 @@ class AuthEmailSender @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        if ((e as? FirebaseFunctionsException)?.code == FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED) {
+            throw AuthException.TooManyAttempts
+        }
         Timber.w(e, "Branded auth email failed: %s", type)
         false
     }

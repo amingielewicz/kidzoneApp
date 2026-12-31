@@ -29,6 +29,8 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 
 ### Poprawki
 - E-mail powitalny przychodzi dopiero po potwierdzeniu adresu i pierwszym zalogowaniu.
+- Przycisk „Zaczynamy!” na ekranie powitalnym jest na tej samej wysokości co „Dalej”.
+- Limit błędnych haseł (5 na 15 minut) i resetów hasła, z czytelnym komunikatem po jego przekroczeniu.
 - Avatary są zmniejszane przed wysłaniem i nie zawierają danych o miejscu wykonania zdjęcia; duże zdjęcia dają się teraz ustawić.
 - Mapa pokazuje miejsca z całego widocznego obszaru, a nie tylko z jednego miasta.
 - Można znowu dodawać zdjęcia i zmieniać dane miejsc, które mają starsze zdjęcia; gdy zdjęcie się nie zapisze, pojawia się komunikat.

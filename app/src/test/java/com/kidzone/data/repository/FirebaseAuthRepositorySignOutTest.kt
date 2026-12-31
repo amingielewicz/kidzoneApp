@@ -43,6 +43,7 @@ class FirebaseAuthRepositorySignOutTest {
         firebaseStorage = mockk(),
         database = mockk(),
         authEmailSender = mockk(),
+        loginAttemptLimiter = mockk(),
         imageCompressor = mockk(),
         appContext = mockk(),
         // Anulowany zakres pomija czyszczenie lokalnych danych w tle.
