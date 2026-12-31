@@ -125,6 +125,10 @@ private const val DEFAULT_CAMERA_ZOOM = 11f
 private const val NEAR_ME_ZOOM = 14f
 private const val FOCUS_PLACE_ZOOM = 16f
 private const val MIN_CLUSTER_SIZE = 2
+
+// Kółko ma 32 dp, a biblioteka łączy punkty w połowie tej odległości od środka. Domyślne 100 sklejało
+// sąsiednie miasta, np. Łódź i Warszawę przy widoku całej Polski.
+private const val CLUSTER_DISTANCE_DP = 64
 private const val CLUSTER_FIT_BOUNDS_PADDING_PX = 96
 private const val MARKER_ANCHOR_CENTER = 0.5f
 private const val SPIDERFY_RADIUS_DEGREES = 0.00012
@@ -286,6 +290,9 @@ fun MapScreen(
             }
         ) {
             val clusterManager = rememberClusterManager<PlaceClusterItem>()
+            remember(clusterManager) {
+                clusterManager?.algorithm?.maxDistanceBetweenClusteredItems = CLUSTER_DISTANCE_DP
+            }
             val clusterRenderer = rememberPlaceClusterRenderer(
                 clusterManager = clusterManager,
                 markerIconCache = markerIconCache
