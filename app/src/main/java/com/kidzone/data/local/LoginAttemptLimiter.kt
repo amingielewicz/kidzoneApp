@@ -22,9 +22,9 @@ class LoginAttemptLimiter @Inject constructor(@ApplicationContext context: Conte
 
     private val prefs by lazy { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
-    /** Rzuca [AuthException.TooManyAttempts], gdy limit dla [email] jest wyczerpany. */
+    /** Rzuca [AuthException.TooManyLoginAttempts], gdy limit dla [email] jest wyczerpany. */
     fun check(email: String, now: Long = System.currentTimeMillis()) {
-        if (recentFailures(email, now).size >= MAX_FAILURES) throw AuthException.TooManyAttempts
+        if (recentFailures(email, now).size >= MAX_FAILURES) throw AuthException.TooManyLoginAttempts
     }
 
     fun recordFailure(email: String, now: Long = System.currentTimeMillis()) {
