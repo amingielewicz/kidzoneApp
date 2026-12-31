@@ -86,6 +86,28 @@ export function safePhotoUrl(url: unknown): string {
   return typeof url === "string" && url.startsWith("https://") ? url : "";
 }
 
+/**
+ * Adres do pożegnalnego maila z usuniętego `private/profile`. Pusty, gdy brak adresu
+ * lub konto usunął administrator (wtedy wychodzi osobny email z powodem).
+ */
+export function farewellRecipient(profile: Record<string, unknown> | undefined): string {
+  if (!profile || profile.deletedByAdmin === true) return "";
+  return typeof profile.email === "string" ? profile.email.trim() : "";
+}
+
+/** Sprawdza warunek do `attempts` razy, z przerwą `delayMs` między próbami. */
+export async function waitUntil(
+  condition: () => Promise<boolean>,
+  attempts: number,
+  delayMs: number
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (await condition()) return true;
+    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return false;
+}
+
 /** Średnia ocen zaokrąglona do 2 miejsc; 0 gdy brak opinii. */
 export function averageRating(ratings: unknown[]): number {
   const valid = ratings.filter((r): r is number => typeof r === "number");

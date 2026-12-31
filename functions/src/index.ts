@@ -8,12 +8,14 @@ import {
   averageRating,
   escapeHtml,
   extractBearerToken,
+  farewellRecipient,
   mapPhotoReason,
   mapReason,
   mapReviewReason,
   removePhotoFields,
   renderAdminResponse,
   safePhotoUrl,
+  waitUntil,
 } from "./adminHelpers";
 
 admin.initializeApp();
@@ -717,7 +719,7 @@ export const onPhotoReport = onDocumentCreated(
   }
 );
 
-// --- Trigger: użytkownik usunął konto ---
+// --- Trigger: użytkownik usunął konto → powiadomienie admina ---
 export const onUserDeleted = onDocumentDeleted(
   {
     document: "users/{userId}",
@@ -734,27 +736,6 @@ export const onUserDeleted = onDocumentDeleted(
       service: "gmail",
       auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
     });
-
-    // Email do użytkownika
-    if (userEmail) {
-      const farewellHtml = wrapInTemplate(`Żegnaj, ${escapeHtml(userName)}!`, `
-        <p>Twoje konto w kidZone zosta\u0142o pomy\u015Blnie usuni\u0119te.</p>
-        <p>Co si\u0119 sta\u0142o z Twoimi danymi:</p>
-        <ul>
-          <li>Twoje dane osobowe (profil, email, avatar) \u2014 <strong>usuni\u0119te</strong></li>
-          <li>Twoje opinie \u2014 zanonimizowane (autor: \u201ENieaktywny u\u017Cytkownik\u201D)</li>
-          <li>Twoje miejsca \u2014 pozostaj\u0105 widoczne dla spo\u0142eczno\u015Bci, bez powi\u0105zania z Tob\u0105</li>
-        </ul>
-        <p>Je\u015Bli zmienisz zdanie, zawsze mo\u017Cesz za\u0142o\u017Cy\u0107 nowe konto.</p>
-      `);
-
-      await transporter.sendMail({
-        from: `kidZone <${gmailEmail.value()}>`,
-        to: userEmail,
-        subject: "Twoje konto kidZone zostało usunięte",
-        html: farewellHtml,
-      });
-    }
 
     // Powiadomienie do admina
     const adminHtml = wrapInTemplate("Użytkownik usunął konto", `
@@ -775,6 +756,64 @@ export const onUserDeleted = onDocumentDeleted(
     console.log(`Account deletion email sent for ${event.params.userId}`);
   }
 );
+
+// --- Trigger: użytkownik usunął konto → pożegnalny email ---
+// Adres jest tylko w `private/profile`, a aplikacja kasuje ten dokument przed `users/{uid}`,
+// dlatego bierzemy go z usuniętego dokumentu, a nie z bazy.
+export const onPrivateProfileDeleted = onDocumentDeleted(
+  {
+    document: "users/{userId}/private/profile",
+    secrets: [gmailEmail, gmailPassword],
+  },
+  async (event) => {
+    const recipient = farewellRecipient(event.data?.data());
+    if (!recipient) return;
+
+    // Konto Auth znika jako ostatnie. Bez tego sprawdzenia właściciel mógłby wielokrotnie
+    // zakładać i kasować profil z cudzym adresem, a przerwane usuwanie dałoby fałszywe potwierdzenie.
+    const userId = event.params.userId;
+    const deleted = await waitUntil(() => isAuthUserDeleted(userId), 10, 3000);
+    if (!deleted) {
+      console.warn(`Farewell email skipped for ${userId} - auth account still exists`);
+      return;
+    }
+
+    const html = wrapInTemplate("Żegnaj!", `
+      <p>Twoje konto w kidZone zosta\u0142o pomy\u015Blnie usuni\u0119te.</p>
+      <p>Co si\u0119 sta\u0142o z Twoimi danymi:</p>
+      <ul>
+        <li>Twoje dane osobowe (profil, email, avatar) \u2014 <strong>usuni\u0119te</strong></li>
+        <li>Twoje opinie \u2014 zanonimizowane (autor: \u201ENieaktywny u\u017Cytkownik\u201D)</li>
+        <li>Twoje miejsca \u2014 pozostaj\u0105 widoczne dla spo\u0142eczno\u015Bci, bez powi\u0105zania z Tob\u0105</li>
+      </ul>
+      <p>Je\u015Bli zmienisz zdanie, zawsze mo\u017Cesz za\u0142o\u017Cy\u0107 nowe konto.</p>
+    `);
+
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
+    });
+
+    await transporter.sendMail({
+      from: `kidZone <${gmailEmail.value()}>`,
+      to: recipient,
+      subject: "Twoje konto kidZone zostało usunięte",
+      html,
+    });
+
+    console.log(`Farewell email sent for ${userId}`);
+  }
+);
+
+async function isAuthUserDeleted(userId: string): Promise<boolean> {
+  try {
+    await admin.auth().getUser(userId);
+    return false;
+  } catch (err) {
+    if ((err as {code?: string}).code === "auth/user-not-found") return true;
+    throw err;
+  }
+}
 
 // --- Trigger: zmiana roli użytkownika → Custom Claims ---
 export const onUserRoleChanged = onDocumentUpdated(
@@ -1871,6 +1910,10 @@ export const adminDeleteUser = onRequest(
         // Konto mogło zniknąć przy poprzedniej, przerwanej próbie.
         if ((authErr as {code?: string}).code !== "auth/user-not-found") throw authErr;
       }
+
+      // Znacznik dla onPrivateProfileDeleted: użytkownik dostaje niżej email z powodem, bez pożegnalnego.
+      await db.collection("users").doc(userId).collection("private").doc("profile")
+        .set({deletedByAdmin: true}, {merge: true});
 
       // Usuń dokument użytkownika razem z podkolekcją private (email, tokeny FCM)
       await db.recursiveDelete(db.collection("users").doc(userId));
