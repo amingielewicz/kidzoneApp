@@ -25,6 +25,7 @@ import ReportIcon from '@mui/icons-material/Report';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import WarningIcon from '@mui/icons-material/Warning';
 import PhotoIcon from '@mui/icons-material/Photo';
+import PersonIcon from '@mui/icons-material/Person';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import BlockIcon from '@mui/icons-material/Block';
 import NewReleasesIcon from '@mui/icons-material/NewReleases';
@@ -69,7 +70,7 @@ interface RecentReview {
 
 interface RecentReport {
   id: string;
-  type: 'place' | 'review' | 'photo';
+  type: 'place' | 'review' | 'photo' | 'user';
   reason: string;
   comment: string;
   createdAtMillis: number;
@@ -94,6 +95,9 @@ const REASON_LABELS: Record<string, string> = {
   FALSE_INFO: 'Fałszywe informacje',
   NOT_RELEVANT: 'Nie dotyczy miejsca',
   COPYRIGHT: 'Prawa autorskie',
+  HARASSMENT: 'Nękanie lub obrażanie innych',
+  IMPERSONATION: 'Podszywanie się pod kogoś',
+  INAPPROPRIATE_PROFILE: 'Nieodpowiednia nazwa lub zdjęcie',
   OTHER: 'Inne',
 };
 
@@ -186,7 +190,7 @@ export function DashboardPage() {
 
       let pendingReportsCount = 0;
       try {
-        const [prSnap, rrSnap, phSnap] = await Promise.all([
+        const [prSnap, rrSnap, phSnap, urSnap] = await Promise.all([
           getDocs(
             query(
               collection(db, 'place_reports'),
@@ -204,6 +208,13 @@ export function DashboardPage() {
           getDocs(
             query(
               collection(db, 'photo_reports'),
+              where('status', '==', 'pending'),
+              orderBy('createdAtMillis', 'desc'),
+            ),
+          ),
+          getDocs(
+            query(
+              collection(db, 'user_reports'),
               where('status', '==', 'pending'),
               orderBy('createdAtMillis', 'desc'),
             ),
@@ -228,6 +239,13 @@ export function DashboardPage() {
           ...phSnap.docs.map((d) => ({
             id: d.id,
             type: 'photo' as const,
+            reason: d.data().reason || '',
+            comment: d.data().comment || '',
+            createdAtMillis: d.data().createdAtMillis || 0,
+          })),
+          ...urSnap.docs.map((d) => ({
+            id: d.id,
+            type: 'user' as const,
             reason: d.data().reason || '',
             comment: d.data().comment || '',
             createdAtMillis: d.data().createdAtMillis || 0,
@@ -498,7 +516,7 @@ export function DashboardPage() {
               <ListItemButton
                 key={`${r.type}-${r.id}`}
                 onClick={() =>
-                  navigate(`/reports?tab=${r.type === 'place' ? 0 : r.type === 'review' ? 1 : 2}`)
+                  navigate(`/reports?tab=${['place', 'review', 'photo', 'user'].indexOf(r.type)}`)
                 }
                 sx={{ borderRadius: 1, mb: 0.5 }}
               >
@@ -518,6 +536,7 @@ export function DashboardPage() {
                     {r.type === 'place' && <PlaceIcon sx={{ fontSize: 18, color: '#D32F2F' }} />}
                     {r.type === 'review' && <WarningIcon sx={{ fontSize: 18, color: '#F57C00' }} />}
                     {r.type === 'photo' && <PhotoIcon sx={{ fontSize: 18, color: '#C2185B' }} />}
+                    {r.type === 'user' && <PersonIcon sx={{ fontSize: 18, color: '#C2185B' }} />}
                   </Avatar>
                 </ListItemAvatar>
                 <ListItemText
@@ -529,7 +548,9 @@ export function DashboardPage() {
                             ? 'Miejsce'
                             : r.type === 'review'
                               ? 'Opinia'
-                              : 'Zdjęcie'
+                              : r.type === 'photo'
+                                ? 'Zdjęcie'
+                                : 'Użytkownik'
                         }
                         size="small"
                         variant="outlined"

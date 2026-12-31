@@ -26,9 +26,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -38,6 +41,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,8 +68,12 @@ import com.kidzone.presentation.common.CategoryBadge
 import com.kidzone.presentation.common.CategoryIcon
 import com.kidzone.presentation.common.EmptyState
 import com.kidzone.presentation.common.KidZoneCard
+import com.kidzone.presentation.common.KidZoneDropdownMenuItem
 import com.kidzone.presentation.common.PlaceRatingStatus
 import com.kidzone.presentation.common.KidZoneSpacing
+import com.kidzone.presentation.common.ReportUserDialog
+import com.kidzone.presentation.common.ReportUserViewModel
+import com.kidzone.presentation.common.ReportedUser
 import com.kidzone.presentation.common.UserBadge
 import com.kidzone.presentation.common.chronologicalOrder
 import com.kidzone.presentation.common.shimmerEffect
@@ -89,15 +98,24 @@ private const val PLACEHOLDER_AVATAR_ICON_BLUE = 0xFFE3F2FD
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
-@Suppress("LongMethod", "CyclomaticComplexMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList")
 fun RankingScreen(
     onOpenPlaceDetails: (placeId: String, source: String?) -> Unit,
     initialTab: String = "",
     viewModel: RankingViewModel = hiltViewModel(),
+    reportUserViewModel: ReportUserViewModel = hiltViewModel(),
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedContentScope: AnimatedContentScope? = null
 ) {
     val state by viewModel.uiState.collectAsState()
+    val currentUserId by reportUserViewModel.currentUserId.collectAsState()
+    var userToReport by remember { mutableStateOf<ReportedUser?>(null) }
+
+    ReportUserDialog(
+        user = userToReport,
+        onDismiss = { userToReport = null },
+        viewModel = reportUserViewModel
+    )
 
     val placesListState = rememberLazyListState()
     val usersListState = rememberLazyListState()
@@ -189,6 +207,8 @@ fun RankingScreen(
                         else -> TopUsersList(
                             users = state.topUsers,
                             badgesByUserId = state.userBadges,
+                            currentUserId = currentUserId,
+                            onReportUser = { userToReport = ReportedUser(it.id, it.name) },
                             lazyListState = usersListState
                         )
                     }
@@ -239,6 +259,8 @@ private fun TopPlacesList(
 private fun TopUsersList(
     users: List<User>,
     badgesByUserId: Map<String, List<UserBadge>>,
+    currentUserId: String?,
+    onReportUser: (User) -> Unit,
     lazyListState: LazyListState = rememberLazyListState()
 ) {
     if (users.isEmpty()) {
@@ -267,7 +289,14 @@ private fun TopUsersList(
         items(items = users, key = { it.id }) { user ->
             val position = users.indexOf(user) + 1
             val badges = badgesByUserId[user.id].orEmpty()
-            TopUserCard(position = position, user = user, badges = badges)
+            TopUserCard(
+                position = position,
+                user = user,
+                badges = badges,
+                onReport = if (currentUserId != null && user.id != currentUserId) {
+                    { onReportUser(user) }
+                } else null
+            )
         }
     }
 }
@@ -370,7 +399,8 @@ private fun TopPlaceCardContent(
 private fun TopUserCard(
     position: Int,
     user: User,
-    badges: List<UserBadge>
+    badges: List<UserBadge>,
+    onReport: (() -> Unit)?
 ) {
     val userName = user.name.ifBlank { stringResource(R.string.default_user_name) }
     val badgesLabel = if (badges.isEmpty()) {
@@ -394,7 +424,7 @@ private fun TopUserCard(
             }
 
     KidZoneCard(modifier = cardModifier) {
-        TopUserCardContent(position = position, user = user, badges = badges)
+        TopUserCardContent(position = position, user = user, badges = badges, onReport = onReport)
     }
 }
 
@@ -402,7 +432,8 @@ private fun TopUserCard(
 private fun TopUserCardContent(
     position: Int,
     user: User,
-    badges: List<UserBadge>
+    badges: List<UserBadge>,
+    onReport: (() -> Unit)?
 ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -424,6 +455,9 @@ private fun TopUserCardContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (onReport != null) {
+                    ReportUserMenu(onReport = onReport)
+                }
             }
             if (badges.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -432,6 +466,32 @@ private fun TopUserCardContent(
                 )
             }
         }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun ReportUserMenu(onReport: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.more_actions),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            KidZoneDropdownMenuItem(
+                text = stringResource(R.string.report_user),
+                onClick = {
+                    expanded = false
+                    onReport()
+                },
+                leadingIcon = Icons.Filled.Person
+            )
+        }
+    }
 }
 
 @Composable

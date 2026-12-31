@@ -206,6 +206,27 @@ service cloud.firestore {
         && request.resource.data.createdAtMillis is int;
     }
 
+    function isValidUserReport() {
+      return request.resource.data.keys().hasAll(['reportedUserId', 'reporterId', 'reason', 'createdAtMillis'])
+        && request.resource.data.keys().hasOnly(['reportedUserId', 'reporterId', 'reason', 'comment', 'status', 'createdAtMillis'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reportedUserId is string
+        && request.resource.data.reportedUserId.size() > 0
+        && request.resource.data.reportedUserId.size() <= 128
+        && request.resource.data.reportedUserId != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.reportedUserId))
+        && request.resource.data.reason in [
+          'HARASSMENT',
+          'SPAM',
+          'IMPERSONATION',
+          'INAPPROPRIATE_PROFILE',
+          'OTHER'
+        ]
+        && (request.resource.data.get('comment', null) == null || (request.resource.data.comment is string && request.resource.data.comment.size() <= 500))
+        && (request.resource.data.get('status', null) == null || request.resource.data.status == 'pending')
+        && request.resource.data.createdAtMillis is int;
+    }
+
     // Korekta lokalizacji: tylko współrzędne i adres, bo panel zapisuje `changes` wprost do miejsca.
     function isValidLocationChange(changes) {
       return changes.keys().hasAll(['latitude', 'longitude'])
@@ -483,6 +504,20 @@ service cloud.firestore {
       allow create: if isTosAccepted()
         && isNotBanned()
         && isValidPhotoReport();
+
+      allow read: if isAdmin()
+        || (
+          isSignedIn()
+          && resource.data.reporterId == request.auth.uid
+        );
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /user_reports/{reportId} {
+      allow create: if isTosAccepted()
+        && isNotBanned()
+        && isValidUserReport();
 
       allow read: if isAdmin()
         || (

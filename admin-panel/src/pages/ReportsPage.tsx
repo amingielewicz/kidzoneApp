@@ -37,10 +37,12 @@ import { collection, query, orderBy, getDocs, doc, updateDoc, getDoc } from 'fir
 import { db } from '../services/firebase';
 import { getUserEmail } from '../services/userEmail';
 import { callFunction } from '../services/cloudFunctions';
+import { UserReportsTable } from './reports/UserReportsTable';
 import {
   PlaceReport,
   ReviewReport,
   PhotoReport,
+  UserReport,
   PLACE_REPORT_REASON_LABELS,
   REVIEW_REPORT_REASON_LABELS,
   PHOTO_REPORT_REASON_LABELS,
@@ -91,6 +93,7 @@ export function ReportsPage() {
   const [placeReports, setPlaceReports] = useState<PlaceReport[]>([]);
   const [reviewReports, setReviewReports] = useState<ReviewReport[]>([]);
   const [photoReports, setPhotoReports] = useState<PhotoReport[]>([]);
+  const [userReports, setUserReports] = useState<UserReport[]>([]);
   const [placeNames, setPlaceNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [detailDialog, setDetailDialog] = useState<{
@@ -142,15 +145,17 @@ export function ReportsPage() {
   async function fetchAll() {
     setLoading(true);
     try {
-      const [prSnap, rrSnap, phSnap] = await Promise.all([
+      const [prSnap, rrSnap, phSnap, urSnap] = await Promise.all([
         getDocs(query(collection(db, 'place_reports'), orderBy('createdAtMillis', 'desc'))),
         getDocs(query(collection(db, 'review_reports'), orderBy('createdAtMillis', 'desc'))),
         getDocs(query(collection(db, 'photo_reports'), orderBy('createdAtMillis', 'desc'))),
+        getDocs(query(collection(db, 'user_reports'), orderBy('createdAtMillis', 'desc'))),
       ]);
 
       setPlaceReports(prSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as PlaceReport));
       setReviewReports(rrSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as ReviewReport));
       setPhotoReports(phSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as PhotoReport));
+      setUserReports(urSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as UserReport));
 
       // Fetch place names for place reports
       const placeIds = [...new Set(prSnap.docs.map((d) => d.data().placeId).filter(Boolean))];
@@ -320,6 +325,8 @@ export function ReportsPage() {
   const pendingReviewCount = reviewReports.filter((r) => r.status === 'pending').length;
   const pendingPhotoCount = photoReports.filter((r) => r.status === 'pending').length;
 
+  const pendingUserCount = userReports.filter((r) => r.status === 'pending').length;
+
   const filteredPlaceReports = sortByDate(filterByStatus(placeReports));
   const filteredReviewReports = sortByDate(filterByStatus(reviewReports));
   const filteredPhotoReports = sortByDate(filterByStatus(photoReports));
@@ -338,6 +345,7 @@ export function ReportsPage() {
           <Tab label={`Miejsca (${pendingPlaceCount})`} />
           <Tab label={`Opinie (${pendingReviewCount})`} />
           <Tab label={`Zdjęcia (${pendingPhotoCount})`} />
+          <Tab label={`Użytkownicy (${pendingUserCount})`} />
         </Tabs>
 
         <FormControl size="small" sx={{ minWidth: 150 }}>
@@ -727,6 +735,14 @@ export function ReportsPage() {
             </TableBody>
           </Table>
         </TableContainer>
+      )}
+
+      {tab === 3 && (
+        <UserReportsTable
+          reports={sortByDate(filterByStatus(userReports))}
+          onResolve={(id) => resolveReport('user_reports', id)}
+          onDismiss={(id) => confirm('Odrzucić?', () => dismissReport('user_reports', id))}
+        />
       )}
 
       {/* Detail Dialog */}

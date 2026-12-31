@@ -70,7 +70,12 @@ export function Layout({ children }: LayoutProps) {
 
     async function fetchHeaderNotifications() {
       try {
-        const reportQueries = ['place_reports', 'review_reports', 'photo_reports'].map((name) =>
+        const reportQueries = [
+          'place_reports',
+          'review_reports',
+          'photo_reports',
+          'user_reports',
+        ].map((name) =>
           query(
             collection(db, name),
             where('status', '==', 'pending'),

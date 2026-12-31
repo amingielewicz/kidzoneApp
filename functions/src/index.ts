@@ -13,6 +13,7 @@ import {
   mapPhotoReason,
   mapReason,
   mapReviewReason,
+  mapUserReason,
   removePhotoFields,
   renderAdminResponse,
   safePhotoUrl,
@@ -760,6 +761,52 @@ export const onPhotoReport = onDocumentCreated(
     });
 
     console.log(`Email sent for photo report ${reportId}`);
+  }
+);
+
+// --- Trigger: zgłoszenie użytkownika ---
+export const onUserReport = onDocumentCreated(
+  {
+    document: "user_reports/{reportId}",
+    secrets: [gmailEmail, gmailPassword, adminEmail],
+  },
+  async (event) => {
+    const data = event.data?.data();
+    if (!data) return;
+
+    const reportId = event.params.reportId;
+    const [reportedInfo, reporterInfo] = await Promise.all([
+      getUserInfo(data.reportedUserId || ""),
+      getUserInfo(data.reporterId || ""),
+    ]);
+
+    const projectId = process.env.GCLOUD_PROJECT || "playground-705e7162";
+    const firestoreUrl =
+      `https://console.firebase.google.com/project/${projectId}/firestore/data/user_reports/${reportId}`;
+
+    const html = wrapInTemplate("Zgłoszenie użytkownika", `
+      <table>
+        <tr><td>Zgłoszony:</td><td>${escapeHtml(reportedInfo)}</td></tr>
+        <tr><td>Powód:</td><td>${escapeHtml(mapUserReason(data.reason || ""))}</td></tr>
+        <tr><td>Komentarz:</td><td>${escapeHtml(data.comment || "(brak)")}</td></tr>
+        <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
+      </table>
+      ${adminButtons(firestoreUrl, "https://kidzone-admin-panel.web.app/reports?tab=3")}
+    `);
+
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
+    });
+
+    await transporter.sendMail({
+      from: `kidZone <${gmailEmail.value()}>`,
+      to: adminEmail.value(),
+      subject: "[kidZone] Zgłoszenie użytkownika",
+      html,
+    });
+
+    console.log(`Email sent for user report ${reportId}`);
   }
 );
 
@@ -2188,6 +2235,7 @@ export const checkRateLimit = onRequest(
         reportPlace: {maxPerHour: 10, collection: "place_reports", userField: "reporterId"},
         reportReview: {maxPerHour: 10, collection: "review_reports", userField: "reporterId"},
         reportPhoto: {maxPerHour: 10, collection: "photo_reports", userField: "reporterId"},
+        reportUser: {maxPerHour: 10, collection: "user_reports", userField: "reporterId"},
       };
 
       const config = limits[action];
@@ -2328,7 +2376,7 @@ export const dailyCleanup = onSchedule(
     // ─── 3. Stale dismissed reports (>90 days) ───────────────────────────
     try {
       const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
-      const collections = ["place_reports", "review_reports", "photo_reports"];
+      const collections = ["place_reports", "review_reports", "photo_reports", "user_reports"];
 
       for (const collName of collections) {
         const staleSnap = await db.collection(collName)

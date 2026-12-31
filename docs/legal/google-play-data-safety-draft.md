@@ -106,8 +106,8 @@ Aplikacja nie ustawia `setUserId` w Analytics.
 | Akceptacja regulaminu przed dodawaniem treści | jest |
 | Zgłaszanie miejsc, opinii i zdjęć w aplikacji | jest |
 | Moderacja i blokowanie kont przez administratora | jest |
-| Zgłaszanie **użytkownika** w aplikacji | **brak**, tylko e-mailem |
-| Blokowanie **użytkownika** przez innego użytkownika | **brak** |
+| Zgłaszanie użytkownika w aplikacji | jest: menu przy opinii i w rankingu |
+| Blokowanie **użytkownika** przez innego użytkownika | **brak**, świadoma decyzja właściciela: blokuje administrator po zgłoszeniu |
 
 Zasady: <https://support.google.com/googleplay/android-developer/answer/9876937>
 

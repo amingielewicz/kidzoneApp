@@ -29,6 +29,14 @@ enum class ReviewReportReason(val analyticsCode: String) {
     OTHER("other")
 }
 
+enum class UserReportReason(val analyticsCode: String) {
+    HARASSMENT("harassment"),
+    SPAM("spam"),
+    IMPERSONATION("impersonation"),
+    INAPPROPRIATE_PROFILE("inappropriate_profile"),
+    OTHER("other")
+}
+
 enum class PhotoReportReason(val analyticsCode: String) {
     INAPPROPRIATE("inappropriate"),
     NOT_RELEVANT("not_relevant"),
@@ -134,6 +142,12 @@ class AnalyticsHelper @Inject constructor(
 
     fun logReportReview(reason: ReviewReportReason) {
         analytics.logEvent("report_review") {
+            param("reason", reason.analyticsCode)
+        }
+    }
+
+    fun logReportUser(reason: UserReportReason) {
+        analytics.logEvent("report_user") {
             param("reason", reason.analyticsCode)
         }
     }

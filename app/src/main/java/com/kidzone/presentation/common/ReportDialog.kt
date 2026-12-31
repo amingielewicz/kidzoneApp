@@ -27,9 +27,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
 
+/** Limit z `firestore.rules`; dłuższy komentarz zostałby odrzucony razem ze zgłoszeniem. */
+private const val REPORT_COMMENT_MAX_LENGTH = 500
+
 /**
  * 🎯 Odpowiedzialności:
- * - Ustandaryzowany dialog zgłaszania naruszeń (miejsca, opinie, zdjęcia).
+ * - Ustandaryzowany dialog zgłaszania naruszeń (miejsca, opinie, zdjęcia, użytkownicy).
  */
 @Composable
 fun KidZoneReportDialog(
@@ -99,7 +102,7 @@ fun KidZoneReportDialog(
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = comment,
-                onValueChange = { comment = it },
+                onValueChange = { comment = it.take(REPORT_COMMENT_MAX_LENGTH) },
                 label = { Text(stringResource(R.string.report_comment_label)) },
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth()

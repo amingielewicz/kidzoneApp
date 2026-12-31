@@ -193,6 +193,8 @@
     <string name="error_already_reported_place">Już zgłosiłeś to miejsce</string>
     <string name="error_already_reported_photo">Już zgłosiłeś to zdjęcie</string>
     <string name="error_already_reported_review">Już zgłosiłeś tę opinię</string>
+    <string name="error_already_reported_user">Już zgłosiłeś tego użytkownika. Administrator sprawdzi zgłoszenie.</string>
+    <string name="error_report_user">Nie udało się wysłać zgłoszenia. Spróbuj ponownie.</string>
     <string name="error_duplicate_change_request">Taka propozycja zmiany już oczekuje na rozpatrzenie</string>
     <string name="error_timeout_report_place">Przekroczono czas oczekiwania na zapis zgłoszenia</string>
     <string name="error_offline_sync_disabled">Nie udało się zapisać opinii w trybie offline. Sprawdź połączenie i spróbuj ponownie.</string>
@@ -451,6 +453,7 @@
     <string name="edit_your_review">Edytuj swoją opinię</string>
     <string name="delete_your_review">Usuń swoją opinię</string>
     <string name="report_review">Zgłoś opinię</string>
+    <string name="report_user">Zgłoś użytkownika</string>
     <string name="edited_with_date">· edytowana %1$s</string>
     <string name="average_rating">Średnia ocena</string>
     <string name="error_owner_cannot_review">Nie możesz dodać opinii do własnego miejsca</string>
@@ -463,6 +466,7 @@
     <string name="thank_you_suggest_edit">Dziękujemy! Propozycja zmiany została wysłana do weryfikacji.</string>
     <string name="thank_you_location_correction">Dziękujemy! Korekta lokalizacji została wysłana do weryfikacji.</string>
     <string name="thank_you_report_review">Dziękujemy za zgłoszenie opinii!</string>
+    <string name="thank_you_report_user">Dziękujemy! Administrator sprawdzi zgłoszenie.</string>
     <string name="thank_you_report_photo">Dziękujemy za zgłoszenie zdjęcia!</string>
     <string name="photos_with_count">Zdjęcia (%1$d)</string>
     <string name="photo_index">Zdjęcie %1$d</string>
@@ -521,6 +525,9 @@
     <string name="report_reason_not_related">Niezwiązane z miejscem</string>
     <string name="report_reason_copyright">Narusza prawa autorskie</string>
     <string name="report_reason_offensive_vulgar">Obraźliwe / wulgarne</string>
+    <string name="report_reason_harassment">Nękanie lub obrażanie innych</string>
+    <string name="report_reason_impersonation">Podszywanie się pod kogoś</string>
+    <string name="report_reason_inappropriate_profile">Nieodpowiednia nazwa lub zdjęcie</string>
     <string name="report_choose_reason">Wybierz powód zgłoszenia:</string>
     <string name="report_comment_label">Komentarz (opcjonalny)</string>
     <string name="report_submit">Wyślij zgłoszenie</string>
@@ -533,6 +540,7 @@
     <string name="ban_reason_terms_violation">Naruszenie regulaminu użytkowania</string>
     <string name="ban_reason_other">Inne naruszenia</string>
     <string name="report_review_context">Zgłaszasz opinię użytkownika %1$s.</string>
+    <string name="report_user_context">Zgłaszasz użytkownika %1$s. Zgłoszenie zobaczy tylko administrator.</string>
     <!-- Badges -->
     <string name="badge_first_place_label">Pierwszy ślad</string>
     <string name="badge_first_place_desc">Dodaj swoje pierwsze miejsce na mapie</string>

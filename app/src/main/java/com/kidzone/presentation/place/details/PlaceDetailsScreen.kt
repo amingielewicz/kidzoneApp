@@ -97,6 +97,8 @@ import com.kidzone.presentation.common.PlaceRatingStatus
 import com.kidzone.presentation.common.NetworkStatus
 import com.kidzone.presentation.common.OfflineAwareSubmitButton
 import com.kidzone.presentation.common.RankBadge
+import com.kidzone.presentation.common.ReportUserDialog
+import com.kidzone.presentation.common.ReportedUser
 import com.kidzone.presentation.common.ScreenState
 import com.kidzone.presentation.common.ScreenStateContent
 import com.kidzone.presentation.common.SortMenuIcon
@@ -212,6 +214,7 @@ fun PlaceDetailsScreen(
     var showReportDialog by remember { mutableStateOf(false) }
     var showReportReviewDialog by remember { mutableStateOf(false) }
     var reviewToReport by remember { mutableStateOf<Review?>(null) }
+    var userToReport by remember { mutableStateOf<ReportedUser?>(null) }
     var showSuggestEditSheet by remember { mutableStateOf(false) }
     var showLocationCorrectionDialog by remember { mutableStateOf(false) }
 
@@ -509,6 +512,9 @@ fun PlaceDetailsScreen(
                                 reviewToReport = review
                                 showReportReviewDialog = true
                             },
+                            onReportUser = { review ->
+                                userToReport = ReportedUser(review.userId, review.authorName)
+                            },
                             onOpenPhotoViewer = { photos, index, review ->
                                 fullscreenPhotos = photos
                                 fullscreenPhotoIndex = index
@@ -656,6 +662,8 @@ fun PlaceDetailsScreen(
         )
     }
 
+    ReportUserDialog(user = userToReport, onDismiss = { userToReport = null })
+
     if (showReportReviewDialog && reviewToReport != null) {
         val thankYouReportReview = stringResource(R.string.thank_you_report_review)
         ReportReviewDialog(
@@ -791,6 +799,7 @@ private fun PlaceDetailsContent(
     onEditReview: (Review) -> Unit,
     onDeleteReview: (Review) -> Unit,
     onReportReview: (Review) -> Unit,
+    onReportUser: (Review) -> Unit,
     onOpenPhotoViewer: (
         photos: List<String>,
         startIndex: Int,
@@ -955,6 +964,9 @@ private fun PlaceDetailsContent(
                 } else null,
                 onReport = if (!isMine && currentUserId != null && !reportedReviewIds.contains(review.id)) {
                     { onReportReview(review) }
+                } else null,
+                onReportUser = if (!isMine && currentUserId != null && review.userId.isNotBlank()) {
+                    { onReportUser(review) }
                 } else null,
                 onPhotoClick = if (review.photoUrls.isNotEmpty()) {
                     { index ->
@@ -1333,6 +1345,7 @@ private fun ReviewCard(
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onReport: (() -> Unit)? = null,
+    onReportUser: (() -> Unit)? = null,
     onPhotoClick: ((index: Int) -> Unit)? = null
 ) {
     Card(
@@ -1438,7 +1451,7 @@ private fun ReviewCard(
                 )
             }
 
-            if (onEdit != null || onDelete != null || onReport != null) {
+            if (listOf(onEdit, onDelete, onReport, onReportUser).any { it != null }) {
                 Spacer(Modifier.height(PLACE_DETAILS_SMALL_SPACING))
 
                 Row(
@@ -1491,28 +1504,56 @@ private fun ReviewCard(
                         }
                     }
 
-                    if (onReport != null) {
-                        IconButton(
-                            onClick = onReport,
-                            modifier = Modifier.size(
-                                PLACE_DETAILS_REVIEW_ACTION_BUTTON_SIZE
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Flag,
-                                contentDescription = stringResource(
-                                    R.string.report_review
-                                ),
-                                tint = MaterialTheme.colorScheme.error.copy(
-                                    alpha = PLACE_DETAILS_REVIEW_ACTION_ALPHA
-                                ),
-                                modifier = Modifier.size(
-                                    PLACE_DETAILS_REVIEW_ACTION_ICON_SIZE
-                                )
-                            )
-                        }
+                    if (onReport != null || onReportUser != null) {
+                        ReviewReportMenu(onReport = onReport, onReportUser = onReportUser)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Menu ⋮ przy cudzej opinii: zgłoszenie opinii albo jej autora. */
+@Suppress("FunctionNaming")
+@Composable
+private fun ReviewReportMenu(
+    onReport: (() -> Unit)?,
+    onReportUser: (() -> Unit)?
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.size(PLACE_DETAILS_REVIEW_ACTION_BUTTON_SIZE)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.more_actions),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(PLACE_DETAILS_REVIEW_ACTION_ICON_SIZE)
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (onReport != null) {
+                KidZoneDropdownMenuItem(
+                    text = stringResource(R.string.report_review),
+                    onClick = {
+                        expanded = false
+                        onReport()
+                    },
+                    leadingIcon = Icons.Filled.Flag
+                )
+            }
+            if (onReportUser != null) {
+                KidZoneDropdownMenuItem(
+                    text = stringResource(R.string.report_user),
+                    onClick = {
+                        expanded = false
+                        onReportUser()
+                    },
+                    leadingIcon = Icons.Filled.Person
+                )
             }
         }
     }

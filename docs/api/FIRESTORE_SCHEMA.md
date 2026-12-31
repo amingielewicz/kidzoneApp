@@ -175,6 +175,21 @@ Zasady:
 - rekord nie powinien kopiować zbędnych danych celu,
 - duplikaty są ograniczane.
 
+### user_reports
+
+Zgłoszenie użytkownika do administratora. O blokadzie decyduje administrator w panelu; użytkownicy nie blokują się nawzajem.
+
+```text
+reportedUserId: string
+reporterId: string
+reason: HARASSMENT | SPAM | IMPERSONATION | INAPPROPRIATE_PROFILE | OTHER
+comment: string (do 500 znaków)
+status: pending | resolved | dismissed
+createdAtMillis: number
+```
+
+Tworzy je zalogowany, niezablokowany użytkownik. Czyta je autor zgłoszenia i administrator, zmienia tylko administrator. Trigger `onUserReport` wysyła e-mail, a `dailyCleanup` usuwa odrzucone po 90 dniach.
+
 ## changeRequests
 
 Przykładowe pola:
