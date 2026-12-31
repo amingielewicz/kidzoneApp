@@ -13,6 +13,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Geolokalizacja oparta o adres IP (fallback przy braku GPS).
 - Walidacja siły hasła z interaktywną checklistą wymagań.
 - Wyświetlanie przybliżonej odległości do miejsc w sekcjach na ekranie Start.
+- Ekran „Zaktualizuj aplikację” dla wersji starszych niż minimalna ustawiona w Remote Config.
 - Linki do pełnych wersji Regulaminu i Polityki prywatności na stronie kidZone.
 
 ### Zmienione

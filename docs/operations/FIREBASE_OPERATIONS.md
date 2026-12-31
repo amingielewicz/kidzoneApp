@@ -112,6 +112,14 @@ Każdy parametr ma:
 
 Parametry krytyczne obejmują między innymi maintenance mode, feature flags, limity mapy, listy, rankingu, uploadu i debounce.
 
+### Minimalna wersja aplikacji
+
+`min_version_code` (liczba, domyślnie `0`, czyli brak blokady) to najniższy obsługiwany `versionCode` z Play Console. Starsze wersje zamiast aplikacji pokazują ekran „Zaktualizuj aplikację”.
+
+- Ustaw wartość dopiero, gdy ta wersja jest dostępna dla wszystkich użytkowników w Google Play. Wyższa zablokuje również tych, którzy nie mają na co się zaktualizować.
+- Aplikacja pobiera ustawienia przy uruchomieniu, najwyżej raz na godzinę, i pamięta ostatnią wartość bez sieci.
+- Rollback: przywróć `0` lub poprzednią wartość.
+
 Zmiana produkcyjna powinna być zapisana z datą, powodem i wynikiem obserwacji.
 
 ## Crashlytics, Analytics i Performance

@@ -2,7 +2,11 @@ package com.kidzone.data.remote
 
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
+import com.kidzone.BuildConfig
 import com.kidzone.analytics.PerformanceTraces
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import timber.log.Timber
 import javax.inject.Inject
@@ -12,6 +16,7 @@ import javax.inject.Singleton
  * 🎯 Odpowiedzialności:
  * - Centralny dostęp do konfiguracji zdalnej Firebase Remote Config.
  * - Zarządzanie flagami funkcji (Feature Flags) i trybem konserwacji (Maintenance Mode).
+ * - Blokada zbyt starych wersji aplikacji ([isUpdateRequired]).
  * - Dostarczanie parametrów wydajnościowych (PerformanceConfig) dla ekranów UI.
  *
  * 🛡️ Bezpieczeństwo i Prywatność:
@@ -33,9 +38,14 @@ class RemoteConfigService @Inject constructor(
 
     private val remoteConfig: FirebaseRemoteConfig = FirebaseRemoteConfig.getInstance()
 
+    private val _isUpdateRequired = MutableStateFlow(false)
+
+    /** True, gdy `min_version_code` jest wyższe niż wersja tej aplikacji. */
+    val isUpdateRequired: StateFlow<Boolean> = _isUpdateRequired.asStateFlow()
+
     init {
         val configSettings = remoteConfigSettings {
-            minimumFetchIntervalInSeconds = if (com.kidzone.BuildConfig.DEBUG) 0 else 3600
+            minimumFetchIntervalInSeconds = if (BuildConfig.DEBUG) 0 else 3600
         }
         remoteConfig.setConfigSettingsAsync(configSettings)
         remoteConfig.setDefaultsAsync(
@@ -45,7 +55,7 @@ class RemoteConfigService @Inject constructor(
                 "max_photos_per_place" to 10L,
                 "max_review_length" to 500L,
                 "enable_subscriptions" to false,
-                "min_app_version" to "0.1.0",
+                KEY_MIN_VERSION_CODE to 0L,
                 PerformanceConfig.KEY_HOME_NEARBY_LIMIT to
                     PerformanceConfig.HOME_NEARBY_LIMIT_DEFAULT.toLong(),
                 PerformanceConfig.KEY_HOME_TOP_PLACES_LIMIT to
@@ -73,7 +83,11 @@ class RemoteConfigService @Inject constructor(
     suspend fun fetchAndActivate() {
         val trace = performanceTraces.startTrace(PerformanceTraces.REMOTE_CONFIG_FETCH)
         try {
+            // Najpierw wartość zapamiętana z poprzedniego startu: blokada działa od razu i bez sieci.
+            remoteConfig.ensureInitialized().await()
+            refreshUpdateRequired()
             remoteConfig.fetchAndActivate().await()
+            refreshUpdateRequired()
             trace.putAttribute("status", "success")
             Timber.d("Remote Config fetched and activated")
         } catch (e: Exception) {
@@ -98,9 +112,6 @@ class RemoteConfigService @Inject constructor(
 
     val enableSubscriptions: Boolean
         get() = remoteConfig.getBoolean("enable_subscriptions")
-
-    val minAppVersion: String
-        get() = remoteConfig.getString("min_app_version")
 
     override val performanceConfig: PerformanceConfig
         get() = PerformanceConfig(
@@ -154,6 +165,10 @@ class RemoteConfigService @Inject constructor(
             }
         }
 
+    private fun refreshUpdateRequired() {
+        _isUpdateRequired.value = remoteConfig.getLong(KEY_MIN_VERSION_CODE) > BuildConfig.VERSION_CODE
+    }
+
     private fun getInt(key: String, default: Int, range: IntRange): Int =
         remoteConfig.getLong(key)
             .takeIf { it in range.first.toLong()..range.last.toLong() }
@@ -164,4 +179,9 @@ class RemoteConfigService @Inject constructor(
         remoteConfig.getDouble(key)
             .takeIf { it in min..max }
             ?: default
+
+    companion object {
+        /** Najniższy obsługiwany `versionCode`; 0 wyłącza blokadę. */
+        const val KEY_MIN_VERSION_CODE = "min_version_code"
+    }
 }

@@ -9,8 +9,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
 import com.google.android.play.core.install.InstallStateUpdatedListener
@@ -18,9 +20,11 @@ import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import com.kidzone.analytics.ColdStartTrace
+import com.kidzone.data.remote.RemoteConfigService
 import com.kidzone.i18n.LanguagePreferences
 import com.kidzone.i18n.LocaleApplier
 import com.kidzone.navigation.KidZoneNavGraph
+import com.kidzone.presentation.maintenance.UpdateRequiredScreen
 import com.kidzone.ui.theme.KidZoneTheme
 import dagger.hilt.android.AndroidEntryPoint
 import timber.log.Timber
@@ -44,6 +48,9 @@ import javax.inject.Inject
  * user musi zaakceptować). Gwarantuje że użytkownicy zawsze mają najnowszą
  * wersję. Jeśli update się nie powiedzie / user anuluje — apka działa dalej
  * normalnie, sprawdzenie powtórzy się przy następnym uruchomieniu.
+ *
+ * **Minimalna wersja:** Gdy Remote Config wymaga nowszej wersji, zamiast aplikacji
+ * widać [UpdateRequiredScreen], którego nie da się pominąć.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -53,6 +60,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var languagePreferences: LanguagePreferences
+
+    @Inject
+    lateinit var remoteConfigService: RemoteConfigService
 
     private val appUpdateManager by lazy { AppUpdateManagerFactory.create(this) }
 
@@ -96,10 +106,15 @@ class MainActivity : ComponentActivity() {
             }
             KidZoneTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    KidZoneNavGraph(
-                        intent = intent,
-                        onLocaleChanged = ::recreate
-                    )
+                    val isUpdateRequired by remoteConfigService.isUpdateRequired.collectAsStateWithLifecycle()
+                    if (isUpdateRequired) {
+                        UpdateRequiredScreen()
+                    } else {
+                        KidZoneNavGraph(
+                            intent = intent,
+                            onLocaleChanged = ::recreate
+                        )
+                    }
                 }
             }
         }

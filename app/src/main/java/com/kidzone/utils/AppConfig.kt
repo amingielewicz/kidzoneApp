@@ -68,6 +68,9 @@ object AppConfig {
     /** Publiczna polityka prywatności; ten sam adres jest podany w Google Play Console. */
     const val PRIVACY_POLICY_URL: String = "https://playground-705e7162.web.app/privacy-policy"
 
+    /** Strona aplikacji w Sklepie Play. */
+    const val PLAY_STORE_URL: String = "https://play.google.com/store/apps/details?id=com.kidzone"
+
     /** Publiczny regulamin. */
     const val TERMS_OF_SERVICE_URL: String = "https://playground-705e7162.web.app/terms-of-service"
 
