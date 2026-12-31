@@ -17,6 +17,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
+- Mapa ma tryb nocny, gdy telefon jest w trybie ciemnym.
 - Aplikacja zbiera dane o używaniu i szybkości działania tylko za zgodą; decyzję można zmienić w Profilu. Pytanie pojawia się przy otwarciu aplikacji, najwcześniej dzień po akceptacji Regulaminu.
 - Zaktualizowano politykę prywatności, regulamin i stronę usuwania konta.
 - Aplikacja nie pobiera identyfikatora reklamowego.
