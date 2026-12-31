@@ -27,7 +27,9 @@ Odpowiedzialność:
 - utworzenie wymaganych danych profilu,
 - ustawienie wartości domyślnych,
 - bezpieczne zainicjalizowanie danych prywatnych,
-- opcjonalne powiadomienie lub wiadomość powitalna.
+- powiadomienie administratora o rejestracji.
+
+Wiadomość powitalna wychodzi później: `onUserBanned` wysyła ją raz, przy pierwszej akceptacji regulaminu (`tosAcceptedAtMillis`), jeśli e-mail w Firebase Auth jest potwierdzony. Znacznik wysłania to `welcomeEmailSentAtMillis` w `private/profile`.
 
 Funkcja musi być odporna na ponowne wykonanie i nie może nadpisywać danych wprowadzonych przez użytkownika.
 

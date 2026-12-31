@@ -152,6 +152,14 @@ export function mapPhotoReason(reason: string): string {
   return `${label} [${reason}]`;
 }
 
+/** Regulamin można zaakceptować dopiero w aplikacji, czyli po potwierdzeniu e-maila i pierwszym zalogowaniu. */
+export function isFirstTermsAcceptance(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): boolean {
+  return !Number(before.tosAcceptedAtMillis) && Number(after.tosAcceptedAtMillis) > 0;
+}
+
 export function mapUserReason(reason: string): string {
   const reasons: Record<string, string> = {
     "HARASSMENT": "Nękanie lub obrażanie innych",

@@ -13,6 +13,7 @@ import {
   mapPhotoReason,
   mapReason,
   mapReviewReason,
+  isFirstTermsAcceptance,
   mapUserReason,
   removePhotoFields,
   renderAdminResponse,
@@ -587,7 +588,52 @@ export const onPlaceChangeRequest = onDocumentCreated(
   }
 );
 
-// --- Trigger: nowy użytkownik (email powitalny) ---
+/** Zapamiętuje w profilu prywatnym, że powitanie poszło. Zdarzenia mogą przyjść dwa razy, a e-mail ma być jeden. */
+async function claimWelcomeEmail(userId: string): Promise<boolean> {
+  const profileRef = db.collection("users").doc(userId).collection("private").doc("profile");
+  return db.runTransaction(async (tx) => {
+    const profile = await tx.get(profileRef);
+    if (!profile.exists || profile.data()?.welcomeEmailSentAtMillis) return false;
+    tx.update(profileRef, {welcomeEmailSentAtMillis: Date.now()});
+    return true;
+  });
+}
+
+async function sendWelcomeEmail(userId: string, userName: string): Promise<void> {
+  try {
+    const {email, emailVerified} = await admin.auth().getUser(userId);
+    if (!email || !emailVerified) {
+      console.log(`Welcome email skipped for ${userId} - email not verified`);
+      return;
+    }
+    if (!await claimWelcomeEmail(userId)) return;
+
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
+    });
+    await transporter.sendMail({
+      from: `kidZone <${gmailEmail.value()}>`,
+      to: email,
+      subject: "Witaj w kidZone! 🐻",
+      html: wrapInTemplate(`Cześć, ${escapeHtml(userName)}!`, `
+        <p>Dziękujemy za dołączenie do społeczności kidZone.</p>
+        <p>Teraz możesz:</p>
+        <ul>
+          <li>Odkrywać miejsca przyjazne dzieciom w okolicy</li>
+          <li>Dodawać własne miejsca i dzielić się z innymi rodzicami</li>
+          <li>Wystawiać opinie i zdobywać odznaki</li>
+        </ul>
+        <p>Miłego odkrywania! 🚀</p>
+      `),
+    });
+    console.log(`Welcome email sent for ${userId}`);
+  } catch (err) {
+    console.error(`Welcome email failed for ${userId}:`, err);
+  }
+}
+
+// --- Trigger: nowy użytkownik (powiadomienie admina) ---
 export const onUserCreated = onDocumentCreated(
   {
     document: "users/{userId}",
@@ -606,25 +652,6 @@ export const onUserCreated = onDocumentCreated(
       auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
     });
 
-    // Email powitalny do użytkownika
-    const welcomeHtml = wrapInTemplate(`Cześć, ${escapeHtml(userName)}!`, `
-      <p>Dziękujemy za dołączenie do społeczności kidZone.</p>
-      <p>Teraz możesz:</p>
-      <ul>
-        <li>Odkrywać miejsca przyjazne dzieciom w okolicy</li>
-        <li>Dodawać własne miejsca i dzielić się z innymi rodzicami</li>
-        <li>Wystawiać opinie i zdobywać odznaki</li>
-      </ul>
-      <p>Miłego odkrywania! 🚀</p>
-    `);
-
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: userEmail,
-      subject: "Witaj w kidZone! 🐻",
-      html: welcomeHtml,
-    });
-
     // Powiadomienie do admina
     const adminHtml = wrapInTemplate("Nowa rejestracja", `
       <table>
@@ -641,7 +668,7 @@ export const onUserCreated = onDocumentCreated(
       html: adminHtml,
     });
 
-    console.log(`Welcome email sent to ${userEmail}`);
+    console.log(`Registration email sent for ${event.params.userId}`);
   }
 );
 
@@ -1874,6 +1901,11 @@ export const onUserBanned = onDocumentUpdated(
     const afterData = event.data?.after?.data();
     if (!beforeData || !afterData) return;
 
+    // Powitanie jest tutaj, a nie w osobnej funkcji, żeby nie uruchamiać kolejnej przy każdej zmianie profilu.
+    if (isFirstTermsAcceptance(beforeData, afterData)) {
+      await sendWelcomeEmail(event.params.userId, afterData.name || "Użytkowniku");
+    }
+
     const beforeBanned = beforeData.bannedUntilMillis || 0;
     const afterBanned = afterData.bannedUntilMillis || 0;
 
@@ -1963,7 +1995,7 @@ export const onUserBanned = onDocumentUpdated(
         html,
       });
 
-      console.log(`Ban email sent to ${userEmail} for user ${userId}`);
+      console.log(`Ban email sent for ${userId}`);
     }
   }
 );
