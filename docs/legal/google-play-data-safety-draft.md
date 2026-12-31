@@ -1,159 +1,118 @@
-# Google Play Data Safety — robocze odpowiedzi
+# Google Play Data Safety: odpowiedzi do przepisania
 
-Powiązane issue: #182, #210, #213, #216, #269, #271, #272, #274, #275, #303, #356
-
-Milestone: `v1.0.0`
+Powiązane issue: #272, #275, #210
 
 Ostatnia aktualizacja: 2026-12-31
 
-## Cel
+Odpowiedzi są ułożone w kolejności formularza **Play Console → Treść aplikacji → Bezpieczeństwo danych**. Sprawdzono je z kodem aplikacji, regułami, Cloud Functions i manifestem wersji release. Nazwy pól w konsoli mogą się nieco różnić.
 
-Dokument zawiera robocze odpowiedzi do formularza Google Play Data Safety. Ostateczne deklaracje muszą zostać porównane z finalnym buildem, manifestem, aktywnymi usługami Firebase oraz polityką prywatności.
+Jeżeli zmienisz SDK, uprawnienia lub zakres danych, popraw razem ten plik, `public/privacy-policy.html` i teksty `pp_section_*` w aplikacji.
 
-## Status
+## 1. Zbieranie i bezpieczeństwo danych
 
-| Obszar | Status | Następny krok |
-| --- | --- | --- |
-| Polityka prywatności | gotowa w repo | sprawdzić publiczny URL |
-| Regulamin | gotowy w repo | sprawdzić publiczny URL |
-| Usuwanie konta | gotowe w repo | wykonać test manualny #210 |
-| Runtime permissions | gotowe technicznie | wykonać #274 i #303 |
-| Data Safety w Play Console | otwarte | przepisać i zapisać odpowiedzi #272 |
-| Final legal review | otwarte | wykonać #275 |
-
-## Aktywne usługi
-
-| SDK / usługa | Status | Dane / cel |
-| --- | --- | --- |
-| Firebase Authentication | używane | konto, e-mail, uwierzytelnianie |
-| Cloud Firestore | używane | profile, miejsca, opinie, zgłoszenia |
-| Firebase Storage | używane | zdjęcia miejsc, opinii i avatarów |
-| Firebase Crashlytics | używane w release | crash logs i diagnostyka |
-| Firebase Analytics | używane | aktywność w aplikacji i zdarzenia |
-| Firebase Performance | używane w release | dane wydajnościowe i diagnostyka |
-| Firebase Cloud Messaging | używane | tokeny FCM i powiadomienia |
-| Firebase App Check | używane | bezpieczeństwo i integralność aplikacji |
-| Firebase Remote Config | używane | konfiguracja, eksperymenty i maintenance mode |
-| Google Maps Platform | używane | mapa i funkcje lokalizacyjne |
-
-## Odpowiedzi główne
-
-### Czy aplikacja zbiera dane użytkownika?
-
-```text
-Tak.
-```
-
-Aplikacja obsługuje konta, treści użytkownika (miejsca, opinie, zdjęcia), lokalizację podczas używania aplikacji, diagnostykę i analitykę.
-
-### Czy dane są szyfrowane podczas przesyłania?
-
-```text
-Tak.
-```
-
-Komunikacja z Firebase, Google APIs i Google Play Services odbywa się przez HTTPS/TLS. Finalny build nie używa endpointów cleartext (`usesCleartextTraffic=false`).
-
-### Czy użytkownik może zażądać usunięcia danych?
-
-```text
-Tak.
-```
-
-Ścieżki:
-
-- aplikacja: `Profil → Konto i bezpieczeństwo → Usuń konto`,
-- publiczny URL: `/account-deletion`.
-
-### Czy identyfikator użytkownika jest przesyłany do Analytics?
-
-```text
-Nie.
-```
-
-Aplikacja nie wywołuje `setUserId` w Firebase Analytics. Używane są wyłącznie anonimowe identyfikatory instancji aplikacji generowane przez Google.
-
-## Kategorie danych
-
-### Dane osobowe
-
-| Dane | Zbierane | Wymagane | Cel | Widoczność |
-| --- | --- | --- | --- | --- |
-| adres e-mail | tak | wymagany dla konta e-mail | logowanie, konto, bezpieczeństwo | prywatna |
-| nazwa użytkownika | tak | wymagana dla profilu | profil, autor treści, ranking | publiczna |
-| imię i nazwisko | opcjonalnie | nie | profil i obsługa konta | prywatna |
-| avatar | opcjonalnie | nie | profil użytkownika | publiczna |
-
-### Zdjęcia
-
-| Pole | Odpowiedź |
+| Pytanie | Odpowiedź |
 | --- | --- |
-| Czy zbierane? | Tak |
-| Czy wymagane? | Nie |
-| Cel | funkcjonalność aplikacji i treści użytkownika |
-| Widoczność | publiczna dla zdjęć miejsc/opinii; publiczna dla avatara |
+| Czy aplikacja zbiera lub udostępnia wymagane typy danych? | **Tak** |
+| Czy wszystkie dane są szyfrowane podczas przesyłania? | **Tak** |
+| Sposoby tworzenia konta | **Nazwa użytkownika i hasło** (e-mail i hasło) oraz **OAuth** (Google) |
+| Adres URL do usunięcia konta | `https://playground-705e7162.web.app/account-deletion` |
+| Czy można usunąć część danych bez usuwania konta? | **Nie** (pytanie dodatkowe; strona opisuje tylko usunięcie konta) |
 
-Stan techniczny:
+## 2. Typy danych
 
-- aplikacja używa `PickVisualMedia` i `PickMultipleVisualMedia` (Photo Picker),
-- manifest nie deklaruje `READ_MEDIA_IMAGES` ani `READ_EXTERNAL_STORAGE`,
-- kamera wymaga uprawnienia `CAMERA`.
+Zaznacz tylko poniższe typy. Przy każdym:
 
-### Lokalizacja
+- **Zbierane:** tak.
+- **Udostępniane:** nie. Google przetwarza dane jako dostawca usług, a treści publikuje sam użytkownik.
+- **Przetwarzane tymczasowo:** nie, z wyjątkiem historii wyszukiwania.
 
-| Pole | Odpowiedź |
+| Kategoria | Typ danych | Wymagane czy opcjonalne | Cele |
+| --- | --- | --- | --- |
+| Lokalizacja | Przybliżona lokalizacja | wymagane | Funkcje aplikacji, Analityka |
+| Lokalizacja | Dokładna lokalizacja | opcjonalne | Funkcje aplikacji |
+| Dane osobowe | Imię i nazwisko (także nick) | wymagane | Funkcje aplikacji, Zarządzanie kontem |
+| Dane osobowe | Adres e-mail | wymagane | Funkcje aplikacji, Zarządzanie kontem, Zapobieganie oszustwom i bezpieczeństwo |
+| Dane osobowe | Identyfikatory użytkowników | wymagane | Funkcje aplikacji, Zarządzanie kontem, Zapobieganie oszustwom i bezpieczeństwo |
+| Zdjęcia i filmy | Zdjęcia | opcjonalne | Funkcje aplikacji, Zarządzanie kontem |
+| Aktywność w aplikacji | Interakcje z aplikacją | wymagane | Analityka |
+| Aktywność w aplikacji | Historia wyszukiwania w aplikacji | opcjonalne, **przetwarzane tymczasowo: tak** | Funkcje aplikacji |
+| Aktywność w aplikacji | Inne treści użytkowników | opcjonalne | Funkcje aplikacji |
+| Informacje o aplikacji i wydajność | Dzienniki awarii | wymagane | Analityka |
+| Informacje o aplikacji i wydajność | Diagnostyka | wymagane | Analityka |
+| Informacje o aplikacji i wydajność | Inne dane o wydajności | wymagane | Analityka |
+| Identyfikatory urządzenia | Identyfikatory urządzenia lub inne | wymagane | Funkcje aplikacji, Analityka, Zapobieganie oszustwom i bezpieczeństwo |
+
+Celów **Reklama lub marketing** i **Personalizacja** nie zaznaczaj nigdzie.
+
+### Skąd te odpowiedzi
+
+- **Przybliżona lokalizacja** jest wymagana, bo Google Analytics ustala obszar z zamaskowanego adresu IP, czego użytkownik nie może wyłączyć w aplikacji.
+- **Dokładna lokalizacja** wymaga zgody. Służy do mapy, miejsc w pobliżu, sortowania i dodawania miejsca; aplikacja działa bez niej. Zapisujemy współrzędne dodanego miejsca, a nie historię położenia użytkownika.
+- **Nick** jest wymagany, a imię i nazwisko nie. Formularz ma na to jedno pole, więc odpowiedź brzmi „wymagane”.
+- **Historia wyszukiwania:** wpisana fraza trafia do Firestore jako zapytanie, ale jej nie zapisujemy. Do Analytics idzie tylko długość frazy i liczba wyników.
+- **Inne treści użytkowników:** miejsca, opisy, opinie, oceny, zgłoszenia, propozycje zmian i wiadomości z formularza kontaktowego.
+- **Identyfikatory urządzenia:** identyfikator instalacji Firebase, identyfikator instancji Analytics i token FCM.
+
+## 3. Identyfikator reklamowy
+
+Osobne pytanie w **Treść aplikacji → Identyfikator reklamowy**:
+
+| Pytanie | Odpowiedź |
 | --- | --- |
-| Czy zbierana? | Tak |
-| Czy wymagana? | Nie |
-| Zakres | tylko podczas używania aplikacji |
-| Cel | mapa, miejsca w pobliżu, sortowanie po odległości, dodawanie miejsca |
-| Udostępnianie publiczne | Nie |
+| Czy aplikacja używa identyfikatora reklamowego? | **Nie** |
 
-Deklaracja:
+Manifest usuwa uprawnienie `AD_ID`, które dokłada Firebase Analytics, i wyłącza pobieranie identyfikatora oraz sygnały personalizacji reklam.
 
-```text
-Lokalizacja tylko podczas używania aplikacji.
-Brak lokalizacji w tle.
-Brak historii lokalizacji użytkownika.
-```
+## 4. Pozostałe adresy i deklaracje
 
-### Treści użytkownika
+| Pole | Wartość |
+| --- | --- |
+| Polityka prywatności | `https://playground-705e7162.web.app/privacy-policy` |
+| Reklamy | aplikacja nie zawiera reklam |
+| Grupa docelowa | 18 lat i więcej |
+| Lokalizacja w tle | nie jest używana |
 
-Zbierane są:
+## Usługi, które otrzymują dane
 
-- miejsca i ich opisy,
-- opinie i oceny,
-- zdjęcia,
-- zgłoszenia naruszeń (anonimizowane po stronie serwera),
-- propozycje zmian danych miejsc.
+| Usługa | Dane |
+| --- | --- |
+| Firebase Authentication | e-mail, identyfikator użytkownika, adres IP |
+| Cloud Firestore | profile, miejsca, opinie, zgłoszenia, wiadomości, tokeny FCM |
+| Firebase Storage | zdjęcia miejsc, opinii i avatary |
+| Cloud Functions i Gmail | e-maile o koncie, zgłoszeniach i moderacji; liczniki wysyłki ze skrótem adresu e-mail i IP |
+| Firebase Analytics | zdarzenia w aplikacji, identyfikator instancji, obszar z adresu IP |
+| Crashlytics i Performance Monitoring | awarie, dane urządzenia, czasy działania |
+| Cloud Messaging, App Check, Remote Config | token FCM, sprawdzenie integralności, dane konfiguracji |
+| Google Maps i Google Play Services | mapa, lokalizacja, zamiana współrzędnych na adres, logowanie Google |
 
-### Diagnostyka i wydajność
+Aplikacja nie ustawia `setUserId` w Analytics.
 
-| Kategoria Google Play | Źródło | Cel |
-| --- | --- | --- |
-| Crash logs | Crashlytics | stabilność i analiza awarii |
-| Diagnostics | Crashlytics, Performance | diagnostyka i bezpieczeństwo |
-| Performance data | Firebase Performance | poprawa wydajności |
-| App activity | Analytics | analiza użycia funkcji |
-| Device or other IDs | Firebase, FCM, Google Play Services | działanie usług, bezpieczeństwo, powiadomienia |
+## Widoczność danych
 
-Aplikacja używa `CrashlyticsTree`, który automatycznie usuwa (redaguje) adresy e-mail i tokeny z treści logów wysyłanych do chmury.
+- **Publiczne:** miejsca, opinie z nickiem autora, oceny i zdjęcia miejsc oraz opinii.
+- **Dla zalogowanych:** profil z nickiem, avatarem, statystykami i odznakami.
+- **Prywatne:** e-mail, imię i nazwisko, tokeny FCM, zgłoszenia i wiadomości.
 
-## Kontrola przed zapisaniem formularza
+## Co zostaje po usunięciu konta
 
-- [x] finalny manifest nie zawiera `ACCESS_BACKGROUND_LOCATION`,
-- [x] finalny manifest nie zawiera `READ_MEDIA_IMAGES` ani `READ_EXTERNAL_STORAGE`,
-- [x] Photo Picker działa dla avatara, miejsc i opinii,
-- [x] lista aktywnych SDK odpowiada `gradle/libs.versions.toml`,
-- [x] polityka prywatności opisuje wszystkie aktywne usługi,
-- [x] logi Logcat nie zawierają współrzędnych ani danych osobowych (zweryfikowano #356),
-- [x] Cloud Rules (Firestore/Storage) zostały utwardzone (hasOnly, max length, isValidFileName) (#356),
-- [x] mechanizmy blokowania użytkowników (ban) i akceptacji Regulaminu (TOS) są wdrożone technicznie (#373),
-- [x] akceptacja Regulaminu jest wymuszona oknem dialogowym dla wszystkich użytkowników (#375).
+- Miejsca i opinie bez nazwy autora oraz identyfikatora właściciela.
+- Identyfikator usuniętego konta w ścieżkach plików zdjęć i w polu `photoUploadedBy`.
+- Zgłoszenia i propozycje zmian z identyfikatorem konta oraz wiadomości z formularza z nickiem i e-mailem. Odrzucone zgłoszenia usuwa `dailyCleanup` po 90 dniach, resztę trzeba usunąć ręcznie na żądanie.
 
-## Polityka UGC (User Generated Content)
+## Zasady dotyczące treści użytkowników (UGC)
 
-Zgodnie z wymaganiami Google Play, aplikacja wdraża:
-- **Akceptację Regulaminu**: Każdy użytkownik musi zaakceptować TOS przed przejściem do aplikacji (blokujący pop-up), co jest zapisywane w profilu (`tosAcceptedAtMillis`),
-- **Blokowanie użytkowników**: System umożliwia administratorowi nałożenie blokady czasowej lub permanentnej (`bannedUntilMillis`), co technicznie uniemożliwia dodawanie jakichkolwiek treści (walidacja po stronie aplikacji i reguł Firestore),
-- **Zgłaszanie treści**: Użytkownicy mogą zgłaszać miejsca, opinie i zdjęcia (Issue #347).
+| Wymaganie Google | Stan |
+| --- | --- |
+| Akceptacja regulaminu przed dodawaniem treści | jest |
+| Zgłaszanie miejsc, opinii i zdjęć w aplikacji | jest |
+| Moderacja i blokowanie kont przez administratora | jest |
+| Zgłaszanie **użytkownika** w aplikacji | **brak**, tylko e-mailem |
+| Blokowanie **użytkownika** przez innego użytkownika | **brak** |
+
+Zasady: <https://support.google.com/googleplay/android-developer/answer/9876937>
+
+## Przed zapisaniem formularza
+
+- [ ] strony z `public/` są wdrożone i mają datę 31 grudnia 2026,
+- [ ] manifest wysyłanego pliku AAB nie zawiera `AD_ID`, `ACCESS_BACKGROUND_LOCATION` ani `READ_MEDIA_IMAGES`,
+- [ ] zrzut zapisanych odpowiedzi jest w #272.

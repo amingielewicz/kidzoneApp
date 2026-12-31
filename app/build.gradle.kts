@@ -293,10 +293,8 @@ dependencies {
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
 
-// Networking
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.gson)
-    implementation(libs.okhttp.logging)
+// JSON
+    implementation(libs.gson)
 
 // Images
     implementation(libs.coil.compose)

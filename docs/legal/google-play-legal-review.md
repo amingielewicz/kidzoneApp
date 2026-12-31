@@ -4,7 +4,7 @@ Powiązane issue: #182, #210, #269, #272, #274, #275, #303
 
 Milestone: `v1.0.0` — publiczny release produkcyjny
 
-Ostatnia aktualizacja: 2026-07-13
+Ostatnia aktualizacja: 2026-12-31
 
 ## Cel
 
@@ -19,12 +19,13 @@ Szczegółowa kolejność ręcznych bramek znajduje się w:
 | Obszar | Status | Uwagi |
 | --- | --- | --- |
 | Regulamin | gotowy w repo | wymaga finalnego sprawdzenia publicznego URL |
-| Polityka prywatności | gotowa w repo | wymaga potwierdzenia zgodności z aktywnymi SDK |
+| Polityka prywatności | porównana z kodem 2026-12-31 | wymaga wdrożenia strony |
 | Usuwanie konta | gotowe w repo | nadal wymagany test manualny |
 | Lokalizacja | gotowa technicznie | nadal wymagany test odmów i powrotu z ustawień |
 | Kamera | gotowa technicznie | nadal wymagany test trwałej odmowy |
 | Zdjęcia | gotowe technicznie | aplikacja używa Android Photo Pickera i nie deklaruje szerokiego dostępu do galerii |
-| Google Play Data Safety | draft gotowy | trzeba przepisać i potwierdzić w Play Console |
+| Google Play Data Safety | odpowiedzi gotowe | trzeba przepisać do Play Console |
+| Zgłaszanie i blokowanie użytkowników | brak w aplikacji | Google wymaga tego od aplikacji z publicznymi treściami |
 | Finalny przegląd prawny | otwarty | do wykonania przed publikacją |
 
 ## Stan potwierdzony w repozytorium
