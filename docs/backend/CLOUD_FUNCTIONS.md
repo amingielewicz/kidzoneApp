@@ -31,6 +31,16 @@ Odpowiedzialność:
 
 Funkcja musi być odporna na ponowne wykonanie i nie może nadpisywać danych wprowadzonych przez użytkownika.
 
+### E-maile logowania
+
+`sendAuthEmail` (callable) wysyła w szacie kidZone link do weryfikacji konta, resetu hasła i zmiany adresu.
+
+- Szablon i treści PL/EN: `functions/src/emailTemplate.ts`. Z tego samego szablonu korzystają pozostałe e-maile.
+- Limity: 5 wiadomości na godzinę na adres i rodzaj, 30 na godzinę na IP. Liczniki są w `email_limits` pod skrótem SHA-256, a `dailyCleanup` usuwa je po 24 godzinach.
+- Reset hasła nie zdradza, czy konto istnieje.
+- Gdy funkcja zawiedzie, aplikacja (`AuthEmailSender`) i panel wysyłają standardowy e-mail Firebase.
+- Poczta wychodzi z konta Gmail, które ma dzienny limit wysyłki.
+
 ### User deleted
 
 Odpowiedzialność:

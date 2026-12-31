@@ -17,6 +17,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Linki do pełnych wersji Regulaminu i Polityki prywatności na stronie kidZone.
 
 ### Zmienione
+- Nowy wygląd e-maili: logo kidZone i przyciski zamiast długich linków, także przy weryfikacji konta, resecie hasła i zmianie adresu.
 - Sekcja „Nowości w okolicy” pokazuje miejsca z ostatnich 30 dni w promieniu 5 km; gdy takich nie ma, sekcja jest ukryta.
 - Docelowa wersja Androida: 16 (API 36).
 - Podbicie JDK do wersji 21 dla wszystkich procesów CI/CD.

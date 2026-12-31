@@ -96,6 +96,10 @@ Dokumenty są czytelne wyłącznie dla właściciela lub upoważnionego administ
 - retencja i cleanup są jawnie określone,
 - FCM tokeny nie są przechowywane w tej publicznej kolekcji.
 
+## email_limits
+
+Liczniki e-maili logowania. Zapisuje je tylko Cloud Functions (reguły nie dają dostępu klientom), identyfikator to skrót adresu lub IP, a wpisy znikają po 24 godzinach.
+
 ## appConfig i Remote Config
 
 Konfiguracja publiczna i bezpieczna dla klienta może znajdować się w Remote Config lub kontrolowanym dokumencie. Sekrety, role i dane administracyjne nie mogą być publikowane jako konfiguracja aplikacji.
