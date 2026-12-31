@@ -588,17 +588,20 @@ class FirestorePlaceRepository @Inject constructor(
         require(photoUrl.isNotBlank()) { "photoUrl cannot be blank" }
 
         val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            val place = placesCollection().document(placeId).get().await()
-                .toObject(PlaceDto::class.java)
-                ?.toDomain()
-                ?: return@withTimeoutOrNull false
-            placesCollection().document(placeId).update(
-                mapOf(
-                    "photoUrls" to place.photoUrls.filterNot { it == photoUrl },
-                    "photoUploadedBy" to place.photoUploadedBy - photoUrl,
-                    "photoHashes" to place.photoHashes - photoUrl
+            // Transakcja, żeby nie skasować zdjęcia dodanego w tej samej chwili przez kogoś innego.
+            val reference = placesCollection().document(placeId)
+            firestore.runTransaction { transaction ->
+                val place = transaction.get(reference).toObject(PlaceDto::class.java)?.toDomain()
+                    ?: throw RepositoryException.Generic(R.string.error_load_place)
+                transaction.update(
+                    reference,
+                    mapOf(
+                        "photoUrls" to place.photoUrls.filterNot { it == photoUrl },
+                        "photoUploadedBy" to place.photoUploadedBy - photoUrl,
+                        "photoHashes" to place.photoHashes - photoUrl
+                    )
                 )
-            ).await()
+            }.await()
             true
         }
         if (completed == true) {

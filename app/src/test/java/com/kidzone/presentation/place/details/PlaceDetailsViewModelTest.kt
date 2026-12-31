@@ -126,8 +126,31 @@ class PlaceDetailsViewModelTest {
             viewModel.addPhotoToPlace(mockk())
             advanceUntilIdle()
 
-            assertTrue(viewModel.uiState.value.placePhotoFailedEvent)
+            val error = viewModel.uiState.value.placePhotoError as UiText.StringResource
+            assertEquals(R.string.error_save_photo, error.resId)
             assertEquals(false, viewModel.uiState.value.isUploadingPlacePhoto)
+        }
+
+        @Test
+        fun `rejected removal keeps the photo and is reported to the user`() = runTest {
+            val url = "https://example.com/mine"
+            val user = TestFixtures.user()
+            val place = TestFixtures.place(id = placeId)
+                .copy(photoUrls = listOf(url), photoUploadedBy = mapOf(url to user.id))
+            every { authRepository.currentUser } returns MutableStateFlow(user)
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(place)
+            coEvery { placeRepository.removePhotoUrl(placeId, url) } returns
+                OpResult.failure(Exception("PERMISSION_DENIED"))
+            viewModel = createViewModel()
+            backgroundScope.launch { viewModel.currentUser.collect {} }
+            advanceUntilIdle()
+
+            viewModel.deletePhotoFromPlace(url)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(R.string.error_delete_photo, (state.placePhotoError as UiText.StringResource).resId)
+            assertEquals(listOf(url), (state.screenState as ScreenState.Content).data.photoUrls)
         }
 
         @Test
@@ -140,7 +163,7 @@ class PlaceDetailsViewModelTest {
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertEquals(false, state.placePhotoFailedEvent)
+            assertEquals(null, state.placePhotoError)
             assertTrue("https://example.com/new" in (state.screenState as ScreenState.Content).data.photoUrls)
         }
     }

@@ -231,7 +231,6 @@ fun PlaceDetailsScreen(
         PLACE_DETAILS_MAX_PHOTOS - ((state.screenState as? ScreenState.Content)?.data?.photoUrls?.size ?: 0)
     ).coerceAtLeast(0)
     val duplicatePhotoError = stringResource(R.string.duplicate_photo_error)
-    val photoSaveError = stringResource(R.string.error_save_photo)
 
     fun addPickedPlacePhotos(uris: List<Uri>) {
         val currentPlace = (state.screenState as? ScreenState.Content)?.data ?: return
@@ -340,10 +339,10 @@ fun PlaceDetailsScreen(
         }
     }
 
-    LaunchedEffect(state.placePhotoFailedEvent) {
-        if (state.placePhotoFailedEvent) {
-            snackbarHostState.showSnackbar(photoSaveError)
-            viewModel.consumePlacePhotoFailedEvent()
+    LaunchedEffect(state.placePhotoError) {
+        state.placePhotoError?.let { message ->
+            snackbarHostState.showSnackbar(message.asString(context))
+            viewModel.consumePlacePhotoError()
         }
     }
 
