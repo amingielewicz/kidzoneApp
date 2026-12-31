@@ -340,7 +340,12 @@ export function UsersPage() {
       await sendPasswordReset(user.email);
       setSnackbarMsg(`Email z resetem hasła wysłany do ${user.email}`);
     } catch (err) {
-      showError('Nie udało się wysłać e-maila z resetem hasła.', err);
+      showError(
+        (err as { code?: string }).code === 'functions/resource-exhausted'
+          ? 'Za dużo resetów hasła. Spróbuj później.'
+          : 'Nie udało się wysłać e-maila z resetem hasła.',
+        err,
+      );
     }
   }
 

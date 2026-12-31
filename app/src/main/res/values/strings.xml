@@ -40,6 +40,7 @@
     <string name="change_password_action">Zmień hasło</string>
     <string name="error_user_not_found">Konto z podanym e-mailem nie istnieje</string>
     <string name="error_invalid_credentials">Nieprawidłowy e-mail lub hasło</string>
+    <string name="error_too_many_attempts">Za dużo prób. Spróbuj ponownie później, najwcześniej za 15 minut.</string>
     <string name="error_email_already_in_use">Konto z tym adresem e-mail już istnieje</string>
     <string name="email_same_as_current">Nowy adres e-mail musi być inny niż aktualny</string>
     <string name="error_username_taken">Ta nazwa użytkownika jest już zajęta. Wybierz inną.</string>
@@ -69,6 +70,8 @@
     <string name="error_offline_sync">Nie udało się zapisać zmian. Sprawdź połączenie z internetem.</string>
     <string name="report_photo">Zgłoś zdjęcie</string>
     <string name="delete_photo">Usuń zdjęcie</string>
+    <string name="delete_photo_title">Usunąć zdjęcie?</string>
+    <string name="delete_photo_confirmation">Zdjęcie zostanie trwale usunięte. Czy na pewno chcesz kontynuować?</string>
     <string name="pending_changes">Oczekujące zmiany</string>
     <string name="login_validation_empty">Wypełnij e-mail i hasło</string>
     <string name="forgot_password_hint">Wpisz e-mail w polu wyżej, żeby zresetować hasło</string>

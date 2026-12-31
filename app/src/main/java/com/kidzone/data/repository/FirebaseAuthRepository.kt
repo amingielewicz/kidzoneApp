@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.glance.appwidget.updateAll
 import com.kidzone.R
+import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -18,6 +20,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import com.kidzone.data.local.KidZoneDatabase
+import com.kidzone.data.local.LoginAttemptLimiter
 import com.kidzone.data.local.UserEntity
 import com.kidzone.data.remote.AuthEmailSender
 import com.kidzone.data.remote.FirestoreCollections
@@ -95,6 +98,7 @@ class FirebaseAuthRepository @Inject constructor(
     private val firebaseStorage: FirebaseStorage,
     private val database: KidZoneDatabase,
     private val authEmailSender: AuthEmailSender,
+    private val loginAttemptLimiter: LoginAttemptLimiter,
     private val imageCompressor: ImageCompressorPort,
     @ApplicationContext private val appContext: Context,
     @ApplicationScope private val externalScope: kotlinx.coroutines.CoroutineScope
@@ -196,7 +200,7 @@ class FirebaseAuthRepository @Inject constructor(
 
     override suspend fun signInWithEmail(email: String, password: String): OpResult<User> =
         runFirebase {
-            val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
+            val result = signInCountingFailures(email, password)
             val firebaseUser = result.user
                 ?: error("Sign-in succeeded, but Firebase did not return a user")
 
@@ -304,16 +308,35 @@ class FirebaseAuthRepository @Inject constructor(
 
     override suspend fun sendPasswordResetEmail(email: String): OpResult<Unit> = runFirebase {
         authEmailSender.sendPasswordReset(email)
+        loginAttemptLimiter.clear(email)
     }
 
     override suspend fun resendVerificationEmail(email: String, password: String): OpResult<Unit> = runFirebase {
         // Logujemy tymczasowo żeby mieć dostęp do FirebaseUser (wysyłka weryfikacji wymaga zalogowania)
-        val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
+        val result = signInCountingFailures(email, password)
         val user = result.user
             ?: error("Could not sign in to send verification")
-        authEmailSender.sendVerification(user)
-        // Wyloguj z powrotem – user nie powinien mieć sesji bez weryfikacji
-        signOutAndClearLocalSessionState()
+        try {
+            authEmailSender.sendVerification(user)
+        } finally {
+            // Wyloguj z powrotem – user nie powinien mieć sesji bez weryfikacji
+            signOutAndClearLocalSessionState()
+        }
+    }
+
+    private suspend fun signInCountingFailures(email: String, password: String): AuthResult {
+        loginAttemptLimiter.check(email)
+        val result = try {
+            firebaseAuth.signInWithEmailAndPassword(email, password).await()
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            loginAttemptLimiter.recordFailure(email)
+            throw e
+        } catch (e: FirebaseAuthInvalidUserException) {
+            loginAttemptLimiter.recordFailure(email)
+            throw e
+        }
+        loginAttemptLimiter.clear(email)
+        return result
     }
 
     override suspend fun signOut() {
@@ -1092,6 +1115,7 @@ class FirebaseAuthRepository @Inject constructor(
      * dziedzinowe [AuthException]. Pozwala miec czyste `runFirebase { ... }`
      * w kazdej metodzie repo.
      */
+    @Suppress("SwallowedException")
     private inline fun <T> runFirebase(block: () -> T): OpResult<T> = try {
         OpResult.success(block())
     } catch (e: AuthException) {
@@ -1113,6 +1137,8 @@ class FirebaseAuthRepository @Inject constructor(
         OpResult.failure(AuthException.EmailAlreadyInUse)
     } catch (e: FirebaseAuthWeakPasswordException) {
         OpResult.failure(AuthException.WeakPassword)
+    } catch (e: FirebaseTooManyRequestsException) {
+        OpResult.failure(AuthException.TooManyAttempts)
     } catch (e: Exception) {
         OpResult.failure(AuthException.Network(e))
     }

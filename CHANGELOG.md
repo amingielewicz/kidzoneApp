@@ -17,7 +17,8 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
-- Aplikacja zbiera dane o używaniu i szybkości działania tylko za zgodą; decyzję można zmienić w Profilu.
+- Mapa ma tryb nocny, gdy telefon jest w trybie ciemnym.
+- Aplikacja zbiera dane o używaniu i szybkości działania tylko za zgodą; decyzję można zmienić w Profilu. Pytanie pojawia się przy otwarciu aplikacji, najwcześniej dzień po akceptacji Regulaminu.
 - Zaktualizowano politykę prywatności, regulamin i stronę usuwania konta.
 - Aplikacja nie pobiera identyfikatora reklamowego.
 - Usunięto niedziałającą lokalizację po adresie IP; bez zgody na lokalizację ekran Start pokazuje, jak dotąd, okolice Warszawy.
@@ -28,7 +29,10 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Usunięcie własnej opinii na stronie miejsca i własnego zdjęcia wymaga potwierdzenia.
 - E-mail powitalny przychodzi dopiero po potwierdzeniu adresu i pierwszym zalogowaniu.
+- Przycisk „Zaczynamy!” na ekranie powitalnym jest na tej samej wysokości co „Dalej”.
+- Limit błędnych haseł (5 na 15 minut) i resetów hasła, z czytelnym komunikatem po jego przekroczeniu.
 - Avatary są zmniejszane przed wysłaniem i nie zawierają danych o miejscu wykonania zdjęcia; duże zdjęcia dają się teraz ustawić.
 - Mapa pokazuje miejsca z całego widocznego obszaru, a nie tylko z jednego miasta.
 - Można znowu dodawać zdjęcia i zmieniać dane miejsc, które mają starsze zdjęcia; gdy zdjęcie się nie zapisze, pojawia się komunikat.

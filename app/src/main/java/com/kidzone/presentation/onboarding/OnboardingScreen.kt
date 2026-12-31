@@ -36,10 +36,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -201,19 +203,20 @@ fun OnboardingScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (!isLastPage) {
-                TextButton(onClick = {
+            // Na ostatnim slajdzie „Pomiń” jest niewidoczne, ale zajmuje miejsce, żeby główny przycisk nie skakał.
+            TextButton(
+                onClick = {
                     onSkipped(pagerState.currentPage)
                     onComplete()
-                }) {
-                    Text(
-                        text = stringResource(R.string.onboarding_button_skip),
-                        fontFamily = Poppins,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.height(40.dp))
+                },
+                enabled = !isLastPage,
+                modifier = if (isLastPage) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier
+            ) {
+                Text(
+                    text = stringResource(R.string.onboarding_button_skip),
+                    fontFamily = Poppins,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
             }
         }
     }

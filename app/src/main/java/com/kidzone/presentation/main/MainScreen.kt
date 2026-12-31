@@ -95,6 +95,8 @@ import com.kidzone.utils.isUserFlagSet
 import com.kidzone.utils.setUserFlag
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 private const val MAIN_UI_PREFS = "main_ui_prefs"
 private const val KEY_HOME_INTRO_USED = "home_intro_used"
@@ -472,6 +474,7 @@ fun MainScreen(
         )
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onAppOpened() }
     if (state.showAnalyticsConsentDialog) {
         AnalyticsConsentDialog(onAnswer = viewModel::answerAnalyticsConsent)
     }
