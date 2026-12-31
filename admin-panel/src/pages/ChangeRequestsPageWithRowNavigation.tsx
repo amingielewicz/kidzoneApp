@@ -4,6 +4,7 @@ import { Box } from '@mui/material';
 import { doc, getDoc } from 'firebase/firestore';
 import { ChangeRequestsPage } from './ChangeRequestsPage';
 import { db } from '../services/firebase';
+import { AMENITY_LABELS } from '../utils/amenities';
 
 const DESCRIPTION_MAX_LENGTH = 120;
 
@@ -14,31 +15,6 @@ const FIREBASE_ICON_SVG = `
     <path fill="#F57C00" d="m5.8 17.8 5.8-10.9 1.8 3.5 5.2 7.3-6.4 3.6-6.4-3.5Z"/>
   </svg>
 `;
-
-const AMENITY_LABELS: Record<string, string> = {
-  CHANGING_TABLE: 'Przewijak',
-  TOILET: 'Czysta toaleta',
-  STROLLER_ACCESS: 'Dostęp dla wózka',
-  PARKING: 'Parking',
-  FENCING: 'Ogrodzenie',
-  SOFT_SURFACE: 'Miękka nawierzchnia',
-  SHADED_BENCHES: 'Ławki w cieniu',
-  TODDLER_ZONE: 'Strefa 0–3',
-  CAR_FREE_AREA: 'Brak ruchu samochodowego',
-  KIDS_MENU: 'Menu dziecięce',
-  HIGH_CHAIR: 'Krzesełka do karmienia',
-  KIDS_TABLEWARE: 'Naczynia dziecięce',
-  FAST_SERVICE: 'Szybka obsługa',
-  KIDS_ENTERTAINMENT: 'Kredki, zabawki',
-  KIDS_CORNER_VISIBLE: 'Kącik widoczny od stolika',
-  AGE_ZONES: 'Podział na strefy wiekowe',
-  ANIMATOR: 'Animator',
-  MONITORING: 'Monitoring',
-  TOY_SANITIZATION: 'Dezynfekcja zabawek',
-  PARENT_ZONE: 'Strefa dla rodziców',
-  LOCKERS: 'Szafki na rzeczy',
-  WIFI: 'WiFi',
-};
 
 const CATEGORY_LABELS: Record<string, string> = {
   PLAYGROUND: 'Plac zabaw',

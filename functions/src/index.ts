@@ -19,6 +19,7 @@ import {
   renderAdminResponse,
   safePhotoUrl,
   waitUntil,
+  wasPhotoDeletedByAdmin,
 } from "./adminHelpers";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, wrapInTemplate} from "./emailTemplate";
 
@@ -2360,12 +2361,7 @@ export const dailyCleanup = onSchedule(
 
     // ─── 2. Orphaned photos (Storage cleanup) ────────────────────────────
     try {
-      // Strategy: check photo_reports with status='resolved' that have photoUrl
-      // still in Storage — these were "resolved" (photo deleted from place doc)
-      // but the actual Storage file might remain.
-      //
-      // For MVP: we only clean photos from resolved photo_reports older than 7 days
-      // where the photo was supposed to be deleted.
+      // Zgłoszenia, przy których administrator usunął zdjęcie, a plik mógł zostać w Storage.
       const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
       const resolvedPhotoReports = await db.collection("photo_reports")
         .where("status", "==", "resolved")
@@ -2376,7 +2372,7 @@ export const dailyCleanup = onSchedule(
       for (const doc of resolvedPhotoReports.docs) {
         const data = doc.data();
         const photoUrl = data.photoUrl;
-        if (photoUrl) {
+        if (photoUrl && wasPhotoDeletedByAdmin(data)) {
           try {
             const bucket = admin.storage().bucket();
             // Extract path from download URL

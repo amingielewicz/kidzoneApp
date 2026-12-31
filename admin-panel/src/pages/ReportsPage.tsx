@@ -37,6 +37,8 @@ import { collection, query, orderBy, getDocs, doc, updateDoc, getDoc } from 'fir
 import { db } from '../services/firebase';
 import { getUserEmail } from '../services/userEmail';
 import { callFunction } from '../services/cloudFunctions';
+import { useErrorSnackbar } from '../hooks/useErrorSnackbar';
+import { deleteAndVerify } from '../utils/deletion';
 import { UserReportsTable } from './reports/UserReportsTable';
 import {
   PlaceReport,
@@ -86,6 +88,7 @@ interface DetailInfo {
 
 export function ReportsPage() {
   const [searchParams] = useSearchParams();
+  const { showError, errorSnackbar } = useErrorSnackbar();
   const initialTab = parseInt(searchParams.get('tab') || '0') || 0;
   const [tab, setTab] = useState(initialTab);
   const [statusFilter, setStatusFilter] = useState<ReportStatus | 'all'>('pending');
@@ -121,7 +124,11 @@ export function ReportsPage() {
   }
 
   async function handleConfirm() {
-    if (confirmActionRef.current) await confirmActionRef.current();
+    try {
+      await confirmActionRef.current?.();
+    } catch (err) {
+      showError('Nie udało się zapisać zmiany. Spróbuj ponownie.', err);
+    }
     setConfirmOpen(false);
     confirmActionRef.current = null;
   }
@@ -196,31 +203,28 @@ export function ReportsPage() {
   }
 
   async function resolveAndDeletePlace(report: PlaceReport, reason: string) {
-    try {
-      await callFunction('adminDeletePlace', { placeId: report.placeId, reason });
-    } catch (e) {
-      console.error('Failed to delete place:', e);
-    }
+    await deleteAndVerify(
+      () => callFunction('adminDeletePlace', { placeId: report.placeId, reason }),
+      async () => !(await getDoc(doc(db, 'places', report.placeId))).exists(),
+    );
     await resolveReport('place_reports', report.id);
   }
 
   async function resolveAndDeleteReview(report: ReviewReport, reason: string) {
-    try {
-      await callFunction('adminDeleteReview', { reviewId: report.reviewId, reason });
-    } catch (e) {
-      console.error('Failed to delete review:', e);
-    }
+    await deleteAndVerify(
+      () => callFunction('adminDeleteReview', { reviewId: report.reviewId, reason }),
+      async () => !(await getDoc(doc(db, 'reviews', report.reviewId))).exists(),
+    );
     await resolveReport('review_reports', report.id);
   }
 
   async function deletePhotoViaCloudFunction(reportId: string, reason: string) {
-    try {
-      await callFunction('adminDeletePhoto', { reportId, reason });
-      await fetchAll();
-    } catch (err) {
-      console.error('Failed to delete photo via Cloud Function:', err);
-      await resolveReport('photo_reports', reportId);
-    }
+    // Funkcja sama oznacza zgłoszenie jako rozwiązane, gdy usunie zdjęcie.
+    await deleteAndVerify(
+      () => callFunction('adminDeletePhoto', { reportId, reason }),
+      async () => (await getDoc(doc(db, 'photo_reports', reportId))).data()?.status === 'resolved',
+    );
+    await fetchAll();
   }
 
   async function changeReportStatus(newStatus: ReportStatus) {
@@ -237,7 +241,12 @@ export function ReportsPage() {
     } else {
       updates.resolvedAtMillis = Date.now();
     }
-    await updateDoc(doc(db, collectionName, report.id), updates);
+    try {
+      await updateDoc(doc(db, collectionName, report.id), updates);
+    } catch (err) {
+      showError('Nie udało się zmienić statusu zgłoszenia. Spróbuj ponownie.', err);
+      return;
+    }
     setDetailDialog((p) => ({ ...p, open: false }));
     await fetchAll();
   }
@@ -740,7 +749,11 @@ export function ReportsPage() {
       {tab === 3 && (
         <UserReportsTable
           reports={sortByDate(filterByStatus(userReports))}
-          onResolve={(id) => resolveReport('user_reports', id)}
+          onResolve={(id) =>
+            resolveReport('user_reports', id).catch((err) =>
+              showError('Nie udało się zmienić statusu zgłoszenia. Spróbuj ponownie.', err),
+            )
+          }
           onDismiss={(id) => confirm('Odrzucić?', () => dismissReport('user_reports', id))}
         />
       )}
@@ -991,9 +1004,14 @@ export function ReportsPage() {
             disabled={!deleteReason.trim() || deleting}
             onClick={async () => {
               setDeleting(true);
-              await deleteDialog.action(deleteReason);
-              setDeleting(false);
-              setDeleteDialog((prev) => ({ ...prev, open: false }));
+              try {
+                await deleteDialog.action(deleteReason);
+                setDeleteDialog((prev) => ({ ...prev, open: false }));
+              } catch (err) {
+                showError('Nie udało się usunąć treści. Zgłoszenie nadal oczekuje.', err);
+              } finally {
+                setDeleting(false);
+              }
             }}
           >
             {deleting ? <CircularProgress size={20} color="inherit" /> : 'Usuń'}
@@ -1009,11 +1027,13 @@ export function ReportsPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>Anuluj</Button>
-          <Button variant="contained" color="error" onClick={handleConfirm}>
+          <Button variant="contained" color="error" autoFocus onClick={handleConfirm}>
             Potwierdź
           </Button>
         </DialogActions>
       </Dialog>
+
+      {errorSnackbar}
     </Box>
   );
 }

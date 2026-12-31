@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'admin-panel/**'
+      - 'app/src/main/java/com/kidzone/domain/model/Amenity.kt'
   pull_request:
     branches: [main]
     paths:
       - 'admin-panel/**'
+      - 'app/src/main/java/com/kidzone/domain/model/Amenity.kt'
 
 concurrency:
   group: admin-panel-${{ github.ref }}
@@ -48,6 +50,9 @@ jobs:
 
       - name: TypeScript check
         run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
 
       - name: Build
         run: npm run build

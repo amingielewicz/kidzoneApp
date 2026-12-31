@@ -42,42 +42,22 @@ import {
   getDocs,
   getDoc,
   doc,
+  runTransaction,
   updateDoc,
   limit,
   where,
-  arrayUnion,
 } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../services/firebase';
 import { getUserEmail } from '../services/userEmail';
 import { encodeGeohash } from '../services/geohash';
 import { callFunction } from '../services/cloudFunctions';
+import { useErrorSnackbar } from '../hooks/useErrorSnackbar';
+import { AMENITY_LABELS, normalizeAmenities } from '../utils/amenities';
+import { parseLatitude, parseLongitude } from '../utils/coordinates';
+import { deleteAndVerify } from '../utils/deletion';
+import { addPhotoFields, MAX_PLACE_PHOTOS, md5Base64ToHex } from '../utils/placePhotos';
 import { Place, PLACE_CATEGORY_LABELS, PlaceCategory } from '../types';
-
-const ALL_AMENITIES: Record<string, string> = {
-  CHANGING_TABLE: 'Przewijak',
-  TOILET: 'Czysta toaleta',
-  STROLLER_ACCESS: 'Dostęp dla wózka',
-  PARKING: 'Parking',
-  FENCING: 'Ogrodzenie',
-  SOFT_SURFACE: 'Miękka nawierzchnia',
-  SHADED_BENCHES: 'Ławki w cieniu',
-  TODDLER_ZONE: 'Strefa 0–3',
-  CAR_FREE_AREA: 'Brak ruchu samochodowego',
-  KIDS_MENU: 'Menu dziecięce',
-  HIGH_CHAIR: 'Krzesełka do karmienia',
-  KIDS_TABLEWARE: 'Naczynia dziecięce',
-  FAST_SERVICE: 'Szybka obsługa',
-  KIDS_ENTERTAINMENT: 'Kredki, zabawki',
-  KIDS_CORNER_VISIBLE: 'Kącik widoczny od stolika',
-  AGE_ZONES: 'Podział na strefy wiekowe',
-  ANIMATOR: 'Animator',
-  MONITORING: 'Monitoring',
-  TOY_SANITIZATION: 'Dezynfekcja zabawek',
-  PARENT_ZONE: 'Strefa dla rodziców',
-  LOCKERS: 'Szafki na rzeczy',
-  WIFI: 'WiFi',
-};
 
 function formatDate(millis: number): string {
   return new Date(millis).toLocaleDateString('pl-PL', {
@@ -91,6 +71,7 @@ type SortField = 'name' | 'averageRating' | 'reviewsCount' | 'createdAtMillis';
 type SortDir = 'asc' | 'desc';
 
 export function PlacesPage() {
+  const { showError, errorSnackbar } = useErrorSnackbar();
   const [places, setPlaces] = useState<Place[]>([]);
   const [filteredPlaces, setFilteredPlaces] = useState<Place[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -189,9 +170,13 @@ export function PlacesPage() {
   async function handleDelete() {
     if (!deleteTarget || !deleteReason.trim()) return;
     try {
-      await callFunction('adminDeletePlace', { placeId: deleteTarget.id, reason: deleteReason });
-    } catch (e) {
-      console.error('Failed to delete place:', e);
+      await deleteAndVerify(
+        () => callFunction('adminDeletePlace', { placeId: deleteTarget.id, reason: deleteReason }),
+        async () => !(await getDoc(doc(db, 'places', deleteTarget.id))).exists(),
+      );
+    } catch (err) {
+      showError('Nie udało się usunąć miejsca. Spróbuj ponownie.', err);
+      return;
     }
     setDeleteDialogOpen(false);
     setDetailPlace(null);
@@ -208,9 +193,9 @@ export function PlacesPage() {
     setEditAddress(place.address);
     setEditDescription(place.description || '');
     setEditCategory(place.category || '');
-    setEditLat(String(place.latitude || ''));
-    setEditLng(String(place.longitude || ''));
-    setEditAmenities(place.amenities || []);
+    setEditLat(String(place.latitude ?? ''));
+    setEditLng(String(place.longitude ?? ''));
+    setEditAmenities(normalizeAmenities(place.amenities || []));
     setPlaceReviews([]);
     setOwnerEmail('');
     // Fetch owner email
@@ -224,12 +209,13 @@ export function PlacesPage() {
     }
   }
 
+  const latitude = parseLatitude(editLat);
+  const longitude = parseLongitude(editLng);
+
   async function saveBasicInfo() {
-    if (!detailPlace) return;
+    if (!detailPlace || latitude === null || longitude === null) return;
     setSaving(true);
     try {
-      const latitude = parseFloat(editLat) || detailPlace.latitude;
-      const longitude = parseFloat(editLng) || detailPlace.longitude;
       const updates: any = {
         name: editName,
         address: editAddress,
@@ -244,7 +230,7 @@ export function PlacesPage() {
       setDetailPlace((prev) => (prev ? { ...prev, ...updates } : null));
       await fetchPlaces();
     } catch (err) {
-      console.error('Failed to save:', err);
+      showError('Nie udało się zapisać miejsca. Spróbuj ponownie.', err);
     } finally {
       setSaving(false);
     }
@@ -266,9 +252,14 @@ export function PlacesPage() {
 
   async function deleteReview(reviewId: string, reason: string) {
     try {
-      await callFunction('adminDeleteReview', { reviewId, reason });
+      await deleteAndVerify(
+        () => callFunction('adminDeleteReview', { reviewId, reason }),
+        async () => !(await getDoc(doc(db, 'reviews', reviewId))).exists(),
+      );
+      setDeleteReviewDialog({ open: false, review: null });
     } catch (err) {
-      console.error('Failed to delete review via Cloud Function:', err);
+      showError('Nie udało się usunąć opinii. Spróbuj ponownie.', err);
+      return;
     }
     if (detailPlace) {
       await fetchReviews(detailPlace.id);
@@ -285,23 +276,29 @@ export function PlacesPage() {
     try {
       const fileName = `${Date.now()}_${file.name}`;
       const storageRef = ref(storage, `places/${detailPlace.id}/${fileName}`);
-      await uploadBytes(storageRef, file);
-      const downloadUrl = await getDownloadURL(storageRef);
-
-      // Get current photoUploadedBy map
-      const placeSnap = await getDoc(doc(db, 'places', detailPlace.id));
-      const currentMap = placeSnap.data()?.photoUploadedBy || {};
-      currentMap[downloadUrl] = 'admin';
-
-      await updateDoc(doc(db, 'places', detailPlace.id), {
-        photoUrls: arrayUnion(downloadUrl),
-        photoUploadedBy: currentMap,
-      });
-      const newUrls = [...(detailPlace.photoUrls || []), downloadUrl];
-      setDetailPlace((prev) => (prev ? { ...prev, photoUrls: newUrls } : null));
+      const { metadata } = await uploadBytes(storageRef, file);
+      try {
+        if (!metadata.md5Hash) throw new Error('Storage did not return a hash');
+        const hash = md5Base64ToHex(metadata.md5Hash);
+        const downloadUrl = await getDownloadURL(storageRef);
+        const placeRef = doc(db, 'places', detailPlace.id);
+        // Transakcja, żeby nie nadpisać zdjęcia dodanego w tej samej chwili w aplikacji.
+        const fields = await runTransaction(db, async (transaction) => {
+          const place = await transaction.get(placeRef);
+          if (!place.exists()) throw new Error('Place does not exist');
+          const updates = addPhotoFields(place.data(), downloadUrl, hash);
+          transaction.update(placeRef, updates);
+          return updates;
+        });
+        setDetailPlace((prev) => (prev ? { ...prev, photoUrls: fields.photoUrls } : null));
+      } catch (err) {
+        // Bez wpisu w miejscu plik zostałby w Storage na zawsze.
+        await deleteObject(storageRef).catch((e) => console.warn('Cleanup failed:', e));
+        throw err;
+      }
       await fetchPlaces();
     } catch (err) {
-      console.error('Upload failed:', err);
+      showError('Nie udało się dodać zdjęcia. Spróbuj ponownie.', err);
     } finally {
       setUploading(false);
     }
@@ -321,13 +318,21 @@ export function PlacesPage() {
   async function handleDeletePhoto() {
     if (!detailPlace || !deletePhotoReason.trim()) return;
     try {
-      await callFunction('adminDeletePhotoFromPlace', {
-        placeId: detailPlace.id,
-        photoUrl: deletePhotoUrl,
-        reason: deletePhotoReason,
-      });
-    } catch (e) {
-      console.error('Failed to delete photo:', e);
+      await deleteAndVerify(
+        () =>
+          callFunction('adminDeletePhotoFromPlace', {
+            placeId: detailPlace.id,
+            photoUrl: deletePhotoUrl,
+            reason: deletePhotoReason,
+          }),
+        async () => {
+          const place = await getDoc(doc(db, 'places', detailPlace.id));
+          return !(place.data()?.photoUrls || []).includes(deletePhotoUrl);
+        },
+      );
+    } catch (err) {
+      showError('Nie udało się usunąć zdjęcia. Spróbuj ponownie.', err);
+      return;
     }
     const updatedUrls = (detailPlace.photoUrls || []).filter((u) => u !== deletePhotoUrl);
     setDetailPlace((prev) => (prev ? { ...prev, photoUrls: updatedUrls } : null));
@@ -576,6 +581,8 @@ export function PlacesPage() {
                         label="Szerokość (lat)"
                         value={editLat}
                         onChange={(e) => setEditLat(e.target.value)}
+                        error={latitude === null}
+                        helperText={latitude === null ? 'Podaj liczbę od -90 do 90' : undefined}
                         fullWidth
                         size="small"
                       />
@@ -585,6 +592,8 @@ export function PlacesPage() {
                         label="Długość (lng)"
                         value={editLng}
                         onChange={(e) => setEditLng(e.target.value)}
+                        error={longitude === null}
+                        helperText={longitude === null ? 'Podaj liczbę od -180 do 180' : undefined}
                         fullWidth
                         size="small"
                       />
@@ -619,7 +628,7 @@ export function PlacesPage() {
                     Udogodnienia:
                   </Typography>
                   <Box display="flex" flexWrap="wrap" gap={0}>
-                    {Object.entries(ALL_AMENITIES).map(([key, label]) => (
+                    {Object.entries(AMENITY_LABELS).map(([key, label]) => (
                       <FormControlLabel
                         key={key}
                         control={
@@ -646,7 +655,7 @@ export function PlacesPage() {
                   <Button
                     variant="contained"
                     onClick={saveBasicInfo}
-                    disabled={saving}
+                    disabled={saving || latitude === null || longitude === null}
                     sx={{ alignSelf: 'flex-start' }}
                   >
                     {saving ? <CircularProgress size={20} /> : 'Zapisz zmiany'}
@@ -658,7 +667,13 @@ export function PlacesPage() {
               {detailTab === 1 && (
                 <Box>
                   <Box mb={2}>
-                    <Button variant="outlined" component="label" disabled={uploading}>
+                    <Button
+                      variant="outlined"
+                      component="label"
+                      disabled={
+                        uploading || (detailPlace.photoUrls?.length || 0) >= MAX_PLACE_PHOTOS
+                      }
+                    >
                       {uploading ? <CircularProgress size={20} /> : 'Dodaj zdjęcie'}
                       <input
                         type="file"
@@ -830,7 +845,6 @@ export function PlacesPage() {
                 onClick={async () => {
                   setSaving(true);
                   await deleteReview(deleteReviewDialog.review.id, deleteReviewReason);
-                  setDeleteReviewDialog({ open: false, review: null });
                   setSaving(false);
                 }}
               >
@@ -920,6 +934,8 @@ export function PlacesPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {errorSnackbar}
     </Box>
   );
 }

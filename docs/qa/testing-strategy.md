@@ -15,7 +15,7 @@ Strategia testów kidZone obejmuje aplikację Android, Firebase Rules, Cloud Fun
 | Unit tests | ViewModel, use case, mappery, walidacje, sortowanie, limity, retry | JUnit, MockK, kotlinx-coroutines-test | każda zmiana logiki |
 | Rules tests | Firestore i Storage Rules, ownership, protected fields | Firebase Emulator, Vitest | każda zmiana Rules |
 | Functions checks | build, lint, auth, role i payload validation | TypeScript, ESLint | każda zmiana `functions/src` |
-| Admin panel checks | build, lint, format, podstawowa dostępność | Vite, TypeScript, ESLint | każda zmiana panelu |
+| Admin panel checks | build, lint, format, podstawowa dostępność, testy funkcji pomocniczych | Vite, TypeScript, ESLint, Vitest | każda zmiana panelu |
 | Manual smoke | podstawowe flow na urządzeniu | manual release test plan | przed releasem i po zmianach przekrojowych |
 | Performance/load | wydajność, koszty, limity, UX | checklisty QA, Firebase Performance | przed RC i po zmianach wydajnościowych |
 
@@ -52,6 +52,7 @@ npm run format:check
 npm run lint
 npm run build
 npm run a11y:check
+npm test
 ```
 
 ## Krytyczne ścieżki

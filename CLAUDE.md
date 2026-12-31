@@ -31,7 +31,7 @@ Panel admina (`admin-panel/`):
 
 ```bash
 npm run dev            # wymaga .env (wzór: .env.example)
-npm run lint && npm run format:check && npm run a11y:check && npm run build
+npm run lint && npm run format:check && npm run a11y:check && npm test && npm run build
 ```
 
 Testy reguł Firestore i Storage (`tests/firestore-rules/`, wymagają Firebase CLI i Javy):
