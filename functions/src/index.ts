@@ -149,10 +149,9 @@ function adminButtons(firestoreUrl: string, panelUrl = "https://kidzone-admin-pa
 async function getPlaceName(placeId: string): Promise<string> {
   try {
     const doc = await db.collection("places").doc(placeId).get();
-    const name = doc.exists ? (doc.data()?.name || "Bez nazwy") : "Nieznane miejsce";
-    return `${name} [${placeId}]`;
+    return doc.exists ? (doc.data()?.name || "Bez nazwy") : "Nieznane miejsce";
   } catch {
-    return `Nieznane miejsce [${placeId}]`;
+    return "Nieznane miejsce";
   }
 }
 
@@ -186,13 +185,11 @@ async function getUserContact(userId: string): Promise<UserContact> {
 async function getUserInfo(userId: string): Promise<string> {
   try {
     const {exists, name, email} = await getUserContact(userId);
-    if (!exists) return `Nieznany [${userId}]`;
-    if (name && email) return `${name} (${email}) [${userId}]`;
-    if (name) return `${name} [${userId}]`;
-    if (email) return `${email} [${userId}]`;
-    return `Nieznany [${userId}]`;
+    if (!exists) return "Nieznany";
+    if (name && email) return `${name} (${email})`;
+    return name || email || "Nieznany";
   } catch {
-    return `Nieznany [${userId}]`;
+    return "Nieznany";
   }
 }
 
@@ -374,7 +371,6 @@ export const onContactMessage = onDocumentCreated(
         <tr><td>Zgłaszający:</td><td>${escapeHtml(reporterInfo)}</td></tr>
         <tr><td>Nazwa z aplikacji:</td><td>${escapeHtml(reporterName || "(brak)")}</td></tr>
         <tr><td>Email konta:</td><td>${escapeHtml(reporterEmail || "(brak)")}</td></tr>
-        <tr><td>UID:</td><td>${escapeHtml(reporterId || "(brak)")}</td></tr>
       </table>
       <h3 style="color:#1976D2; margin-top:16px;">Wiadomość:</h3>
       <p style="white-space:pre-wrap;">${escapeHtml(message)}</p>
@@ -421,8 +417,7 @@ function mapCategory(category: string): string {
     "ATTRACTION": "Atrakcja",
     "OTHER": "Inne",
   };
-  const label = categories[category] || category;
-  return `${label} [${category}]`;
+  return categories[category] || category;
 }
 
 function mapAmenities(amenities: string[]): string {
@@ -469,7 +464,7 @@ function mapAmenities(amenities: string[]): string {
     "WIFI": "WiFi",
     "QUIET_AREAS": "Strefy ciszy",
   };
-  return amenities.map((a) => `${amenityNames[a] || a} [${a}]`).join(", ");
+  return amenities.map((a) => amenityNames[a] || a).join(", ");
 }
 
 // --- Trigger: zgłoszenie naruszenia ---
@@ -667,7 +662,6 @@ export const onUserCreated = onDocumentCreated(
       <table>
         <tr><td>Nazwa:</td><td>${escapeHtml(userName)}</td></tr>
         <tr><td>Email:</td><td>${escapeHtml(userEmail)}</td></tr>
-        <tr><td>UID:</td><td>${event.params.userId}</td></tr>
       </table>
     `);
 
@@ -873,7 +867,6 @@ export const onUserDeleted = onDocumentDeleted(
       <table>
         <tr><td>Nazwa:</td><td>${escapeHtml(userName)}</td></tr>
         <tr><td>Email:</td><td>${escapeHtml(userEmail || "(brak)")}</td></tr>
-        <tr><td>UID:</td><td>${event.params.userId}</td></tr>
       </table>
     `);
 

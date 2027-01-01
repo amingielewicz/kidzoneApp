@@ -73,12 +73,12 @@ describe("adminHelpers", () => {
       .toBe("&lt;script a=&quot;b&quot;&gt;&amp;&#039;&lt;/script&gt;");
   });
 
-  it("maps known report reasons and keeps unknown reason codes visible", () => {
-    expect(mapReason("DUPLICATE")).toBe("Duplikat innego miejsca [DUPLICATE]");
-    expect(mapReviewReason("OFFENSIVE")).toBe("Obraźliwa treść [OFFENSIVE]");
-    expect(mapUserReason("SPAM")).toBe("Spam / reklama [SPAM]");
-    expect(mapPhotoReason("COPYRIGHT")).toBe("Narusza prawa autorskie [COPYRIGHT]");
-    expect(mapReason("CUSTOM")).toBe("CUSTOM [CUSTOM]");
+  it("maps known report reasons without codes and keeps unknown reasons visible", () => {
+    expect(mapReason("DUPLICATE")).toBe("Duplikat innego miejsca");
+    expect(mapReviewReason("OFFENSIVE")).toBe("Obraźliwa treść");
+    expect(mapUserReason("SPAM")).toBe("Spam / reklama");
+    expect(mapPhotoReason("COPYRIGHT")).toBe("Narusza prawa autorskie");
+    expect(mapReason("CUSTOM")).toBe("CUSTOM");
   });
 
   it("escapes non-string values without throwing", () => {
