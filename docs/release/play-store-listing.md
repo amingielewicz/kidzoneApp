@@ -224,6 +224,8 @@ Pytania zależą od wybranej kategorii. Odpowiadaj według tej tabeli:
 | Grafika promująca | JPEG lub PNG bez przezroczystości, 1024 × 500 px |
 | Zrzuty z telefonu | 2–8 sztuk, JPEG lub PNG bez przezroczystości, dłuższy bok najwyżej 2,3 raza większy od krótszego; zalecane co najmniej 4 w rozmiarze od 1080 × 1920 px |
 
+Gotowe pliki w `docs/release/play-assets/`: `icon-512.png`, `feature-pl.png` (wpis polski) i `feature-en.png` (wpis angielski). Zostały zrzuty ekranu.
+
 Kolejność zrzutów: mapa, szczegóły miejsca z udogodnieniami, lista z filtrami, opinie, dodawanie miejsca, odznaki.
 
 Zrzuty zrób po usunięciu danych testowych, na prawdziwych miejscach, bez nicków innych osób i bez zdjęć dzieci.
