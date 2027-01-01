@@ -16,6 +16,13 @@ export function formatDateTime(millis: number): string {
   });
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Sesja odświeża się co około godzinę, więc dokładniej nie da się stwierdzić, kto teraz korzysta. */
+export function isRecentlyActive(millis: number | undefined, now = Date.now()): boolean {
+  return !!millis && now - millis < HOUR_MS;
+}
+
 export type SortDir = 'asc' | 'desc';
 
 /** Porównuje teksty po polsku (bez względu na wielkość liter), a resztę jako liczby. */

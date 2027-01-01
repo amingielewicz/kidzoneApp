@@ -24,6 +24,7 @@ import {
 import {anonymizeUserContent} from "./accountDeletion";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, SendLimit, wrapInTemplate} from "./emailTemplate";
+import {lastActivity} from "./userActivity";
 import {warningEmail, warningPush, warningReason} from "./userWarning";
 
 admin.initializeApp();
@@ -2320,6 +2321,31 @@ export const adminWarnUser = onRequest(
     }
   }
 );
+
+/**
+ * 🎯 Cel: Ostatnia aktywność użytkowników dla tabeli w panelu.
+ * ⚡ Wyzwalacz (Trigger): HTTP Endpoint (onRequest).
+ * ✅ Efekty uboczne: Brak; tylko odczyt z Firebase Auth, bez odczytów Firestore.
+ *    Odpowiedź JSON: `{activity: {uid: millis}}`.
+ * 🛡️ Bezpieczeństwo: Tylko administrator.
+ */
+export const adminUserActivity = onRequest({cors: true}, async (req, res) => {
+  if (!await verifyAdminRequest(req, res)) return;
+  try {
+    const activity: Record<string, number> = {};
+    let pageToken: string | undefined;
+    do {
+      const page = await admin.auth().listUsers(1000, pageToken);
+      Object.assign(activity, lastActivity(page.users));
+      pageToken = page.pageToken;
+    } while (pageToken);
+    res.set("Cache-Control", "private, no-store");
+    res.status(200).json({activity});
+  } catch (err) {
+    console.error("adminUserActivity error:", err);
+    res.status(500).json({error: "Nie udało się wczytać aktywności."});
+  }
+});
 
 // --- HTTP Endpoint: Rate limit check ---
 export const checkRateLimit = onRequest(
