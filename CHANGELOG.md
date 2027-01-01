@@ -43,6 +43,8 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Gdy nie uda się usunąć opinii lub jej zdjęcia, pojawia się komunikat.
 - Bez internetu okno usuwania od razu o tym informuje; wcześniej opinia znikała, a aplikacja usuwała ją po powrocie sieci.
 - Napis „Brak internetu” pod przyciskami formularzy jest czerwony.
+- Gratulacje za każdą odznakę pojawiają się raz: odznaki z rankingu nie wracają po każdym uruchomieniu, a stare nie pokazują się ponownie na nowym telefonie. Przy wolnym internecie gratulacje już nie giną.
+- Odznaki za ranking w profilu dostają tylko konta z miejscem lub opinią i miejsca z oceną, tak jak na ekranie Ranking.
 - Gwiazdki w formularzu opinii są żółte, jak w reszcie aplikacji.
 - Kategorie, odznaki, przyciski w oknach i ramki pól są czytelne w trybie ciemnym.
 - Czytnik ekranu podaje, co jest zaznaczone: udogodnienia, powód zgłoszenia, gwiazdki, powiadomienia, język i wymagania hasła.

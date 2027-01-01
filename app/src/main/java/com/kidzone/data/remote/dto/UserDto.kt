@@ -30,8 +30,8 @@ data class UserDto(
     val nameLowercase: String = "",
     /**
      * Mapa odznak (UserBadge.name) -> timestamp zdobycia (millis).
-     * Wypełniana przez ProfileViewModel via AuthRepository.recordBadgesEarned
-     * w momencie pierwszej detekcji nowej odznaki na danym urządzeniu.
+     * Odznaki za liczniki zapisuje funkcja `onBadgeEarned`, a za ranking aplikacja
+     * przez AuthRepository.recordBadgesEarned.
      *
      * Default emptyMap() = legacy / brak danych; sortowanie chronologiczne
      * w UI traktuje brak wpisu jako "nieznana data" i sortuje takie

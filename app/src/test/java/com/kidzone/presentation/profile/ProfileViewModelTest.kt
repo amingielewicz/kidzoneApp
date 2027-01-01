@@ -166,10 +166,96 @@ class ProfileViewModelTest {
             backgroundScope.launch { viewModel.profileState.collect {} }
             backgroundScope.launch { viewModel.uiState.collect {} }
             
-            // Wait for INITIAL_BADGE_COLLECTION_DELAY_MS (1500ms)
-            advanceTimeBy(1600)
-            
+            runCurrent()
+
             assertEquals(listOf(UserBadge.FIRST_PLACE), viewModel.uiState.value.newlyEarnedBadges)
+        }
+
+        private fun leader(earnedAt: Map<String, Long> = emptyMap()): User =
+            TestFixtures.user(id = "uid-1", placesAddedCount = 1).copy(badgeEarnedAt = earnedAt).also { user ->
+                currentUserFlow.value = user
+                observeUserFlow.value = user
+                // Ranking wczytuje się później niż profil
+                coEvery { authRepository.getTopUsers(any()) } coAnswers {
+                    delay(300)
+                    OpResult.success(listOf(user))
+                }
+            }
+
+        private fun rememberSeen(initial: Set<String>?) {
+            var seen = initial
+            every { badgePreferences.getSeenBadges("uid-1") } answers { seen }
+            every { badgePreferences.setSeenBadges("uid-1", any()) } answers { seen = secondArg() }
+        }
+
+        @Test
+        fun `ranking badge is congratulated once across app starts`() = runTest {
+            leader()
+            rememberSeen(emptySet())
+            coEvery { authRepository.recordBadgesEarned(any()) } returns OpResult.success(Unit)
+
+            viewModel = createViewModel()
+            advanceTimeBy(1000)
+            assertEquals(
+                listOf(UserBadge.FIRST_PLACE, UserBadge.LEADER_GOLD),
+                viewModel.uiState.value.newlyEarnedBadges
+            )
+            viewModel.consumeNewlyEarnedBadge()
+
+            viewModel = createViewModel()
+            advanceTimeBy(1000)
+            assertEquals(emptyList<UserBadge>(), viewModel.uiState.value.newlyEarnedBadges)
+        }
+
+        @Test
+        fun `ranking badge waits until the server confirms it`() = runTest {
+            leader()
+            rememberSeen(setOf("FIRST_PLACE"))
+            coEvery { authRepository.recordBadgesEarned(any()) } returns OpResult.failure(Exception("offline"))
+
+            viewModel = createViewModel()
+            advanceTimeBy(1000)
+
+            assertEquals(emptyList<UserBadge>(), viewModel.uiState.value.newlyEarnedBadges)
+        }
+
+        @Test
+        fun `new badge is shown when the profile loads slowly`() = runTest {
+            val user = leader(mapOf("FIRST_PLACE" to System.currentTimeMillis()))
+            observeUserFlow.value = null
+            rememberSeen(emptySet())
+
+            viewModel = createViewModel()
+            advanceTimeBy(5000)
+            observeUserFlow.value = user
+            runCurrent()
+
+            assertEquals(listOf(UserBadge.FIRST_PLACE), viewModel.uiState.value.newlyEarnedBadges)
+        }
+
+        @Test
+        fun `old badges are not congratulated again on a new phone`() = runTest {
+            leader(mapOf("FIRST_PLACE" to 1L, "LEADER_GOLD" to 1L))
+            rememberSeen(null)
+
+            viewModel = createViewModel()
+            advanceTimeBy(1000)
+
+            assertEquals(emptyList<UserBadge>(), viewModel.uiState.value.newlyEarnedBadges)
+            assertTrue(UserBadge.LEADER_GOLD in viewModel.uiState.value.obtainedBadges)
+        }
+
+        @Test
+        fun `account without activity gets no ranking badge`() = runTest {
+            val user = TestFixtures.user(id = "uid-1", placesAddedCount = 0, reviewsCount = 0)
+            currentUserFlow.value = user
+            observeUserFlow.value = user
+            coEvery { authRepository.getTopUsers(any()) } returns OpResult.success(listOf(user))
+
+            viewModel = createViewModel()
+            runCurrent()
+
+            assertEquals(emptyList<UserBadge>(), viewModel.uiState.value.obtainedBadges)
         }
     }
 

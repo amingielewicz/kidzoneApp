@@ -766,52 +766,18 @@ class FirebaseAuthRepository @Inject constructor(
             val firebaseUser = firebaseAuth.currentUser
                 ?: error("No signed-in user")
 
-            // First-write-wins: czytamy istniejące timestampy i zapisujemy
-            // pole `badgeEarnedAt.NAME` TYLKO dla odznak, których nie ma
-            // jeszcze w mapie. Bez tego dwóch klientów (np. dwa urządzenia
-            // tego samego usera) nadpisałoby chronologię, gdyby uruchomili
-            // detekcję w różnych momentach.
-            //
-            // Uwaga: dot-notation w SetOptions.merge() pozwala aktualizować
-            // pojedyncze klucze mapy bez nadpisania całej mapy. Klucz
-            // `badgeEarnedAt.FIRST_PLACE` to standardowy zapis Firestore
-            // dla "podpole o tej nazwie".
             val docRef = firestore.collection(FirestoreCollections.USERS)
                 .document(firebaseUser.uid)
-            val snap = docRef.get().await()
-            @Suppress("UNCHECKED_CAST")
-            val existing = (snap.get("badgeEarnedAt") as? Map<String, Long>).orEmpty()
-
-            val now = System.currentTimeMillis()
-            val updates = badgeNames
-                .filter { it !in existing }
-                .associate { name -> "badgeEarnedAt.$name" to now }
-
-            if (updates.isEmpty()) {
-                OpResult.success(Unit)
-            } else {
-                docRef.set(updates, SetOptions.merge()).await()
-                OpResult.success(Unit)
+            firestore.writeOnServer(docRef) { transaction, current ->
+                // Zostaje data pierwszego zdobycia, także gdy konto działa na dwóch telefonach.
+                val existing = (current.get("badgeEarnedAt") as? Map<*, *>).orEmpty()
+                val now = System.currentTimeMillis()
+                val updates = badgeNames
+                    .filter { it !in existing }
+                    .associate { name -> "badgeEarnedAt.$name" to now }
+                // Tylko `update` rozumie kropkę jako pole w mapie; `set` z merge tworzyło osobne pole z kropką.
+                if (updates.isNotEmpty()) transaction.update(docRef, updates)
             }
-        }
-    } catch (e: Exception) {
-        OpResult.failure(e)
-    }
-
-    override suspend fun revokeBadges(
-        badgeNames: List<String>
-    ): OpResult<Unit> = try {
-        if (badgeNames.isEmpty()) {
-            OpResult.success(Unit)
-        } else {
-            val firebaseUser = firebaseAuth.currentUser
-                ?: error("No signed-in user")
-            val docRef = firestore.collection(FirestoreCollections.USERS)
-                .document(firebaseUser.uid)
-            val deletes = badgeNames.associate { name ->
-                "badgeEarnedAt.$name" to com.google.firebase.firestore.FieldValue.delete()
-            }
-            docRef.update(deletes).await()
             OpResult.success(Unit)
         }
     } catch (e: Exception) {
