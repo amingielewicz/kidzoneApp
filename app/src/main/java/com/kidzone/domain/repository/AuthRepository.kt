@@ -219,7 +219,7 @@ interface AuthRepository {
     suspend fun deleteAccountWithGoogle(idToken: String): OpResult<Unit>
 
     /**
-     * Zapisuje czas zdobycia nowych odznak w sposób idempotentny `first-write-wins`.
+     * Zapisuje czas pierwszego zdobycia odznak z rankingu; pozostałe zapisuje serwer. Wymaga sieci.
      *
      * @param badgeNames nazwy nowo zdobytych odznak; pusta lista jest operacją no-op.
      */
@@ -229,11 +229,4 @@ interface AuthRepository {
      * Rejestruje fakt akceptacji Regulaminu przez użytkownika.
      */
     suspend fun acceptTos(): OpResult<Unit>
-
-    /**
-     * Usuwa zapisane odznaki, których warunki nie są już spełnione.
-     *
-     * @param badgeNames nazwy odznak do cofnięcia; pusta lista jest operacją no-op.
-     */
-    suspend fun revokeBadges(badgeNames: List<String>): OpResult<Unit>
 }

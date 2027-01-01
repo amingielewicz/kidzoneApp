@@ -21,9 +21,9 @@ class AndroidBadgePreferences @Inject constructor(
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    override fun getSeenBadges(uid: String): Set<String> {
+    override fun getSeenBadges(uid: String): Set<String>? {
         // Return a copy to avoid modification issues with SharedPreferences internal state
-        return prefs.getStringSet("$KEY_PREFIX$uid", emptySet())?.toSet().orEmpty()
+        return prefs.getStringSet("$KEY_PREFIX$uid", null)?.toSet()
     }
 
     override fun setSeenBadges(uid: String, badges: Set<String>) {
