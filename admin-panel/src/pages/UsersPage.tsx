@@ -32,6 +32,7 @@ import LockOpenIcon from '@mui/icons-material/LockOpen';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PersonOffIcon from '@mui/icons-material/PersonOff';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import WarningIcon from '@mui/icons-material/WarningAmber';
 import VpnKeyIcon from '@mui/icons-material/VpnKey';
 import { deleteField, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { CopyId } from '../components/CopyId';
@@ -141,6 +142,33 @@ export default function UsersPage() {
       action: async () => {
         await setAdminRole(user.id, makeAdmin);
         admins.set(user.id, makeAdmin);
+      },
+    });
+  }
+
+  function askWarning(user: AppUser) {
+    ask({
+      title: `Ostrzec: ${nameOf(user)}?`,
+      text: 'Wyślemy powiadomienie na telefon i e-mail z powodem oraz informacją, że kolejne naruszenie regulaminu spowoduje blokadę konta.',
+      confirmLabel: 'Wyślij ostrzeżenie',
+      needsReason: true,
+      reasonMaxLength: 500,
+      errorText: 'Nie udało się wysłać ostrzeżenia. Spróbuj ponownie.',
+      action: async (reason) => {
+        const response = await callFunction('adminWarnUser', { userId: user.id, reason });
+        const sent = (await response.json()) as { pushSent: boolean; emailSent: boolean };
+        if (!sent.pushSent && !sent.emailSent) {
+          throw new UserFacingError(
+            'Ostrzeżenie nie dotarło: nie udało się wysłać ani powiadomienia, ani e-maila. Użytkownik mógł wyłączyć e-maile lub się wylogować.',
+          );
+        }
+        showSuccess(
+          sent.pushSent && sent.emailSent
+            ? 'Ostrzeżenie wysłane na telefon i e-mailem.'
+            : sent.pushSent
+              ? 'Ostrzeżenie wysłane tylko na telefon.'
+              : 'Ostrzeżenie wysłane tylko e-mailem.',
+        );
       },
     });
   }
@@ -392,6 +420,8 @@ export default function UsersPage() {
                   <AdminPanelSettingsIcon fontSize="small" />,
                   (u) => askRole(u, true),
                 ),
+            !isBanned(menuUser.bannedUntilMillis) &&
+              menuItem('Wyślij ostrzeżenie', <WarningIcon fontSize="small" />, askWarning),
             isBanned(menuUser.bannedUntilMillis)
               ? menuItem('Odblokuj', <LockOpenIcon fontSize="small" />, askUnban)
               : menuItem('Zablokuj', <BlockIcon fontSize="small" />, setBanning),

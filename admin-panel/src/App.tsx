@@ -10,6 +10,7 @@ const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const ChangeRequestsPage = lazy(() => import('./pages/ChangeRequestsPage'));
 const PlacesPage = lazy(() => import('./pages/PlacesPage'));
+const ReviewsPage = lazy(() => import('./pages/ReviewsPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 
 function Loading({ height }: { height: string }) {
@@ -43,6 +44,7 @@ export default function App() {
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/change-requests" element={<ChangeRequestsPage />} />
             <Route path="/places" element={<PlacesPage />} />
+            <Route path="/reviews" element={<ReviewsPage />} />
             <Route path="/users" element={<UsersPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

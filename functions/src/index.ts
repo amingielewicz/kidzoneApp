@@ -24,6 +24,7 @@ import {
 import {anonymizeUserContent} from "./accountDeletion";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, SendLimit, wrapInTemplate} from "./emailTemplate";
+import {warningEmail, warningPush, warningReason} from "./userWarning";
 
 admin.initializeApp();
 
@@ -2243,6 +2244,79 @@ export const adminUpdateUserEmail = onRequest(
         const errorMessage = err instanceof Error ? err.message : String(err);
         res.status(500).send(renderAdminResponse("Błąd serwera", errorMessage));
       }
+    }
+  }
+);
+
+/**
+ * 🎯 Cel: Ostrzeżenie użytkownika przed blokadą konta (push i e-mail).
+ * ⚡ Wyzwalacz (Trigger): HTTP Endpoint (onRequest).
+ * 📥 Wejście: `userId`, `reason` (do 500 znaków).
+ * ✅ Efekty uboczne: Wpis `WARN_USER` w audit_logs. Odpowiedź JSON mówi, co udało się wysłać;
+ *    przy wyłączonych e-mailach i braku telefonu ostrzeżenie nie dociera.
+ * 🛡️ Bezpieczeństwo: Tylko administrator.
+ */
+export const adminWarnUser = onRequest(
+  {secrets: [gmailEmail, gmailPassword], cors: true},
+  async (req, res) => {
+    const adminUid = await verifyAdminRequest(req, res);
+    if (!adminUid) return;
+
+    const userId = typeof req.query.userId === "string" ? req.query.userId : "";
+    const reason = warningReason(req.query.reason);
+    if (!userId || userId.includes("/") || !reason) {
+      res.status(400).json({error: "Wymagane parametry: userId i reason (do 500 znaków)."});
+      return;
+    }
+
+    try {
+      const contact = await getUserContact(userId);
+      if (!contact.exists) {
+        res.status(404).json({error: "Użytkownik nie istnieje."});
+        return;
+      }
+
+      // Błąd jednego kanału nie może zatrzymać drugiego.
+      let pushSent = false;
+      try {
+        const userDoc = await db.collection("users").doc(userId).get();
+        const tokens = await getFcmTokens(userId, userDoc.data());
+        if (tokens.length > 0) {
+          const response = await admin.messaging().sendEachForMulticast({
+            tokens,
+            data: warningPush(reason),
+            android: {priority: "high"},
+          });
+          pushSent = response.successCount > 0;
+          await cleanStaleTokens(response, tokens, userId);
+        }
+      } catch (err) {
+        console.error(`Warning push failed for ${userId}:`, err);
+      }
+
+      let emailSent = false;
+      if (contact.email && contact.emailEnabled) {
+        try {
+          const transporter = nodemailer.createTransport({
+            service: "gmail",
+            auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
+          });
+          await transporter.sendMail({
+            from: `kidZone <${gmailEmail.value()}>`,
+            to: contact.email,
+            ...warningEmail(contact.name, reason),
+          });
+          emailSent = true;
+        } catch (err) {
+          console.error(`Warning email failed for ${userId}:`, err);
+        }
+      }
+
+      await logAudit(adminUid, "WARN_USER", {userId, reason, pushSent, emailSent});
+      res.status(200).json({pushSent, emailSent});
+    } catch (err) {
+      console.error("adminWarnUser error:", err);
+      res.status(500).json({error: "Nie udało się wysłać ostrzeżenia."});
     }
   }
 );

@@ -18,6 +18,7 @@ export interface ActionOptions {
   color?: 'primary' | 'error' | 'success';
   /** Gdy ustawione, trzeba podać powód; trafia on do `action`. */
   needsReason?: boolean;
+  reasonMaxLength?: number;
   errorText: string;
   action: (reason: string) => Promise<void>;
 }
@@ -63,6 +64,7 @@ export function ActionDialog(props: ActionDialogProps) {
             rows={3}
             label="Powód"
             value={reason}
+            slotProps={{ htmlInput: { maxLength: props.reasonMaxLength } }}
             onChange={(e) => setReason(e.target.value)}
             sx={{ mt: 2 }}
           />
