@@ -235,7 +235,7 @@ fun HomeScreen(
                 ) {
                     HomeLocationEmptyState(
                         onEnableLocationClick = onRequestLocation,
-                        onManualCityClick = onOpenMap
+                        onFindOnMapClick = onOpenMap
                     )
                 }
             } else {
@@ -251,7 +251,7 @@ fun HomeScreen(
                             isGpsCheckInProgress = true
                             onRequestLocation()
                         },
-                        onManualCityClick = onOpenMap
+                        onFindOnMapClick = onOpenMap
                     )
                 }
 
@@ -288,7 +288,7 @@ fun HomeScreen(
                             HomeLocationEmptyState(
                                 modifier = Modifier.padding(horizontal = HOME_HORIZONTAL_PADDING),
                                 onEnableLocationClick = onRequestLocation,
-                                onManualCityClick = onOpenMap
+                                onFindOnMapClick = onOpenMap
                             )
                         }
                     }
@@ -446,7 +446,7 @@ private fun LocationStatusBanner(
     modifier: Modifier = Modifier,
     isChecking: Boolean,
     onEnableGpsClick: () -> Unit,
-    onManualCityClick: () -> Unit
+    onFindOnMapClick: () -> Unit
 ) {
     Surface(
         modifier = modifier
@@ -511,13 +511,13 @@ private fun LocationStatusBanner(
             }
             Spacer(Modifier.height(6.dp))
             TextButton(
-                onClick = onManualCityClick,
+                onClick = onFindOnMapClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 34.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.home_manual_city_short),
+                    text = stringResource(R.string.home_find_on_map),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center,
@@ -533,7 +533,7 @@ private fun LocationStatusBanner(
 private fun HomeLocationEmptyState(
     modifier: Modifier = Modifier,
     onEnableLocationClick: () -> Unit,
-    onManualCityClick: () -> Unit
+    onFindOnMapClick: () -> Unit
 ) {
     Surface(
         modifier = modifier
@@ -597,9 +597,9 @@ private fun HomeLocationEmptyState(
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.home_enable_location))
             }
-            TextButton(onClick = onManualCityClick) {
+            TextButton(onClick = onFindOnMapClick) {
                 Text(
-                    text = stringResource(R.string.home_manual_city_short),
+                    text = stringResource(R.string.home_find_on_map),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

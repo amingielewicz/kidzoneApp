@@ -337,31 +337,10 @@ fun MapScreen(
                 selectedCategory = state.selectedCategory,
                 topRatedOnly = state.topRatedOnly,
                 addedByMeOnly = state.addedByMeOnly,
-                isLocationAvailable = locationPermissionGranted && gpsEnabled,
                 showAddedByMeChip = true, // Simplified check
                 onCategorySelected = viewModel::onCategorySelect,
                 onToggleTopRated = viewModel::toggleTopRated,
                 onToggleAddedByMe = viewModel::toggleAddedByMe,
-                onLocationStatusClick = {
-                    when {
-                        !locationPermissionGranted -> {
-                            requestLocationPermissionOrOpenSettings(
-                                context = context,
-                                requestPermission = {
-                                    locationPermissionLauncher.launch(
-                                        Manifest.permission.ACCESS_FINE_LOCATION
-                                    )
-                                }
-                            )
-                        }
-
-                        !gpsEnabled -> {
-                            context.startActivity(
-                                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                            )
-                        }
-                    }
-                }
             )
 
             Row(
@@ -701,12 +680,10 @@ private fun FiltersOverlay(
     selectedCategory: PlaceCategory?,
     topRatedOnly: Boolean,
     addedByMeOnly: Boolean,
-    isLocationAvailable: Boolean,
     showAddedByMeChip: Boolean,
     onCategorySelected: (PlaceCategory?) -> Unit,
     onToggleTopRated: () -> Unit,
     onToggleAddedByMe: () -> Unit,
-    onLocationStatusClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -716,18 +693,6 @@ private fun FiltersOverlay(
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.padding(vertical = 6.dp)) {
-            if (!isLocationAvailable) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    LocationStatusChip(onClick = onLocationStatusClick)
-                }
-            }
-
             KidZoneCategoryFilterBar(
                 selectedCategory = selectedCategory,
                 onCategorySelected = onCategorySelected
@@ -756,31 +721,6 @@ private fun FiltersOverlay(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-@Suppress("FunctionNaming")
-private fun LocationStatusChip(onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .size(36.dp)
-            .clickable(
-                role = Role.Button,
-                onClick = onClick
-            ),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        tonalElevation = 1.dp
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Filled.GpsOff,
-                contentDescription = stringResource(R.string.location_status_unavailable),
-                modifier = Modifier.size(18.dp)
-            )
         }
     }
 }
