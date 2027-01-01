@@ -25,6 +25,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Aplikacja nie pobiera identyfikatora reklamowego.
 - Usunięto niedziałającą lokalizację po adresie IP; bez zgody na lokalizację ekran Start pokazuje, jak dotąd, okolice Warszawy.
 - Nowy wygląd e-maili: logo kidZone i przyciski zamiast długich linków, także przy weryfikacji konta, resecie hasła i zmianie adresu.
+- E-maile do administratora nie pokazują już ID ani kodów w nawiasach, np. `[DUPLICATE]`.
 - Sekcja „Nowości w okolicy” pokazuje miejsca z ostatnich 30 dni w promieniu 5 km; gdy takich nie ma, sekcja jest ukryta.
 - Docelowa wersja Androida: 16 (API 36).
 - Podbicie JDK do wersji 21 dla wszystkich procesów CI/CD.
