@@ -55,6 +55,8 @@ Odpowiedzialność:
 - obsługa częściowego błędu i retry,
 - zgodność z polityką account deletion.
 
+`adminWarnUser` wysyła użytkownikowi ostrzeżenie przed blokadą (push i e-mail, treść w `userWarning.ts`) i zapisuje je w `audit_logs` jako `WARN_USER`. Szanuje wyłączone e-maile, a w odpowiedzi podaje, co udało się wysłać.
+
 Gdy konto usuwa administrator (`adminDeleteUser`), funkcja robi to samo co aplikacja: anonimizuje opinie i miejsca (`accountDeletion.ts`), usuwa avatar i dokumenty `users/{uid}`. Zmiany w `performAccountDeletion` trzeba powtórzyć w tym pliku.
 
 Nie wysyłamy wiadomości po usunięciu konta, jeśli wymagałoby to zachowania e-maila dłużej niż jest to potrzebne.

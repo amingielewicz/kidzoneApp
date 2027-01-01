@@ -31,11 +31,14 @@ const mergeById = (known: Loaded['items'], added: Loaded['items']) => [
 onCachesCleared(() => cache.clear());
 
 /**
- * Lista miejsc lub użytkowników, od najnowszych, po 500. Przez 5 minut powrót na stronę
+ * Lista miejsc, opinii lub użytkowników, od najnowszych, po 500. Przez 5 minut powrót na stronę
  * nie czyta bazy od nowa; `refresh` wymusza odczyt. `linkedId` (z `?q=`) doczytujemy osobno,
  * jeśli nie ma go we wczytanej części.
  */
-export function useCollection<T extends { id: string }>(name: 'places' | 'users', linkedId = '') {
+export function useCollection<T extends { id: string }>(
+  name: 'places' | 'reviews' | 'users',
+  linkedId = '',
+) {
   const [data, setData] = useState<Loaded | undefined>(() => cache.get(name));
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);

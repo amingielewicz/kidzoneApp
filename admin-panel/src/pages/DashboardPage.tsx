@@ -8,7 +8,6 @@ import {
   CardActionArea,
   Chip,
   List,
-  ListItem,
   ListItemAvatar,
   ListItemButton,
   ListItemText,
@@ -233,7 +232,7 @@ export default function DashboardPage() {
         />
         <Stat label="Miejsca" value={totals?.places} icon={<PlaceIcon />} to="/places" />
         <Stat label="Użytkownicy" value={totals?.users} icon={<PeopleIcon />} to="/users" />
-        <Stat label="Opinie" value={totals?.reviews} icon={<ReviewsIcon />} />
+        <Stat label="Opinie" value={totals?.reviews} icon={<ReviewsIcon />} to="/reviews" />
       </Box>
 
       <Box
@@ -313,14 +312,19 @@ export default function DashboardPage() {
         <Box gridColumn={{ lg: '1 / -1' }}>
           <Section title="Nowe opinie" state={reviews} emptyText="Brak opinii.">
             {(r) => (
-              <ListItem key={r.id} sx={{ px: 1, gap: 2 }}>
+              <ListItemButton
+                key={r.id}
+                component={Link}
+                to={`/reviews?q=${r.id}`}
+                sx={{ ...row, gap: 2 }}
+              >
                 <ListItemText
                   primary={r.comment || 'Bez komentarza'}
                   secondary={`${r.authorName || 'Anonim'} · ${formatDate(r.createdAtMillis)}`}
                   slotProps={{ primary: oneLine }}
                 />
                 <Rating value={r.rating} size="small" readOnly />
-              </ListItem>
+              </ListItemButton>
             )}
           </Section>
         </Box>
