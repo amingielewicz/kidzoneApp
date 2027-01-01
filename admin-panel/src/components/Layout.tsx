@@ -20,6 +20,7 @@ import DashboardIcon from '@mui/icons-material/Dashboard';
 import ReportIcon from '@mui/icons-material/Report';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import PlaceIcon from '@mui/icons-material/Place';
+import ReviewsIcon from '@mui/icons-material/RateReview';
 import PeopleIcon from '@mui/icons-material/People';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../hooks/useAuth';
@@ -46,6 +47,7 @@ export function Layout({ children }: { children: ReactNode }) {
       pending: changeRequests ?? 0,
     },
     { path: '/places', label: 'Miejsca', icon: <PlaceIcon /> },
+    { path: '/reviews', label: 'Opinie', icon: <ReviewsIcon /> },
     { path: '/users', label: 'Użytkownicy', icon: <PeopleIcon /> },
   ];
   const name = user?.displayName?.trim() || user?.email || 'Administrator';

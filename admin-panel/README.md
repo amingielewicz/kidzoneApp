@@ -8,7 +8,8 @@ Panel administracyjny do zarządzania aplikacją kidZone.
 - **Zgłoszenia**: miejsca, opinie, zdjęcia i użytkownicy; usunięcie treści, rozwiązanie, odrzucenie lub przywrócenie
 - **Propozycje zmian**: porównanie obecnych i proponowanych danych miejsca, zatwierdzenie lub odrzucenie
 - **Miejsca**: wyszukiwarka, edycja danych, zdjęcia, opinie, usuwanie
-- **Użytkownicy**: wyszukiwarka, edycja, role, blokady, reset hasła, usuwanie konta
+- **Opinie**: wszystkie opinie od najnowszych, wyszukiwarka, zdjęcia, edycja treści i oceny, usuwanie
+- **Użytkownicy**: wyszukiwarka, edycja, role, ostrzeżenia, blokady, reset hasła, usuwanie konta
 
 ## Wymagania
 
@@ -56,7 +57,7 @@ Emulatory startują puste. Załóż konto w ich panelu (`http://localhost:4000`)
 
 ## Skąd panel bierze dane
 
-- Listy miejsc i użytkowników wczytują się po 500 i są pamiętane przez 5 minut. Przycisk odświeżania pobiera je od nowa.
+- Listy miejsc, opinii i użytkowników wczytują się po 500 i są pamiętane przez 5 minut. Przycisk odświeżania pobiera je od nowa.
 - Zgłoszenia i propozycje pobierają się tylko dla wybranej zakładki i statusu, najwyżej 200 najnowszych.
 - Liczniki w menu odświeżają się co 2 minuty, gdy karta przeglądarki jest widoczna.
 - Wylogowanie czyści zapamiętane dane.
