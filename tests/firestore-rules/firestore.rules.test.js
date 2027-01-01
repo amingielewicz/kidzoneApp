@@ -103,6 +103,48 @@ describe('users rules', () => {
   });
 });
 
+describe('admin roles', () => {
+  const ROLE = { role: 'admin', updatedAtMillis: TEST_TS };
+
+  it('hides who is an admin from regular users', async () => {
+    await seed(`user_roles/${ADMIN_UID}`, ROLE);
+    const db = authedDb(OWNER_UID);
+    await assertFails(db.doc(`user_roles/${ADMIN_UID}`).get());
+    await assertFails(db.collection('user_roles').get());
+    await assertFails(publicDb().doc(`user_roles/${ADMIN_UID}`).get());
+    await assertSucceeds(authedDb(ADMIN_UID, { admin: true }).collection('user_roles').get());
+  });
+
+  it('lets only an admin change roles, and never their own', async () => {
+    await assertFails(authedDb(OWNER_UID).doc(`user_roles/${OWNER_UID}`).set(ROLE));
+    await assertFails(authedDb(OWNER_UID).doc(`user_roles/${OTHER_UID}`).set(ROLE));
+
+    const db = authedDb(ADMIN_UID, { admin: true });
+    await assertSucceeds(db.doc(`user_roles/${OTHER_UID}`).set(ROLE));
+    await assertFails(db.doc(`user_roles/${OTHER_UID}`).set({ ...ROLE, email: 'a@example.com' }));
+    await assertFails(db.doc(`user_roles/${OTHER_UID}`).set({ role: 'owner' }));
+    await assertSucceeds(db.doc(`user_roles/${OTHER_UID}`).delete());
+    await seed(`user_roles/${ADMIN_UID}`, ROLE);
+    await assertFails(db.doc(`user_roles/${ADMIN_UID}`).delete());
+  });
+
+  it('gives no access for a role in the public profile', async () => {
+    await seed(`users/${OTHER_UID}`, { role: 'admin' });
+    await seed(`users/${OWNER_UID}`, { role: 'user' });
+    await assertFails(authedDb(OTHER_UID).doc(`users/${OWNER_UID}`).update({ name: 'X' }));
+    await assertFails(authedDb(OTHER_UID).collection('user_roles').get());
+  });
+
+  it('keeps the admin role out of public profiles, but allows clearing and other edits', async () => {
+    await seed(`users/${OTHER_UID}`, { name: 'Old', role: 'user' });
+    const user = authedDb(ADMIN_UID, { admin: true }).doc(`users/${OTHER_UID}`);
+    await assertFails(user.update({ role: 'admin' }));
+    await seed(`users/${OTHER_UID}`, { name: 'Old', role: 'admin' });
+    await assertSucceeds(user.update({ name: 'New' }));
+    await assertSucceeds(user.update({ role: 'user' }));
+  });
+});
+
 describe('places rules', () => {
   it('allows creating owned place ONLY IF TOS is accepted', async () => {
     // 1. Without TOS -> Fail
@@ -376,8 +418,7 @@ describe('photos on legacy places', () => {
   });
 
   it('requires a hash also when an admin adds a photo', async () => {
-    await seed('users/panel-admin', { role: 'admin' });
-    const place = authedDb('panel-admin').doc('places/p1');
+    const place = authedDb('panel-admin', { admin: true }).doc('places/p1');
     const photo = { photoUrls: [A, B], photoUploadedBy: { [B]: 'admin' } };
     await assertFails(place.update(photo));
     await assertSucceeds(place.update({ ...photo, photoHashes: { [B]: 'hash' } }));

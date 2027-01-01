@@ -13,10 +13,11 @@ import {
   Select,
   TextField,
 } from '@mui/material';
-import { deleteField, doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { callFunction } from '../../services/cloudFunctions';
 import { db } from '../../services/firebase';
 import { userEmails, userNames } from '../../services/lookups';
+import { setAdminRole } from '../../services/userRole';
 import { AppUser } from '../../types';
 
 interface EditUserDialogProps {
@@ -38,11 +39,8 @@ export function EditUserDialog({ user, email, isSelf, onClose, onSaved }: EditUs
     setSaving(true);
     setFailed(false);
     try {
-      const isAdmin = role === 'admin';
-      await updateDoc(doc(db, 'users', user.id), {
-        name,
-        ...(!isSelf && { role: isAdmin ? 'admin' : deleteField() }),
-      });
+      await updateDoc(doc(db, 'users', user.id), { name });
+      if (!isSelf && role !== user.role) await setAdminRole(user.id, role === 'admin');
       userNames.forget(user.id);
       // E-mail zmienia funkcja, bo musi być taki sam w Firebase Auth i w profilu.
       const trimmed = newEmail.trim();
@@ -50,7 +48,7 @@ export function EditUserDialog({ user, email, isSelf, onClose, onSaved }: EditUs
         await callFunction('adminUpdateUserEmail', { userId: user.id, email: trimmed });
         userEmails.forget(user.id);
       }
-      onSaved(isSelf ? { name } : { name, role: isAdmin ? 'admin' : undefined }, trimmed || email);
+      onSaved(isSelf ? { name } : { name, role }, trimmed || email);
     } catch (err) {
       console.error('Failed to save user:', err);
       setFailed(true);

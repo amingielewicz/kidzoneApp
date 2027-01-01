@@ -56,7 +56,7 @@ export interface AppUser {
   placesAddedCount: number;
   reviewsCount: number;
   createdAtMillis: number;
-  role?: string;
+  role?: string; // z kolekcji user_roles, nie z publicznego profilu
   bannedUntilMillis?: number; // -1 = permanent, timestamp = temporary
   banReason?: string;
 }

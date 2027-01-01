@@ -41,6 +41,7 @@ import { SortableCell } from '../components/SortableCell';
 import { TableStates } from '../components/TableStates';
 import { useActionDialog } from '../hooks/useActionDialog';
 import { useAuth } from '../hooks/useAuth';
+import { useAdminIds } from '../hooks/useAdminIds';
 import { useCollection } from '../hooks/useCollection';
 import { useLazyLookup } from '../hooks/useLookup';
 import { usePagination } from '../hooks/usePagination';
@@ -49,6 +50,7 @@ import { callFunction } from '../services/cloudFunctions';
 import { db } from '../services/firebase';
 import { userEmails, userNames } from '../services/lookups';
 import { sendPasswordReset } from '../services/passwordReset';
+import { setAdminRole } from '../services/userRole';
 import { AppUser } from '../types';
 import { isBanned } from '../utils/bans';
 import { deleteAndVerify } from '../utils/deletion';
@@ -75,10 +77,29 @@ export default function UsersPage() {
   const { ask, actionDialog } = useActionDialog();
   const { showSuccess, toast } = useToast();
 
-  const { items, total, loading, failed, patch, refresh, loadMore } = useCollection<AppUser>(
-    'users',
-    searchParams.get('q') ?? '',
+  const {
+    items: profiles,
+    total,
+    loading,
+    failed: profilesFailed,
+    patch,
+    refresh: refreshProfiles,
+    loadMore,
+  } = useCollection<AppUser>('users', searchParams.get('q') ?? '');
+  const admins = useAdminIds();
+  const failed = profilesFailed || admins.failed;
+  // Bez listy ról nie pokazujemy osób, bo administratorzy wyglądaliby jak zwykli użytkownicy.
+  const items = useMemo(
+    () =>
+      profiles && admins.ids
+        ? profiles.map((u) => ({ ...u, role: admins.ids?.has(u.id) ? 'admin' : 'user' }))
+        : null,
+    [profiles, admins.ids],
   );
+  const refresh = () => {
+    void refreshProfiles();
+    void admins.refresh();
+  };
   const { values: emails, load: loadEmails, set: setEmail } = useLazyLookup(userEmails);
   const text = useDeferredValue(search.trim().toLowerCase());
 
@@ -118,8 +139,8 @@ export default function UsersPage() {
       color: makeAdmin ? 'primary' : 'error',
       errorText: 'Nie udało się zmienić roli. Spróbuj ponownie.',
       action: async () => {
-        await updateDoc(doc(db, 'users', user.id), { role: makeAdmin ? 'admin' : deleteField() });
-        patch(user.id, { role: makeAdmin ? 'admin' : undefined });
+        await setAdminRole(user.id, makeAdmin);
+        admins.set(user.id, makeAdmin);
       },
     });
   }
@@ -385,8 +406,9 @@ export default function UsersPage() {
           email={emailOf(editing)}
           isSelf={editing.id === currentUser?.uid}
           onClose={() => setEditing(null)}
-          onSaved={(changes, email) => {
+          onSaved={({ role: newRole, ...changes }, email) => {
             patch(editing.id, changes);
+            if (newRole) admins.set(editing.id, newRole === 'admin');
             setEmail(editing.id, email);
             setEditing(null);
             showSuccess('Zmiany zapisane.');

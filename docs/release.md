@@ -84,6 +84,10 @@ Wynikowy bundle:
 app/build/outputs/bundle/release/app-release.aab
 ```
 
+## Build podpisany w CI
+
+Workflow `Signed Release Build` dołącza AAB i `mapping.txt` do szkicu wydania na GitHubie, który widzą tylko osoby z prawem zapisu. Nie publikuj tego szkicu; po wgraniu AAB do Google Play usuń go. Nazwa wydania nie może się powtarzać.
+
 ## Podpisywanie
 
 - keystore nie trafia do repo,

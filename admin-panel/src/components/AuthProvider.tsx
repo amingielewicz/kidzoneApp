@@ -7,18 +7,16 @@ import {
   signOut,
   User,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
 import { AuthContext, AuthContextValue } from '../hooks/useAuth';
-import { auth, db } from '../services/firebase';
+import { auth } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
 import { clearCaches } from '../utils/cached';
 
-/** Najpierw Custom Claims z tokena, a gdy ich jeszcze nie ma, pole `role` w Firestore. */
+/** Rola jest w Custom Claims. Świeżo nadanej może nie być w zapisanym tokenie, więc przed odmową pobieramy nowy. */
 async function checkAdmin(user: User): Promise<boolean> {
   try {
-    const token = await user.getIdTokenResult();
-    if (token.claims.admin === true) return true;
-    return (await getDoc(doc(db, 'users', user.uid))).data()?.role === 'admin';
+    if ((await user.getIdTokenResult()).claims.admin === true) return true;
+    return (await user.getIdTokenResult(true)).claims.admin === true;
   } catch (err) {
     console.error('Failed to verify admin status:', err);
     return false;

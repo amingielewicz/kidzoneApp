@@ -72,6 +72,7 @@ Zależności: `presentation → domain ← data`, a `di/` wiąże interfejsy z i
 
 - `users/{uid}` może czytać każdy zalogowany. Dane prywatne (e-mail, imię, nazwisko) należą do `users/{uid}/private/profile`, a tokeny FCM do `private/messaging`; reguły odrzucają je w dokumencie publicznym.
 - `role`, `bannedUntilMillis` i liczniki są chronione przed zapisem przez właściciela.
+- Administratorów wskazuje `user_roles/{uid}` (czyta tylko administrator); z niej `onAdminRoleChanged` ustawia custom claim `admin`, jedyne źródło uprawnień w regułach, funkcjach i panelu. `users.role` zostaje dla zgodności i zawsze ma wartość `user`.
 - `bannedUntilMillis`: `0` to brak blokady, `-1` blokada stała, a wartość dodatnia to jej koniec. Zablokowany użytkownik nie może usunąć swojego dokumentu, bo odtworzyłby go bez blokady.
 - Usuwanie konta (`performAccountDeletion` w `FirebaseAuthRepository`) jest ściśle powiązane z regułami, m.in. `isAnonymizingOwnPlace`. Zmieniaj oba miejsca razem i skorzystaj z `docs/legal/account-deletion-test-checklist.md`.
 - Nie loguj PII, dokładnej lokalizacji, treści opinii, URI zdjęć ani payloadów kolejki. W release logi Timber od poziomu WARN trafiają do Crashlytics.
