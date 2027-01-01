@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Box, IconButton, Rating, Skeleton, Tooltip, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { ActionOptions } from '../../components/ActionDialog';
-import { callFunction } from '../../services/cloudFunctions';
 import { db } from '../../services/firebase';
-import { reviews as reviewLookup } from '../../services/lookups';
+import { reviewDeletion } from '../../services/reviewDeletion';
 import { Review } from '../../types';
-import { deleteAndVerify } from '../../utils/deletion';
 import { formatDate } from '../../utils/format';
 
 interface PlaceReviewsProps {
@@ -39,23 +37,12 @@ export function PlaceReviews({ placeId, onDeleted, onError, ask }: PlaceReviewsP
   }, [placeId, onError]);
 
   function askDelete(review: Review) {
-    ask({
-      title: 'Usunąć opinię?',
-      text: 'Tego nie można cofnąć. Powód wyślemy autorowi e-mailem.',
-      confirmLabel: 'Usuń',
-      color: 'error',
-      needsReason: true,
-      errorText: 'Nie udało się usunąć opinii. Spróbuj ponownie.',
-      action: async (reason) => {
-        await deleteAndVerify(
-          () => callFunction('adminDeleteReview', { reviewId: review.id, reason }),
-          async () => !(await getDoc(doc(db, 'reviews', review.id))).exists(),
-        );
-        reviewLookup.forget(review.id);
+    ask(
+      reviewDeletion(review.id, () => {
         setReviews((prev) => prev && prev.filter((r) => r.id !== review.id));
         onDeleted();
-      },
-    });
+      }),
+    );
   }
 
   if (!reviews) return <Skeleton variant="rounded" height={120} />;
