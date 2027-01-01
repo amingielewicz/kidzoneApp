@@ -2,7 +2,7 @@
 
 Powiązane issue: #272, #275, #210
 
-Ostatnia aktualizacja: 2026-12-31
+Ostatnia aktualizacja: 2027-01-01
 
 Odpowiedzi są ułożone w kolejności formularza **Play Console → Treść aplikacji → Bezpieczeństwo danych**. Sprawdzono je z kodem aplikacji, regułami, Cloud Functions i manifestem wersji release. Nazwy pól w konsoli mogą się nieco różnić.
 
@@ -85,8 +85,11 @@ Manifest usuwa uprawnienie `AD_ID`, które dokłada Firebase Analytics, i wyłą
 | Crashlytics i Performance Monitoring | awarie, dane urządzenia, czasy działania |
 | Cloud Messaging, App Check, Remote Config | token FCM, sprawdzenie integralności, dane konfiguracji |
 | Google Maps i Google Play Services | mapa, lokalizacja, zamiana współrzędnych na adres, logowanie Google |
+| Suppi (Crowd8 sp. z o.o.) | adres IP i dane połączenia przy pobraniu obrazka przycisku wsparcia w Profilu |
 
 Aplikacja nie ustawia `setUserId` w Analytics.
+
+**Suppi a formularz:** odpowiedzi się nie zmieniają. Formularz nie ma osobnego typu „adres IP”, a kidZone nie używa go tu do ustalania lokalizacji ani rozpoznawania użytkownika. Wpłata odbywa się w przeglądarce, poza aplikacją, więc danych płatniczych też nie zaznaczaj.
 
 ## Widoczność danych
 
@@ -114,6 +117,6 @@ Zasady: <https://support.google.com/googleplay/android-developer/answer/9876937>
 
 ## Przed zapisaniem formularza
 
-- [ ] strony z `public/` są wdrożone i mają datę 31 grudnia 2026,
+- [ ] strony z `public/` są wdrożone i mają aktualną datę (polityka prywatności: 1 stycznia 2027),
 - [ ] manifest wysyłanego pliku AAB nie zawiera `AD_ID`, `ACCESS_BACKGROUND_LOCATION` ani `READ_MEDIA_IMAGES`,
 - [ ] zrzut zapisanych odpowiedzi jest w #272.
