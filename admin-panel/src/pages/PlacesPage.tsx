@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  Box,
   Button,
   Card,
   Dialog,
@@ -26,8 +27,10 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import EditOffIcon from '@mui/icons-material/EditOff';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import StarIcon from '@mui/icons-material/Star';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import { doc, getDoc } from 'firebase/firestore';
 import { CopyId } from '../components/CopyId';
 import { ListFooter } from '../components/ListFooter';
@@ -60,6 +63,7 @@ export default function PlacesPage() {
   });
   const [detailId, setDetailId] = useState<string | null>(null);
   const [tab, setTab] = useState(0);
+  const [editing, setEditing] = useState(false);
   const { ask, actionDialog } = useActionDialog();
   const { showError, showSuccess, toast } = useToast();
 
@@ -84,6 +88,7 @@ export default function PlacesPage() {
 
   function openDetail(place: Place) {
     setTab(0);
+    setEditing(false);
     setDetailId(place.id);
   }
 
@@ -199,13 +204,13 @@ export default function PlacesPage() {
                     sx={{ whiteSpace: 'nowrap' }}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <Tooltip title="Edytuj">
+                    <Tooltip title="Szczegóły">
                       <IconButton
-                        aria-label={`Edytuj miejsce ${place.name}`}
+                        aria-label={`Pokaż szczegóły miejsca ${place.name}`}
                         size="small"
                         onClick={() => openDetail(place)}
                       >
-                        <EditIcon fontSize="small" />
+                        <VisibilityIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Usuń">
@@ -244,22 +249,50 @@ export default function PlacesPage() {
       {detail && (
         <Dialog open onClose={() => setDetailId(null)} maxWidth="md" fullWidth>
           <DialogTitle sx={{ pb: 0 }}>
-            {detail.name}
-            <br />
-            <CopyId id={detail.id} of="miejsca" full />
+            <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={2}>
+              <Box minWidth={0} sx={{ overflowWrap: 'anywhere' }}>
+                {detail.name}
+                <br />
+                <CopyId id={detail.id} of="miejsca" full />
+              </Box>
+              {/* Edycję danych kończy „Zapisz zmiany” albo „Anuluj” w formularzu. */}
+              {!(editing && tab === 0) && (
+                <Tooltip title={editing ? 'Zakończ edycję' : 'Edytuj miejsce'}>
+                  <IconButton
+                    aria-label={editing ? 'Zakończ edycję' : 'Edytuj miejsce'}
+                    onClick={() => setEditing(!editing)}
+                  >
+                    {editing ? <EditOffIcon /> : <EditIcon />}
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
           </DialogTitle>
-          <Tabs value={tab} onChange={(_, next) => setTab(next)} sx={{ px: 2 }}>
+          <Tabs
+            value={tab}
+            onChange={(_, next) => {
+              setTab(next);
+              setEditing(false);
+            }}
+            sx={{ px: 2 }}
+          >
             <Tab label="Dane" />
-            <Tab label={`Zdjęcia (${detail.photoUrls?.length || 0})`} />
-            <Tab label={`Opinie (${detail.reviewsCount || 0})`} />
+            <Tab
+              label={`Zdjęcia (${detail.photoUrls?.length || 0})`}
+              disabled={editing && tab === 0}
+            />
+            <Tab label={`Opinie (${detail.reviewsCount || 0})`} disabled={editing && tab === 0} />
           </Tabs>
           <DialogContent dividers sx={{ minHeight: 320 }}>
             {tab === 0 && (
               <PlaceForm
                 place={detail}
+                editing={editing}
+                onCancel={() => setEditing(false)}
                 onError={showError}
                 onSaved={(changes) => {
                   patch(detail.id, changes);
+                  setEditing(false);
                   showSuccess('Zmiany zapisane.');
                 }}
               />
@@ -267,6 +300,7 @@ export default function PlacesPage() {
             {tab === 1 && (
               <PlacePhotos
                 place={detail}
+                editing={editing}
                 ask={ask}
                 onError={showError}
                 onChanged={(changes) => patch(detail.id, changes)}
@@ -275,6 +309,7 @@ export default function PlacesPage() {
             {tab === 2 && (
               <PlaceReviews
                 placeId={detail.id}
+                editing={editing}
                 ask={ask}
                 onError={showError}
                 onDeleted={() =>

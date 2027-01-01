@@ -14,6 +14,7 @@ import { UserFacingError } from '../../utils/userFacingError';
 
 interface PlacePhotosProps {
   place: Place;
+  editing: boolean;
   onChanged: (changes: Partial<Place>) => void;
   onError: (text: string, err: unknown) => void;
   ask: (options: ActionOptions) => void;
@@ -42,7 +43,7 @@ async function uploadPhoto(placeId: string, file: File): Promise<string[]> {
   }
 }
 
-export function PlacePhotos({ place, onChanged, onError, ask }: PlacePhotosProps) {
+export function PlacePhotos({ place, editing, onChanged, onError, ask }: PlacePhotosProps) {
   const [uploading, setUploading] = useState(false);
   const photos = place.photoUrls || [];
 
@@ -86,24 +87,26 @@ export function PlacePhotos({ place, onChanged, onError, ask }: PlacePhotosProps
   return (
     <>
       <Box display="flex" alignItems="center" gap={2} mb={2}>
-        <Button
-          component="label"
-          variant="outlined"
-          loading={uploading}
-          disabled={photos.length >= MAX_PLACE_PHOTOS}
-        >
-          Dodaj zdjęcie
-          <input
-            type="file"
-            hidden
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void add(file);
-              e.target.value = '';
-            }}
-          />
-        </Button>
+        {editing && (
+          <Button
+            component="label"
+            variant="outlined"
+            loading={uploading}
+            disabled={photos.length >= MAX_PLACE_PHOTOS}
+          >
+            Dodaj zdjęcie
+            <input
+              type="file"
+              hidden
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void add(file);
+                e.target.value = '';
+              }}
+            />
+          </Button>
+        )}
         <Typography variant="body2" color="text.secondary">
           {photos.length} z {MAX_PLACE_PHOTOS}
         </Typography>
@@ -119,23 +122,25 @@ export function PlacePhotos({ place, onChanged, onError, ask }: PlacePhotosProps
                 style={{ width: 150, height: 150, objectFit: 'cover', borderRadius: 10 }}
               />
             </a>
-            <Tooltip title="Usuń zdjęcie">
-              <IconButton
-                aria-label={`Usuń zdjęcie ${i + 1}`}
-                size="small"
-                color="error"
-                onClick={() => askDelete(url)}
-                sx={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  bgcolor: '#fff',
-                  '&:hover': { bgcolor: '#ffebee' },
-                }}
-              >
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
+            {editing && (
+              <Tooltip title="Usuń zdjęcie">
+                <IconButton
+                  aria-label={`Usuń zdjęcie ${i + 1}`}
+                  size="small"
+                  color="error"
+                  onClick={() => askDelete(url)}
+                  sx={{
+                    position: 'absolute',
+                    top: 6,
+                    right: 6,
+                    bgcolor: '#fff',
+                    '&:hover': { bgcolor: '#ffebee' },
+                  }}
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
           </Box>
         ))}
       </Box>
