@@ -208,6 +208,22 @@ rejectReason: string?
 
 `changes` musi mieć walidowany zakres dozwolonych pól. Status i pola administracyjne są ustawiane po stronie zaufanej.
 
+## contact_messages
+
+Wiadomości z formularza kontaktowego. Zapisuje je funkcja `submitContactMessage`, a `onContactMessage` wysyła kopię e-mailem. Czyta je autor i administrator, zmienia tylko administrator (panel, zakładka „Wiadomości”).
+
+```text
+reporterId, reporterName, reporterEmail: string
+subject: string (3-80 znaków)
+message: string (10-1000 znaków)
+status: "new" | "done"
+emailStatus: "pending" | "sent" | "failed"
+createdAtMillis: number
+resolvedAtMillis: number | null (ustawia panel)
+```
+
+---
+
 ## badges
 
 Przykładowe pola:

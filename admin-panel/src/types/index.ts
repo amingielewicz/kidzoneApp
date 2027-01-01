@@ -155,6 +155,23 @@ export function reasonLabel(kind: ReportKind, reason: string): string {
 }
 
 // --- Place Change Requests ---
+export type MessageStatus = 'new' | 'done';
+
+/** Wiadomość z formularza kontaktowego w aplikacji. */
+export interface ContactMessage {
+  id: string;
+  reporterId: string;
+  reporterName?: string;
+  reporterEmail?: string;
+  subject: string;
+  message: string;
+  status: MessageStatus;
+  /** Czy powiadomienie o wiadomości dotarło na skrzynkę administratora. */
+  emailStatus?: 'pending' | 'sent' | 'failed';
+  createdAtMillis: number;
+  resolvedAtMillis?: number | null;
+}
+
 export interface PlaceChangeRequest {
   id: string;
   placeId: string;

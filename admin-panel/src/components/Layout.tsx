@@ -19,6 +19,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import ReportIcon from '@mui/icons-material/Report';
 import EditNoteIcon from '@mui/icons-material/EditNote';
+import MailIcon from '@mui/icons-material/Mail';
 import PlaceIcon from '@mui/icons-material/Place';
 import ReviewsIcon from '@mui/icons-material/RateReview';
 import PeopleIcon from '@mui/icons-material/People';
@@ -37,7 +38,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
   const { pathname } = useLocation();
   const { signOut, user } = useAuth();
-  const { reports, changeRequests } = usePending();
+  const { reports, changeRequests, messages } = usePending();
   const uid = user?.uid;
   // Ten sam awatar co w aplikacji. Bez niego zostaje pierwsza litera nazwy.
   const avatarUrl = useAsync(
@@ -58,6 +59,7 @@ export function Layout({ children }: { children: ReactNode }) {
       icon: <EditNoteIcon />,
       pending: changeRequests ?? 0,
     },
+    { path: '/messages', label: 'Wiadomości', icon: <MailIcon />, pending: messages ?? 0 },
     { path: '/places', label: 'Miejsca', icon: <PlaceIcon /> },
     { path: '/reviews', label: 'Opinie', icon: <ReviewsIcon /> },
     { path: '/users', label: 'Użytkownicy', icon: <PeopleIcon /> },

@@ -7,6 +7,7 @@ Panel administracyjny do zarządzania aplikacją kidZone.
 - **Pulpit**: liczniki, nowe zgłoszenia, zablokowani użytkownicy oraz najnowsze miejsca, konta i opinie
 - **Zgłoszenia**: miejsca, opinie, zdjęcia i użytkownicy; usunięcie treści, rozwiązanie, odrzucenie lub przywrócenie
 - **Propozycje zmian**: porównanie obecnych i proponowanych danych miejsca, zatwierdzenie lub odrzucenie
+- **Wiadomości**: wiadomości z formularza kontaktowego, odpowiedź e-mailem, oznaczanie jako załatwione
 - **Miejsca**: wyszukiwarka, szczegóły, zdjęcia i opinie; zmiany dopiero po kliknięciu ołówka; usuwanie
 - **Opinie**: wszystkie opinie od najnowszych, wyszukiwarka, zdjęcia, edycja treści i oceny, usuwanie
 - **Użytkownicy**: wyszukiwarka, edycja, role, ostrzeżenia, blokady, reset hasła, usuwanie konta
