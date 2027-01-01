@@ -28,15 +28,14 @@ const COMMENT_MAX_LENGTH = 500;
 interface ReviewDialogProps {
   review: Review;
   placeName?: string;
-  startEditing: boolean;
   onClose: () => void;
   onSaved: (changes: Partial<Review>) => void;
   onDelete: () => void;
 }
 
 export function ReviewDialog(props: ReviewDialogProps) {
-  const { review, placeName, startEditing, onClose, onSaved, onDelete } = props;
-  const [editing, setEditing] = useState(startEditing);
+  const { review, placeName, onClose, onSaved, onDelete } = props;
+  const [editing, setEditing] = useState(false);
   const [comment, setComment] = useState(review.comment || '');
   const [rating, setRating] = useState(review.rating);
   const [saving, setSaving] = useState(false);

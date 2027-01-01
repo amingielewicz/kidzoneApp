@@ -234,7 +234,7 @@ export default function UsersPage() {
     label: string,
     icon: React.ReactNode,
     onClick: (user: AppUser) => void,
-    danger = false,
+    { danger = false, iconColor = 'inherit' } = {},
   ) => (
     <MenuItem
       key={label}
@@ -244,7 +244,7 @@ export default function UsersPage() {
       }}
       sx={danger ? { color: 'error.main' } : undefined}
     >
-      <ListItemIcon sx={{ color: 'inherit' }}>{icon}</ListItemIcon>
+      <ListItemIcon sx={{ color: iconColor }}>{icon}</ListItemIcon>
       <ListItemText>{label}</ListItemText>
     </MenuItem>
   );
@@ -310,6 +310,10 @@ export default function UsersPage() {
       <Card>
         <TableContainer>
           <Table size="small">
+            {/* Stała szerokość, żeby znaczki „Administrator” i „Ty” nie przesuwały kolumn. */}
+            <colgroup>
+              <col style={{ width: '31%' }} />
+            </colgroup>
             <TableHead>
               <TableRow>
                 <SortableCell field="name" label="Użytkownik" sort={sort} onSort={setSort} />
@@ -335,7 +339,7 @@ export default function UsersPage() {
               {rows.map((user) => (
                 <TableRow key={user.id} hover>
                   <TableCell>
-                    <Box display="flex" alignItems="center" gap={1.5}>
+                    <Box display="flex" alignItems="center" gap={1.5} minWidth={200}>
                       <Avatar src={user.avatarUrl} sx={{ width: 34, height: 34, fontSize: 14 }}>
                         {user.name?.charAt(0) || '?'}
                       </Avatar>
@@ -421,12 +425,18 @@ export default function UsersPage() {
                   (u) => askRole(u, true),
                 ),
             !isBanned(menuUser.bannedUntilMillis) &&
-              menuItem('Wyślij ostrzeżenie', <WarningIcon fontSize="small" />, askWarning),
+              menuItem('Wyślij ostrzeżenie', <WarningIcon fontSize="small" />, askWarning, {
+                iconColor: '#F9A825',
+              }),
             isBanned(menuUser.bannedUntilMillis)
               ? menuItem('Odblokuj', <LockOpenIcon fontSize="small" />, askUnban)
-              : menuItem('Zablokuj', <BlockIcon fontSize="small" />, setBanning),
+              : menuItem('Zablokuj', <BlockIcon fontSize="small" />, setBanning, {
+                  iconColor: 'error.main',
+                }),
             <Divider key="divider" />,
-            menuItem('Usuń konto', <DeleteForeverIcon fontSize="small" />, askDelete, true),
+            menuItem('Usuń konto', <DeleteForeverIcon fontSize="small" />, askDelete, {
+              danger: true,
+            }),
           ]}
       </Menu>
 

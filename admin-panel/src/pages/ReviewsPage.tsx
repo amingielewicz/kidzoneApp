@@ -15,7 +15,6 @@ import {
   Typography,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
 import PhotoIcon from '@mui/icons-material/PhotoOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import StarIcon from '@mui/icons-material/Star';
@@ -45,7 +44,7 @@ export default function ReviewsPage() {
     field: 'createdAtMillis',
     dir: 'desc',
   });
-  const [detail, setDetail] = useState<{ id: string; editing: boolean } | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const { ask, actionDialog } = useActionDialog();
   const { showSuccess, toast } = useToast();
 
@@ -79,12 +78,12 @@ export default function ReviewsPage() {
     void loadPlaces(placeKey.split(','));
   }, [loadPlaces, placeKey]);
 
-  const review = detail && items?.find((r) => r.id === detail.id);
+  const review = items?.find((r) => r.id === detailId);
 
   function askDelete(target: Review) {
     ask(
       reviewDeletion(target.id, () => {
-        setDetail(null);
+        setDetailId(null);
         patch(target.id, null);
         showSuccess('Opinia usunięta.');
       }),
@@ -135,7 +134,7 @@ export default function ReviewsPage() {
                 <TableRow
                   key={r.id}
                   hover
-                  onClick={() => setDetail({ id: r.id, editing: false })}
+                  onClick={() => setDetailId(r.id)}
                   sx={{ cursor: 'pointer' }}
                 >
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -171,18 +170,9 @@ export default function ReviewsPage() {
                       <IconButton
                         aria-label={`Pokaż szczegóły opinii ${r.id}`}
                         size="small"
-                        onClick={() => setDetail({ id: r.id, editing: false })}
+                        onClick={() => setDetailId(r.id)}
                       >
                         <VisibilityIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Edytuj">
-                      <IconButton
-                        aria-label={`Edytuj opinię ${r.id}`}
-                        size="small"
-                        onClick={() => setDetail({ id: r.id, editing: true })}
-                      >
-                        <EditIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="Usuń">
@@ -223,8 +213,7 @@ export default function ReviewsPage() {
           key={review.id}
           review={review}
           placeName={places[review.placeId]}
-          startEditing={detail.editing}
-          onClose={() => setDetail(null)}
+          onClose={() => setDetailId(null)}
           onSaved={(changes) => {
             patch(review.id, changes);
             showSuccess('Zmiany zapisane.');
