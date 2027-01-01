@@ -36,17 +36,12 @@ import androidx.compose.ui.unit.dp
  * - Dostarczanie reużywalnych komponentów do budowy dialogów i arkuszy modalnych.
  * - Standaryzacja przycisków akcji, etykiet pól wymaganych oraz dialogów tekstowych (np. regulamin).
  */
+/** Tło przycisku z białym napisem; do tekstu i ikon służą kolory motywu. */
 @Suppress("MagicNumber")
 val ModalActionColor = Color(0xFF1976D2)
 
 @Suppress("MagicNumber")
 val ModalDisabledColor = Color(0xFF757575)
-
-@Suppress("MagicNumber")
-val ModalEyeIconColor = Color(0xFF757575)
-
-@Suppress("MagicNumber")
-val ModalDangerColor = Color(0xFFD32F2F)
 
 val ModalContentPadding = 24.dp
 
@@ -115,8 +110,8 @@ fun ModalTextButton(
         enabled = enabled,
         modifier = modifier,
         colors = ButtonDefaults.textButtonColors(
-            contentColor = ModalActionColor,
-            disabledContentColor = ModalActionColor.copy(alpha = 0.38f),
+            contentColor = MaterialTheme.colorScheme.primary,
+            disabledContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
         ),
     ) {
         Text(text = text)
@@ -179,7 +174,7 @@ fun ModalPasswordVisibilityButton(
             } else {
                 showPasswordContentDescription
             },
-            tint = ModalEyeIconColor,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

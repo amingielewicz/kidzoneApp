@@ -348,6 +348,13 @@ fun PlaceDetailsScreen(
         }
     }
 
+    LaunchedEffect(state.deletionError) {
+        state.deletionError?.let { message ->
+            snackbarHostState.showSnackbar(message.asString(context))
+            viewModel.consumeDeletionError()
+        }
+    }
+
     LaunchedEffect(state.reviewPhotoDuplicateEvent) {
         if (state.reviewPhotoDuplicateEvent) {
             snackbarHostState.showSnackbar(duplicatePhotoError)

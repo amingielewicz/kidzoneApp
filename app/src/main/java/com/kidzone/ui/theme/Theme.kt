@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
  *  - secondary = zielony (potwierdzenia, sukces)
  *  - tertiary = żółty (akcenty, ranking, odznaki)
  */
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = BrandBlueAccessible,
     onPrimary = BrandWhite,
     primaryContainer = BrandBlueDark,
@@ -42,7 +42,7 @@ private val LightColors = lightColorScheme(
     onSurface = OnSurfaceLight,
     surfaceVariant = Color(0xFFF0F4F8),
     onSurfaceVariant = Color(0xFF4B5563),
-    outline = Color(0xFF9CA3AF),
+    outline = Color(0xFF6B7280),
     outlineVariant = Color(0xFFE5E7EB),
 
     // Neutralne surfaces dla menu, dropdownów, kart i sheetów.
@@ -54,21 +54,21 @@ private val LightColors = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE5E7EB)
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = BrandBlueLighter,
     onPrimary = BrandDark,
     primaryContainer = BrandBlueDark,
-    onPrimaryContainer = BrandBlueLighter,
+    onPrimaryContainer = BrandWhite,
 
     secondary = BrandGreenLighter,
     onSecondary = BrandDark,
     secondaryContainer = BrandGreenDark,
-    onSecondaryContainer = BrandGreenLighter,
+    onSecondaryContainer = BrandWhite,
 
     tertiary = BrandYellowLighter,
     onTertiary = BrandDark,
     tertiaryContainer = BrandYellowDark,
-    onTertiaryContainer = BrandYellowLighter,
+    onTertiaryContainer = BrandDark,
 
     background = SurfaceDarkBg,
     onBackground = OnSurfaceDark,
@@ -86,8 +86,8 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF252525),
     surfaceContainerHighest = SurfaceDarkVariant,
 
-    error = Color(0xFFEF5350),
-    onError = BrandWhite,
+    error = Color(0xFFF2706D),
+    onError = BrandDark,
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6)
 )

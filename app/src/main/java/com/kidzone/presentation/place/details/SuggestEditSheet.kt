@@ -39,6 +39,7 @@ import com.kidzone.presentation.common.AmenitiesFlowGrid
 import com.kidzone.presentation.common.RequiredFieldLabel
 import com.kidzone.presentation.common.style
 import com.kidzone.presentation.place.add.PLACE_NAME_MAX_LENGTH
+import com.kidzone.ui.theme.readableOnSurface
 
 private const val COMMENT_MAX_LENGTH = 500
 private const val COMMENT_WARNING_LENGTH = 480
@@ -233,7 +234,7 @@ private fun CategoryDropdownSuggest(
                 Icon(
                     imageVector = selectedStyle.icon,
                     contentDescription = null,
-                    tint = selectedStyle.color
+                    tint = selectedStyle.color.readableOnSurface()
                 )
             },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
@@ -253,7 +254,7 @@ private fun CategoryDropdownSuggest(
                         Icon(
                             imageVector = style.icon,
                             contentDescription = null,
-                            tint = style.color
+                            tint = style.color.readableOnSurface()
                         )
                     },
                     onClick = {

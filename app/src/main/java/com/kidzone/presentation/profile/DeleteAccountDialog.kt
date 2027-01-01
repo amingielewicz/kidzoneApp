@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
 import com.kidzone.presentation.auth.rememberGoogleSignInLauncher
-import com.kidzone.presentation.common.ModalDangerColor
 import com.kidzone.presentation.common.ModalDialogShape
 import com.kidzone.presentation.common.ModalPasswordVisibilityButton
 import com.kidzone.presentation.common.ModalTextButton
@@ -222,7 +221,7 @@ fun DeleteAccountDialog(
 
                     Text(
                         text = errorMessage.asString(),
-                        color = ModalDangerColor,
+                        color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -249,9 +248,9 @@ fun DeleteAccountDialog(
                     R.string.delete_account_offline_action,
                 ),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ModalDangerColor,
+                    containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
-                    disabledContainerColor = ModalDangerColor.copy(
+                    disabledContainerColor = MaterialTheme.colorScheme.error.copy(
                         alpha = 0.35f,
                     ),
                     disabledContentColor = MaterialTheme.colorScheme.onError.copy(
@@ -298,7 +297,7 @@ private fun DeleteConfirmationPrompt(
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = ModalDangerColor)
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
             ) {
                 Text(
                     text = stringResource(R.string.delete_account),
@@ -322,7 +321,7 @@ private fun DeleteAccountWarningIcon() {
         modifier = Modifier
             .size(48.dp)
             .background(
-                color = ModalDangerColor.copy(
+                color = MaterialTheme.colorScheme.error.copy(
                     alpha = 0.12f,
                 ),
                 shape = CircleShape,
@@ -332,7 +331,7 @@ private fun DeleteAccountWarningIcon() {
         Icon(
             imageVector = Icons.Outlined.WarningAmber,
             contentDescription = null,
-            tint = ModalDangerColor,
+            tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(26.dp),
         )
     }

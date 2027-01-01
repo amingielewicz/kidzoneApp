@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -326,13 +328,13 @@ fun RegisterScreen(
     }
 }
 
-@Suppress("MagicNumber")
-private val SuccessGreen = Color(0xFF4CAF50)
-
 @Composable
 private fun PasswordRequirements(password: String) {
     val statuses = com.kidzone.utils.PasswordPolicy.evaluate(password)
     val minLength = com.kidzone.utils.PasswordPolicy.MIN_LENGTH
+    val successColor = MaterialTheme.colorScheme.secondary
+    val metLabel = stringResource(R.string.password_requirement_met)
+    val notMetLabel = stringResource(R.string.password_requirement_not_met)
     
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -352,19 +354,23 @@ private fun PasswordRequirements(password: String) {
             
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {
+                        stateDescription = if (status.isSatisfied) metLabel else notMetLabel
+                    }
             ) {
                 Icon(
                     imageVector = if (status.isSatisfied) Icons.Default.Check else Icons.Default.Close,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = if (status.isSatisfied) SuccessGreen else MaterialTheme.colorScheme.error
+                    tint = if (status.isSatisfied) successColor else MaterialTheme.colorScheme.error
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (status.isSatisfied) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (status.isSatisfied) successColor else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

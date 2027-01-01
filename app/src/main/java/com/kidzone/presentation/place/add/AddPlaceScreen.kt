@@ -101,6 +101,7 @@ import com.kidzone.presentation.common.requestCameraPermissionOrOpenSettings
 import com.kidzone.presentation.common.requestLocationPermissionOrOpenSettings
 import com.kidzone.presentation.common.selectUniquePhotoUris
 import com.kidzone.presentation.common.style
+import com.kidzone.ui.theme.readableOnSurface
 import com.kidzone.utils.GeoUtils
 import com.kidzone.utils.UiText
 import kotlinx.coroutines.launch
@@ -769,7 +770,7 @@ private fun CategoryDropdown(
                 Icon(
                     imageVector = selectedStyle.icon,
                     contentDescription = null,
-                    tint = selectedStyle.color
+                    tint = selectedStyle.color.readableOnSurface()
                 )
             },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
@@ -787,7 +788,7 @@ private fun CategoryDropdown(
                         Icon(
                             imageVector = style.icon,
                             contentDescription = null,
-                            tint = style.color
+                            tint = style.color.readableOnSurface()
                         )
                     },
                     onClick = {
@@ -1009,7 +1010,7 @@ private fun NearbyPlacesList(
                     Icon(
                         imageVector = style.icon,
                         contentDescription = stringResource(R.string.category_label),
-                        tint = style.color,
+                        tint = style.color.readableOnSurface(),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.size(6.dp))
@@ -1054,7 +1055,7 @@ private fun DuplicateWarningDialog(
     val style = candidate.category.style
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(imageVector = style.icon, contentDescription = null, tint = style.color) },
+        icon = { Icon(imageVector = style.icon, contentDescription = null, tint = style.color.readableOnSurface()) },
         title = { Text(stringResource(R.string.duplicate_warning_title)) },
         text = {
             Text(

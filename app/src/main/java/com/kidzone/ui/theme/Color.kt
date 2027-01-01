@@ -30,7 +30,7 @@ internal val SurfaceDarkElevated = Color(0xFF1E1E1E)
 internal val SurfaceDarkVariant = Color(0xFF2C2C2C)
 internal val OnSurfaceDark = Color(0xFFEDEDED)
 internal val OnSurfaceDarkVariant = Color(0xFFB0B0B0)
-internal val OutlineDark = Color(0xFF444444)
+internal val OutlineDark = Color(0xFF8A8A8A)
 
 // Dark mode – jaśniejsze wersje brand kolorów (lepszy kontrast na ciemnym tle)
 internal val BrandBlueLighter = Color(0xFF64B5F6)
