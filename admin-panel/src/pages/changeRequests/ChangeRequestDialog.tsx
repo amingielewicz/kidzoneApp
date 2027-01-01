@@ -17,6 +17,7 @@ import {
 import { doc, getDoc } from 'firebase/firestore';
 import { CopyId } from '../../components/CopyId';
 import { StatusChip } from '../../components/StatusChip';
+import { UserLink } from '../../components/UserLink';
 import { useAsync } from '../../hooks/useAsync';
 import { useLookup } from '../../hooks/useLookup';
 import { db } from '../../services/firebase';
@@ -51,7 +52,6 @@ export function ChangeRequestDialog(props: ChangeRequestDialogProps) {
   const skipped = changes.map(([field]) => field).filter((field) => !isAllowedChange(field));
   const placeGone = !!place.data && Object.keys(place.data).length === 0;
   const { latitude, longitude } = request.changes || {};
-  const firebaseUrl = firestoreUrl('place_change_requests', request.id);
 
   return (
     <Dialog open onClose={onClose} maxWidth="md" fullWidth>
@@ -61,11 +61,11 @@ export function ChangeRequestDialog(props: ChangeRequestDialogProps) {
       </DialogTitle>
       <DialogContent dividers>
         <Typography fontWeight={600} component="div">
-          {placeGone ? 'Miejsce usunięte' : place.data ? String(place.data.name || '') : '…'}{' '}
-          <CopyId id={placeId} of="miejsca" />
+          {placeGone ? 'Miejsce usunięte' : place.data ? String(place.data.name || '') : '…'}
+          <CopyId id={placeId} of="miejsca" href={firestoreUrl('places', placeId)} />
         </Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          {name ?? '…'}
+          <UserLink id={requesterId} name={name} />
           {email && ` (${email})`} · {formatDateTime(request.createdAtMillis)}
         </Typography>
 
@@ -107,16 +107,17 @@ export function ChangeRequestDialog(props: ChangeRequestDialogProps) {
             {skipped.join(', ')}
           </Alert>
         )}
-        <Box display="flex" flexWrap="wrap" gap={1} mt={1.5}>
-          {latitude !== undefined && longitude !== undefined && (
-            <Button size="small" href={mapUrl(latitude, longitude)} target="_blank" rel="noopener">
-              Nowe miejsce na mapie
-            </Button>
-          )}
-          <Button size="small" href={firebaseUrl} target="_blank" rel="noopener">
-            Otwórz w Firebase
+        {latitude !== undefined && longitude !== undefined && (
+          <Button
+            size="small"
+            href={mapUrl(latitude, longitude)}
+            target="_blank"
+            rel="noopener"
+            sx={{ mt: 1.5 }}
+          >
+            Nowe miejsce na mapie
           </Button>
-        </Box>
+        )}
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
         {request.status !== 'pending' && (

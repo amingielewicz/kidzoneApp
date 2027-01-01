@@ -12,7 +12,9 @@ import {
 } from '@mui/material';
 import { CopyId } from '../../components/CopyId';
 import { StatusChip } from '../../components/StatusChip';
+import { UserLink } from '../../components/UserLink';
 import { useLookup } from '../../hooks/useLookup';
+import { firestoreUrl } from '../../services/firebaseConsole';
 import { placeNames, reviews, userEmails, userNames } from '../../services/lookups';
 import { AnyReport, reasonLabel, ReportKind, ReportStatus } from '../../types';
 import { formatDateTime } from '../../utils/format';
@@ -59,8 +61,8 @@ export function ReportDialog({ kind, report, onClose, onStatus }: ReportDialogPr
         <Box display="flex" flexDirection="column" gap={2}>
           {placeId && (
             <Field label="Miejsce">
-              <Link to={`/places?q=${placeId}`}>{place ?? '…'}</Link>{' '}
-              <CopyId id={placeId} of="miejsca" />
+              <Link to={`/places?q=${placeId}`}>{place ?? '…'}</Link>
+              <CopyId id={placeId} of="miejsca" href={firestoreUrl('places', placeId)} />
             </Field>
           )}
           {kind === 'review' && (
@@ -69,10 +71,15 @@ export function ReportDialog({ kind, report, onClose, onStatus }: ReportDialogPr
               {review && (
                 <>
                   <Box display="flex" alignItems="center" gap={1}>
-                    {review.authorName || 'Anonim'}
+                    {review.userId ? (
+                      <UserLink id={review.userId} name={review.authorName || 'Anonim'} />
+                    ) : (
+                      review.authorName || 'Anonim'
+                    )}
                     <Rating value={review.rating} size="small" readOnly />
                   </Box>
                   {review.comment || 'Bez komentarza'}
+                  <CopyId id={review.id} of="opinii" href={firestoreUrl('reviews', review.id)} />
                 </>
               )}
             </Field>
@@ -94,16 +101,18 @@ export function ReportDialog({ kind, report, onClose, onStatus }: ReportDialogPr
           )}
           {report.reportedUserId && (
             <Field label="Zgłoszony użytkownik">
-              <Link to={`/users?q=${report.reportedUserId}`}>
-                {names[report.reportedUserId] ?? '…'}
-              </Link>{' '}
-              <CopyId id={report.reportedUserId} of="użytkownika" />
+              <UserLink id={report.reportedUserId} name={names[report.reportedUserId]} />
+              <CopyId
+                id={report.reportedUserId}
+                of="użytkownika"
+                href={firestoreUrl('users', report.reportedUserId)}
+              />
             </Field>
           )}
           <Field label="Powód">{reasonLabel(kind, report.reason)}</Field>
           <Field label="Komentarz">{report.comment || 'Brak'}</Field>
           <Field label="Zgłaszający">
-            {names[report.reporterId] ?? '…'}
+            <UserLink id={report.reporterId} name={names[report.reporterId]} />
             {email && ` (${email})`}
           </Field>
           <Field label="Data">{formatDateTime(report.createdAtMillis)}</Field>
