@@ -43,6 +43,7 @@ import { usePagination } from '../hooks/usePagination';
 import { useToast } from '../hooks/useToast';
 import { callFunction } from '../services/cloudFunctions';
 import { db } from '../services/firebase';
+import { firestoreUrl } from '../services/firebaseConsole';
 import { placeNames } from '../services/lookups';
 import { Place, PLACE_CATEGORY_LABELS } from '../types';
 import { deleteAndVerify } from '../utils/deletion';
@@ -250,10 +251,10 @@ export default function PlacesPage() {
         <Dialog open onClose={() => setDetailId(null)} maxWidth="md" fullWidth>
           <DialogTitle sx={{ pb: 0 }}>
             <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={2}>
-              <Box minWidth={0} sx={{ overflowWrap: 'anywhere' }}>
+              <Box flex={1} minWidth={0} sx={{ overflowWrap: 'anywhere' }}>
                 {detail.name}
                 <br />
-                <CopyId id={detail.id} of="miejsca" full />
+                <CopyId id={detail.id} of="miejsca" href={firestoreUrl('places', detail.id)} />
               </Box>
               {/* Edycję danych kończy „Zapisz zmiany” albo „Anuluj” w formularzu. */}
               {!(editing && tab === 0) && (
