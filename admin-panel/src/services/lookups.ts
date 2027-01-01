@@ -8,9 +8,11 @@ export const placeNames = cached(async (id) => {
   return place.exists() ? String(place.data().name || 'Bez nazwy') : 'Miejsce usunięte';
 });
 
+export const DELETED_USER = 'Konto usunięte';
+
 export const userNames = cached(async (id) => {
   const user = await getDoc(doc(db, 'users', id));
-  return user.exists() ? String(user.data().name || 'Bez nazwy') : 'Konto usunięte';
+  return user.exists() ? String(user.data().name || 'Bez nazwy') : DELETED_USER;
 });
 
 /** E-mail jest tylko w `private/profile`. Stare konta mogą mieć go jeszcze w publicznym dokumencie. */
