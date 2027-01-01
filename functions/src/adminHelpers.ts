@@ -132,8 +132,7 @@ export function mapReason(reason: string): string {
     "FALSE_DATA": "Fałszywe dane (adres, udogodnienia)",
     "OTHER": "Inne",
   };
-  const label = reasons[reason] || reason;
-  return `${label} [${reason}]`;
+  return reasons[reason] || reason;
 }
 
 export function mapReviewReason(reason: string): string {
@@ -144,8 +143,7 @@ export function mapReviewReason(reason: string): string {
     "NOT_RELEVANT": "Nie dotyczy tego miejsca",
     "OTHER": "Inne",
   };
-  const label = reasons[reason] || reason;
-  return `${label} [${reason}]`;
+  return reasons[reason] || reason;
 }
 
 export function mapPhotoReason(reason: string): string {
@@ -156,8 +154,7 @@ export function mapPhotoReason(reason: string): string {
     "OFFENSIVE": "Obraźliwe / wulgarne",
     "OTHER": "Inne",
   };
-  const label = reasons[reason] || reason;
-  return `${label} [${reason}]`;
+  return reasons[reason] || reason;
 }
 
 /** Regulamin można zaakceptować dopiero w aplikacji, czyli po potwierdzeniu e-maila i pierwszym zalogowaniu. */
@@ -176,8 +173,7 @@ export function mapUserReason(reason: string): string {
     "INAPPROPRIATE_PROFILE": "Nieodpowiednia nazwa lub zdjęcie",
     "OTHER": "Inne",
   };
-  const label = reasons[reason] || reason;
-  return `${label} [${reason}]`;
+  return reasons[reason] || reason;
 }
 
 export function renderAdminResponse(title: string, message: string): string {
