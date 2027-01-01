@@ -55,7 +55,7 @@ private const val CONTACT_SUBJECT_MIN_LENGTH = 3
 private const val CONTACT_MESSAGE_MIN_LENGTH = 10
 private const val CONTACT_MESSAGE_FUNCTION = "submitContactMessage"
 private const val REFRESH_DELAY_MS = 300L
-private const val INITIAL_BADGE_COLLECTION_DELAY_MS = 1500L
+private const val OLD_BADGE_AGE_MS = 24 * 60 * 60 * 1000L
 
 /**
  * 🎯 Odpowiedzialności:
@@ -103,13 +103,10 @@ class ProfileViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
-    private var pendingSeenBadgesUserId: String? = null
-    private var pendingSeenBadgeNames: Set<String> = emptySet()
     private val profileReload = MutableStateFlow(0)
     
-    private var isInitialCollectionPhase = true
-    private val badgeBuffer = mutableSetOf<UserBadge>()
-    private var detectedBadgeNames: Set<String> = emptySet()
+    /** Odznaki sprawdzone w tej sesji; zapis na telefonie następuje dopiero po zamknięciu gratulacji. */
+    private val checkedBadges = mutableSetOf<UserBadge>()
 
     val profileState: StateFlow<ScreenState<User>> = combine(
         profileReload,
@@ -143,7 +140,9 @@ class ProfileViewModel @Inject constructor(
                     val placesTask = async { placeRepository.getTopPlaces(RANKING_LIMIT) }
                     val usersTask = async { authRepository.getTopUsers(RANKING_LIMIT) }
                     val topPlaces = (placesTask.await() as? OpResult.Success)?.data.orEmpty()
+                        .filter { it.reviewsCount > 0 && it.averageRating > 0.0 }
                     val topUsers = (usersTask.await() as? OpResult.Success)?.data.orEmpty()
+                        .filter { it.placesAddedCount > 0 || it.reviewsCount > 0 }
                     val myRank = topUsers.indexOfFirst { it.id == user.id }.takeIf { it != -1 }?.let { it + 1 }
                     val myBestPlaceRank = topPlaces.indexOfFirst { 
                         it.ownerUserId == user.id 
@@ -197,32 +196,16 @@ class ProfileViewModel @Inject constructor(
                 if (u == null) return@collect
 
                 val allBadges = u.computeBadges(bCtx)
-                val newlyEarned = detectNewBadges(u.id, allBadges)
+                val newlyEarned = detectNewBadges(u, allBadges)
 
                 _uiState.update { state ->
-                    if (state.obtainedBadges == allBadges && 
-                        state.userRank == bCtx.userRank && 
-                        newlyEarned.isEmpty()
-                    ) return@update state
-                    
                     state.copy(
                         obtainedBadges = allBadges,
-                        newlyEarnedBadges = if (isInitialCollectionPhase) {
-                            state.newlyEarnedBadges
-                        } else {
-                            (state.newlyEarnedBadges + newlyEarned).distinct()
-                        },
+                        newlyEarnedBadges = state.newlyEarnedBadges + newlyEarned,
+                        isInitialCheckComplete = true,
                         userRank = bCtx.userRank
                     )
                 }
-            }
-        }
-
-        viewModelScope.launch {
-            delay(INITIAL_BADGE_COLLECTION_DELAY_MS)
-            isInitialCollectionPhase = false
-            _uiState.update { state ->
-                state.copy(newlyEarnedBadges = badgeBuffer.toList().distinct(), isInitialCheckComplete = true) 
             }
         }
     }
@@ -473,63 +456,39 @@ class ProfileViewModel @Inject constructor(
     fun dismissBadgesInfo() { _uiState.update { it.copy(isBadgesInfoOpen = false) } }
 
     fun consumeNewlyEarnedBadge() {
-        val userId = pendingSeenBadgesUserId
-        if (userId != null && pendingSeenBadgeNames.isNotEmpty()) {
-            badgePreferences.setSeenBadges(userId, pendingSeenBadgeNames)
+        val shown = _uiState.value.newlyEarnedBadges.map { it.name }
+        userContext.value?.first?.id?.let { userId ->
+            badgePreferences.setSeenBadges(userId, badgePreferences.getSeenBadges(userId).orEmpty() + shown)
         }
-        pendingSeenBadgesUserId = null
-        pendingSeenBadgeNames = emptySet()
-        // detectedBadgeNames remains to prevent re-triggering in the same session
-        badgeBuffer.clear()
-        isInitialCollectionPhase = false
         _uiState.update { it.copy(newlyEarnedBadges = emptyList()) }
     }
 
-    private fun detectNewBadges(userId: String, currentBadges: List<UserBadge>): List<UserBadge> {
-        val seenNamesInPrefs = badgePreferences.getSeenBadges(userId)
-        
-        // Baseline: co już użytkownik widział na tym urządzeniu + co wykryliśmy w tej sesji.
-        val allKnownBadges = seenNamesInPrefs + detectedBadgeNames
-        val currentNames = currentBadges.map { it.name }.toSet()
-        
-        // Filtrujemy tylko te, których nie znamy lokalnie.
-        var newlyEarned = currentBadges.filter { it.name !in allKnownBadges }.sortedBy { it.ordinal }
+    /**
+     * Zwraca odznaki do pogratulowania od razu. Odznaki z rankingu dołączają dopiero po zapisie na serwerze,
+     * bo bez sieci ranking powstaje z niepełnych danych i każdy mógłby być pierwszy.
+     */
+    private fun detectNewBadges(user: User, currentBadges: List<UserBadge>): List<UserBadge> {
+        val seen = badgePreferences.getSeenBadges(user.id) ?: rememberOldBadges(user)
+        val unseen = currentBadges.filter { it.name !in seen && checkedBadges.add(it) }
+        val counterBadges = user.computeBadges()
+        val (fromCounters, fromRanking) = unseen.partition { it in counterBadges }
 
-        // Dodatkowe zabezpieczenie: jeśli badge jest już w profilu (Firestore), 
-        // to nie jest "nowy" dla tego użytkownika, a jedynie dla tego urządzenia.
-        // Wyświetlamy go tylko podczas pierwszej synchronizacji (initial phase).
-        if (!isInitialCollectionPhase) {
-            val firestoreBadges = user.value?.badgeEarnedAt?.keys ?: emptySet()
-            newlyEarned = newlyEarned.filter { it.name !in firestoreBadges }
-        }
-        
-        // Obsługa odznak odebranych (np. spadek w rankingu).
-        // Tylko jeśli faktycznie coś ubyło względem tego, co zapisaliśmy jako widoczne.
-        val revoked = seenNamesInPrefs.filter { name -> currentBadges.none { it.name == name } }
-        if (revoked.isNotEmpty()) {
-            viewModelScope.launch { authRepository.revokeBadges(revoked) }
-            // Nie czyścimy całego stanu seen, bo to spowoduje ponowne gratulacje dla reszty.
-            // Zamiast tego usuwamy tylko te odebrane z lokalnego zapisu.
-            badgePreferences.setSeenBadges(userId, currentNames)
-        }
-
-        if (newlyEarned.isNotEmpty()) {
-            // Rejestrujemy wykryte odznaki, aby nie wykrywać ich ponownie przed zatwierdzeniem.
-            detectedBadgeNames = detectedBadgeNames + newlyEarned.map { it.name }
-            pendingSeenBadgesUserId = userId
-            // Przygotowujemy KOMPLETNY stan odznak do zapisu w Prefs po kliknięciu "Super!".
-            pendingSeenBadgeNames = currentNames
-            
-            if (isInitialCollectionPhase) {
-                badgeBuffer.addAll(newlyEarned)
-            } else {
-                viewModelScope.launch {
-                    authRepository.recordBadgesEarned(newlyEarned.map { it.name })
+        if (fromRanking.isNotEmpty()) {
+            viewModelScope.launch {
+                if (authRepository.recordBadgesEarned(fromRanking.map { it.name }) is OpResult.Success) {
+                    _uiState.update { it.copy(newlyEarnedBadges = it.newlyEarnedBadges + fromRanking) }
                 }
             }
-            return newlyEarned
         }
-        return emptyList()
+        return fromCounters
+    }
+
+    /** Nowy telefon lub ponowna instalacja: dawno zdobyte odznaki nie są powodem do ponownych gratulacji. */
+    private fun rememberOldBadges(user: User): Set<String> {
+        val cutoff = System.currentTimeMillis() - OLD_BADGE_AGE_MS
+        val old = user.badgeEarnedAt.filterValues { it < cutoff }.keys
+        badgePreferences.setSeenBadges(user.id, old)
+        return old
     }
 
     fun consumeAccountActionInfo() { _uiState.update { it.copy(accountActionInfo = null) } }

@@ -13,9 +13,9 @@ interface BadgePreferences {
      * Pobiera nazwy odznak, które zostały już pokazane wskazanemu użytkownikowi.
      *
      * @param uid identyfikator użytkownika, rozdzielający stan między kontami na urządzeniu.
-     * @return zapisany zbiór nazw albo pusty zbiór, gdy użytkownik nie widział jeszcze odznak.
+     * @return zapisany zbiór nazw albo `null`, gdy na tym urządzeniu nie ma jeszcze zapisu dla tego konta.
      */
-    fun getSeenBadges(uid: String): Set<String>
+    fun getSeenBadges(uid: String): Set<String>?
 
     /**
      * Zastępuje lokalny zbiór odznak oznaczonych jako pokazane.
