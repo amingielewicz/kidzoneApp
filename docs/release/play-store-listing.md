@@ -228,10 +228,13 @@ Kolejność zrzutów: mapa, szczegóły miejsca z udogodnieniami, lista z filtra
 
 Zrzuty zrób po usunięciu danych testowych, na prawdziwych miejscach, bez nicków innych osób i bez zdjęć dzieci.
 
-## 8. Do rozstrzygnięcia przed wysłaniem
+## 8. Przycisk wsparcia Suppi
 
-- [ ] **Przycisk wsparcia Suppi w Profilu.** Zasady płatności zabraniają kierowania do innych metod płatności niż Google Play. Wyjątek obejmuje napiwki, które w 100% trafiają do twórcy i nic nie dają w zamian. Google nie mówi wprost, czy dotyczy to wpłat dla autora aplikacji, więc istnieje ryzyko odrzucenia.
-- [ ] **Obrazek tego przycisku** ładuje się z `suppi.pl` na ekranie Profilu, więc serwis dostaje adres IP użytkownika. Nie ma tego w polityce prywatności ani w Data Safety.
+Decyzja właściciela z 1.01.2027: przycisk zostaje jako napiwek. Jeśli Google go odrzuci, usuwamy go z aplikacji.
+
+- **Ryzyko.** Zasady płatności zabraniają kierowania do innych metod płatności niż Google Play. Wyjątek obejmuje napiwki, które w 100% trafiają do twórcy i nic nie dają w zamian. Google nie mówi wprost, czy dotyczy to wpłat dla autora aplikacji, więc istnieje ryzyko odrzucenia.
+- **Argumenty dla Google.** Wpłata jest dobrowolna, nic nie odblokowuje, a Suppi deklaruje, że 100% trafia do twórcy. Nie dodawaj za nią odznak ani innych korzyści, bo wtedy wyjątek przestaje działać.
+- **Prywatność.** Obrazek przycisku ładuje się z `suppi.pl`, więc serwis dostaje adres IP użytkownika. Opisuje to polityka prywatności na stronie i w aplikacji.
 
 ## Źródła
 

@@ -21,6 +21,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ekrany startu, logowania, rejestracji i powitania mają ciemne tło w trybie ciemnym.
 - Aplikacja zbiera dane o używaniu i szybkości działania tylko za zgodą; decyzję można zmienić w Profilu. Pytanie pojawia się przy otwarciu aplikacji, najwcześniej dzień po akceptacji Regulaminu.
 - Zaktualizowano politykę prywatności, regulamin i stronę usuwania konta.
+- Polityka prywatności opisuje przycisk wsparcia Suppi i adres IP, który ten serwis otrzymuje.
 - Aplikacja nie pobiera identyfikatora reklamowego.
 - Usunięto niedziałającą lokalizację po adresie IP; bez zgody na lokalizację ekran Start pokazuje, jak dotąd, okolice Warszawy.
 - Nowy wygląd e-maili: logo kidZone i przyciski zamiast długich linków, także przy weryfikacji konta, resecie hasła i zmianie adresu.
