@@ -42,16 +42,21 @@ class FirestoreUserReportRepository @Inject constructor(
             if (previous.documents.any { it.getString("status") == STATUS_PENDING }) {
                 throw RepositoryException.AlreadyReported(R.string.error_already_reported_user)
             }
-            reports.add(
-                mapOf(
-                    "reportedUserId" to reportedUserId,
-                    "reporterId" to reporterId,
-                    "reason" to reason,
-                    "comment" to comment,
-                    "createdAtMillis" to System.currentTimeMillis(),
-                    "status" to STATUS_PENDING
+            // Samego zgłoszenia przed zapisem reguły nie pokażą, więc czytamy profil zgłaszającego.
+            val reporter = firestore.collection(FirestoreCollections.USERS).document(reporterId)
+            firestore.writeOnServer(reporter) { transaction, _ ->
+                transaction.set(
+                    reports.document(),
+                    mapOf(
+                        "reportedUserId" to reportedUserId,
+                        "reporterId" to reporterId,
+                        "reason" to reason,
+                        "comment" to comment,
+                        "createdAtMillis" to System.currentTimeMillis(),
+                        "status" to STATUS_PENDING
+                    )
                 )
-            ).await()
+            }
         }
     } catch (e: CancellationException) {
         throw e

@@ -101,7 +101,7 @@ fun MyPlacesScreen(
                 }
                 is MyPlacesViewModel.UiState.Error -> {
                     Text(
-                        text = s.message,
+                        text = s.message.asString(),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
                             .align(Alignment.Center)

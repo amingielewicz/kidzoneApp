@@ -34,6 +34,7 @@ import com.kidzone.utils.PhotoHasher
 import com.kidzone.utils.PhotoUploader
 import com.kidzone.utils.RepositoryException
 import com.kidzone.utils.UiText
+import com.kidzone.utils.toPlacesErrorMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -324,7 +325,9 @@ class PlaceDetailsViewModel @Inject constructor(
                 is OpResult.Failure -> _uiState.update {
                     it.copy(
                         isDeleting = false,
-                        deleteErrorMessage = UiText.StringResource(R.string.error_unknown)
+                        deleteErrorMessage = result.error.toPlacesErrorMessage(
+                            UiText.StringResource(R.string.error_unknown)
+                        )
                     )
                 }
             }
@@ -398,10 +401,10 @@ class PlaceDetailsViewModel @Inject constructor(
 
     fun deleteReview(reviewId: String) {
         val place = (_uiState.value.screenState as? ScreenState.Content)?.data ?: return
+        val deleted = _uiState.value.reviews.firstOrNull { it.id == reviewId }
         viewModelScope.launch {
             when (val result = reviewRepository.deleteReview(reviewId)) {
                 is OpResult.Success -> {
-                    val deleted = _uiState.value.reviews.firstOrNull { it.id == reviewId }
                     if (deleted != null) {
                         val oldCount = place.reviewsCount
                         val oldAvg = place.averageRating
@@ -441,7 +444,15 @@ class PlaceDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(shouldRequestReview = false) }
     }
 
+    /** Stałe do zamknięcia formularza: ponowny zapis po błędzie nie może utworzyć drugiej opinii. */
+    private var newReviewId = UUID.randomUUID().toString()
+
+    /** Zdjęcia wysłane w nieudanej próbie zapisu nowej opinii (adres i hash). */
+    private val uploadedReviewPhotos = mutableMapOf<android.net.Uri, Pair<String, String>>()
+
     fun openAddReviewSheet() {
+        newReviewId = UUID.randomUUID().toString()
+        uploadedReviewPhotos.clear()
         _uiState.update {
             it.copy(showAddReviewSheet = true, addReviewError = null, editingReview = null)
         }
@@ -522,12 +533,20 @@ class PlaceDetailsViewModel @Inject constructor(
         comment: String,
         photoUris: List<android.net.Uri>
     ) {
-        val targetReviewId = UUID.randomUUID().toString()
+        val targetReviewId = newReviewId
+        var photosFailed = false
         val uploadedPhotoUrls = mutableListOf<String>()
         val photoHashesMap = mutableMapOf<String, String>()
         val seenHashes = mutableSetOf<String>()
 
-        for (uri in photoUris) {
+        val (sentEarlier, toSend) = photoUris.partition { it in uploadedReviewPhotos }
+        sentEarlier.mapNotNull(uploadedReviewPhotos::get).forEach { (url, hash) ->
+            uploadedPhotoUrls.add(url)
+            photoHashesMap[url] = hash
+            seenHashes.add(hash)
+        }
+
+        for (uri in toSend) {
             val bytes = imageCompressor.compressToWebp(uri)
             if (bytes != null) {
                 val hash = photoHasher.computeHash(bytes)
@@ -541,7 +560,10 @@ class PlaceDetailsViewModel @Inject constructor(
                     )
                     uploadedPhotoUrls.add(url)
                     photoHashesMap[url] = hash
-                } catch (_: Exception) {
+                    uploadedReviewPhotos[uri] = url to hash
+                } catch (e: Exception) {
+                    Timber.w(e, "Could not upload a review photo")
+                    photosFailed = true
                 }
             }
         }
@@ -578,6 +600,7 @@ class PlaceDetailsViewModel @Inject constructor(
                         addReviewError = null,
                         editingReview = null,
                         reviewActionEvent = ReviewActionEvent.ADDED,
+                        placePhotoError = photoUploadError(photosFailed),
                         shouldRequestReview = inAppReviewManager.onReviewSubmitted()
                     )
                 }
@@ -612,6 +635,7 @@ class PlaceDetailsViewModel @Inject constructor(
 
         val newUploadedUrls = mutableListOf<String>()
         var reviewDuplicatesSkipped = 0
+        var photosFailed = false
 
         for (uri in photoUris) {
             val bytes = imageCompressor.compressToWebp(uri)
@@ -630,7 +654,9 @@ class PlaceDetailsViewModel @Inject constructor(
                     )
                     newUploadedUrls.add(url)
                     finalHashesMap[url] = hash
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Timber.w(e, "Could not upload a review photo")
+                    photosFailed = true
                 }
             }
         }
@@ -687,7 +713,8 @@ class PlaceDetailsViewModel @Inject constructor(
                         showAddReviewSheet = false,
                         addReviewError = null,
                         editingReview = null,
-                        reviewActionEvent = ReviewActionEvent.UPDATED
+                        reviewActionEvent = ReviewActionEvent.UPDATED,
+                        placePhotoError = photoUploadError(photosFailed)
                     )
                 }
             }
@@ -1036,14 +1063,14 @@ class PlaceDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun mapReviewError(e: Throwable): UiText = when (e) {
-        is RepositoryException ->
-            UiText.StringResource(e.messageRes)
+    private fun photoUploadError(failed: Boolean): UiText? =
+        if (failed) UiText.StringResource(R.string.error_review_photo_skipped) else null
 
+    private fun mapReviewError(e: Throwable): UiText = when (e) {
         is TimeoutException ->
             UiText.StringResource(R.string.error_timeout)
 
-        else -> UiText.StringResource(R.string.error_unknown)
+        else -> e.toPlacesErrorMessage(UiText.StringResource(R.string.error_unknown))
     }
 
 }

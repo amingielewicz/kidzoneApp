@@ -420,6 +420,8 @@
     <string name="password_requirement_met">Spełnione</string>
     <string name="password_requirement_not_met">Niespełnione</string>
     <string name="error_save_photo">Nie udało się dodać zdjęcia. Spróbuj ponownie.</string>
+    <string name="error_review_photo_skipped">Opinia zapisana, ale nie udało się dodać wszystkich zdjęć.</string>
+    <string name="error_fetch_reviews">Nie udało się wczytać opinii</string>
     <string name="duplicate_photo_error">To zdjęcie zostało już dodane. Nie można dodać duplikatu.</string>
     <string name="back">Wróć</string>
     <string name="more_actions">Więcej akcji</string>

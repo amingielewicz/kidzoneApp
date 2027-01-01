@@ -418,6 +418,8 @@
     <string name="password_requirement_met">Met</string>
     <string name="password_requirement_not_met">Not met</string>
     <string name="error_save_photo">Could not add the photo. Please try again.</string>
+    <string name="error_review_photo_skipped">Review saved, but some photos could not be added.</string>
+    <string name="error_fetch_reviews">Could not load reviews</string>
     <string name="duplicate_photo_error">This photo has already been added. Duplicates are not allowed.</string>
     <string name="back">Back</string>
     <string name="more_actions">More actions</string>

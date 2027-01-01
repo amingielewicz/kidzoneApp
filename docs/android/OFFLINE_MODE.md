@@ -88,6 +88,8 @@ Aktualne zapisy są online-first:
 - nie jest emitowany fałszywy sukces,
 - ponowienie nie może utworzyć duplikatu.
 
+Miejsca, opinie i zgłoszenia zapisuje `FirebaseFirestore.writeOnServer` (transakcja, która najpierw czyta z serwera, a po 30 sekundach porzuca zapis), a nie zwykłe `set()`, `add()` lub `delete()`. Te ostatnie Firestore odkłada bez sieci i wykonuje po jej powrocie, mimo że użytkownik zobaczył już błąd. Nowe miejsce i opinia zachowują to samo id przy ponownej próbie.
+
 ## Kolejka zapisów
 
 `SyncManager.enqueue()` i `SyncWorker` stanowią przygotowanie do przyszłego replay, ale nie oznaczają gotowej funkcji offline-first.

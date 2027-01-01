@@ -2,9 +2,11 @@ package com.kidzone.presentation.place.myplaces
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kidzone.R
 import com.kidzone.domain.model.Place
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.PlaceRepository
+import com.kidzone.utils.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
+import timber.log.Timber
 
 /**
  * 🎯 Odpowiedzialności:
@@ -78,7 +81,7 @@ class MyPlacesViewModel @Inject constructor(
          *
          * @property message zmapowany komunikat błędu przeznaczony dla UI.
          */
-        data class Error(val message: String) : UiState
+        data class Error(val message: UiText) : UiState
     }
 
     /**
@@ -95,7 +98,8 @@ class MyPlacesViewModel @Inject constructor(
                     .map<List<Place>, UiState> { UiState.Ready(it) }
                     .onStart { emit(UiState.Loading) }
                     .catch { error ->
-                        emit(UiState.Error(error.message ?: "Could not load your places"))
+                        Timber.w(error, "Could not load own places")
+                        emit(UiState.Error(UiText.StringResource(R.string.error_fetch_list)))
                     }
             }
         }

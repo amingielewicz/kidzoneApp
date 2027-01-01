@@ -9,16 +9,19 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Transaction
 import com.kidzone.data.local.ReviewDao
-import com.kidzone.data.local.ReviewEntity
 import com.kidzone.data.remote.FirestoreCollections
-import com.kidzone.domain.model.Review
+import com.kidzone.data.remote.dto.ReviewDto
 import com.kidzone.testutil.MainDispatcherRule
 import com.kidzone.testutil.TestFixtures
+import com.kidzone.testutil.failsTransactions
+import com.kidzone.testutil.runsTransactions
 import com.kidzone.utils.AppConfig
 import com.kidzone.utils.OpResult
 import com.kidzone.utils.RepositoryException
 import io.mockk.*
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,6 +43,7 @@ class FirestoreReviewRepositoryTest {
     }
 
     private lateinit var firestore: FirebaseFirestore
+    private lateinit var transaction: Transaction
     private lateinit var reviewDao: ReviewDao
     private lateinit var repository: FirestoreReviewRepository
 
@@ -49,6 +53,7 @@ class FirestoreReviewRepositoryTest {
     @BeforeEach
     fun setUp() {
         firestore = mockk(relaxed = true)
+        transaction = firestore.runsTransactions()
         reviewDao = mockk(relaxed = true)
         reviewsCollection = mockk(relaxed = true)
         reviewReportsCollection = mockk(relaxed = true)
@@ -128,13 +133,6 @@ class FirestoreReviewRepositoryTest {
             every { reviewsCollection.document() } returns docRef
             every { reviewsCollection.document("new-review-id") } returns docRef
 
-            val task = mockk<Task<Void>>(relaxed = true)
-            every { task.isComplete } returns true
-            every { task.isSuccessful } returns true
-            every { task.isCanceled } returns false
-            every { task.exception } returns null
-            every { task.result } returns null
-            every { docRef.set(any()) } returns task
 
             val result = repository.addReview(review)
 
@@ -153,13 +151,6 @@ class FirestoreReviewRepositoryTest {
             every { reviewsCollection.document() } returns docRef
             every { reviewsCollection.document("generated-id") } returns docRef
 
-            val task = mockk<Task<Void>>(relaxed = true)
-            every { task.isComplete } returns true
-            every { task.isSuccessful } returns true
-            every { task.isCanceled } returns false
-            every { task.exception } returns null
-            every { task.result } returns null
-            every { docRef.set(any()) } returns task
 
             val result = repository.addReview(review)
 
@@ -176,17 +167,25 @@ class FirestoreReviewRepositoryTest {
             every { reviewsCollection.document() } returns docRef
             every { reviewsCollection.document("new-id") } returns docRef
 
-            val task = mockk<Task<Void>>(relaxed = true)
-            every { task.isComplete } returns true
-            every { task.isSuccessful } returns true
-            every { task.isCanceled } returns false
-            every { task.exception } returns null
-            every { task.result } returns null
-            every { docRef.set(any()) } returns task
 
             repository.addReview(review)
 
             coVerify { reviewDao.upsert(match { it.id == "new-id" }) }
+        }
+
+        @Test
+        fun `repeated save keeps the original creation date`() = runTest {
+            val docRef = mockk<DocumentReference>(relaxed = true)
+            every { reviewsCollection.document("r1") } returns docRef
+            val earlier = mockk<DocumentSnapshot>()
+            every { earlier.toObject(ReviewDto::class.java) } returns ReviewDto(createdAtMillis = 5L)
+            every { transaction.get(docRef) } returns earlier
+
+            val result = repository.addReview(TestFixtures.review(id = "r1").copy(createdAtMillis = 9L))
+
+            assertTrue(result is OpResult.Success)
+            verify { transaction.set(docRef, match<ReviewDto> { it.createdAtMillis == 5L }) }
+            verify(exactly = 0) { docRef.set(any()) }
         }
 
         @Test
@@ -197,7 +196,7 @@ class FirestoreReviewRepositoryTest {
             every { docRef.id } returns "new-id"
             every { reviewsCollection.document() } returns docRef
             every { reviewsCollection.document("new-id") } returns docRef
-            every { docRef.set(any()) } throws UnknownHostException("offline")
+            firestore.failsTransactions(UnknownHostException("offline"))
 
             val result = repository.addReview(review)
 
@@ -251,13 +250,6 @@ class FirestoreReviewRepositoryTest {
             val docRef = mockk<DocumentReference>(relaxed = true)
             every { reviewsCollection.document("r1") } returns docRef
 
-            val task = mockk<Task<Void>>(relaxed = true)
-            every { task.isComplete } returns true
-            every { task.isSuccessful } returns true
-            every { task.isCanceled } returns false
-            every { task.exception } returns null
-            every { task.result } returns null
-            every { docRef.set(any()) } returns task
 
             val result = repository.updateReview(review)
 
@@ -273,7 +265,7 @@ class FirestoreReviewRepositoryTest {
 
             val docRef = mockk<DocumentReference>(relaxed = true)
             every { reviewsCollection.document("r1") } returns docRef
-            every { docRef.set(any()) } throws UnknownHostException("offline")
+            firestore.failsTransactions(UnknownHostException("offline"))
 
             val result = repository.updateReview(review)
 
@@ -303,18 +295,12 @@ class FirestoreReviewRepositoryTest {
         fun `successful deletion removes from cache`() = runTest {
             val docRef = mockk<DocumentReference>(relaxed = true)
             every { reviewsCollection.document("r1") } returns docRef
-
-            val task = mockk<Task<Void>>(relaxed = true)
-            every { task.isComplete } returns true
-            every { task.isSuccessful } returns true
-            every { task.isCanceled } returns false
-            every { task.exception } returns null
-            every { task.result } returns null
-            every { docRef.delete() } returns task
+            val existing = firestore.runsTransactions(documentExists = true)
 
             val result = repository.deleteReview("r1")
 
             assertTrue(result is OpResult.Success)
+            verify { existing.delete(docRef) }
             coVerify { reviewDao.deleteById("r1") }
         }
 
@@ -322,7 +308,7 @@ class FirestoreReviewRepositoryTest {
         fun `network failure does not enqueue optimistic offline delete`() = runTest {
             val docRef = mockk<DocumentReference>(relaxed = true)
             every { reviewsCollection.document("r1") } returns docRef
-            every { docRef.delete() } throws UnknownHostException("offline")
+            firestore.failsTransactions(UnknownHostException("offline"))
 
             val result = repository.deleteReview("r1")
 
