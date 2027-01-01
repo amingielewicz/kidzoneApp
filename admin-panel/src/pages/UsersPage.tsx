@@ -49,6 +49,7 @@ import { usePagination } from '../hooks/usePagination';
 import { useToast } from '../hooks/useToast';
 import { callFunction } from '../services/cloudFunctions';
 import { db } from '../services/firebase';
+import { firestoreUrl } from '../services/firebaseConsole';
 import { userEmails, userNames } from '../services/lookups';
 import { sendPasswordReset } from '../services/passwordReset';
 import { setAdminRole } from '../services/userRole';
@@ -343,7 +344,7 @@ export default function UsersPage() {
                       <Avatar src={user.avatarUrl} sx={{ width: 34, height: 34, fontSize: 14 }}>
                         {user.name?.charAt(0) || '?'}
                       </Avatar>
-                      <Box>
+                      <Box flex={1} minWidth={0}>
                         <Box display="flex" alignItems="center" gap={1}>
                           <Typography variant="body2" fontWeight={600}>
                             {user.name || 'Bez nazwy'}
@@ -353,7 +354,11 @@ export default function UsersPage() {
                           )}
                           {user.id === currentUser?.uid && <Chip label="Ty" size="small" />}
                         </Box>
-                        <CopyId id={user.id} of="użytkownika" />
+                        <CopyId
+                          id={user.id}
+                          of="użytkownika"
+                          href={firestoreUrl('users', user.id)}
+                        />
                       </Box>
                     </Box>
                   </TableCell>
