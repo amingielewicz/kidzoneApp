@@ -4,6 +4,7 @@ import { AMENITY_LABELS, normalizeAmenities } from './amenities';
 import { parseLatitude, parseLongitude } from './coordinates';
 import { deleteAndVerify } from './deletion';
 import { replyUrl } from './messages';
+import { pageWindow } from './pageWindow';
 import { buildPlaceUpdates, isAllowedChange } from './placeChanges';
 import { isRecentlyActive } from './format';
 import { addPhotoFields, md5Base64ToHex } from './placePhotos';
@@ -121,6 +122,23 @@ describe('replyUrl', () => {
 
   it('is empty without an address', () => {
     expect(replyUrl({ ...message, reporterEmail: '' })).toBe('');
+  });
+});
+
+describe('pageWindow', () => {
+  it('shows ten pages and leads to the neighbouring ones', () => {
+    expect(pageWindow(1, 24)).toEqual({
+      pages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      previous: null,
+      next: 11,
+    });
+    expect(pageWindow(10, 24).next).toBe(11);
+    expect(pageWindow(11, 24)).toMatchObject({ previous: 10, next: 21 });
+    expect(pageWindow(24, 24)).toEqual({ pages: [21, 22, 23, 24], previous: 20, next: null });
+  });
+
+  it('has no neighbours when everything fits', () => {
+    expect(pageWindow(2, 10)).toMatchObject({ previous: null, next: null });
   });
 });
 
