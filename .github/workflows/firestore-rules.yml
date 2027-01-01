@@ -48,7 +48,7 @@ jobs:
 
       - name: Install test dependencies
         working-directory: tests/firestore-rules
-        run: npm install
+        run: npm ci
 
       - name: Start Firebase emulators and run rules tests
         working-directory: tests/firestore-rules
