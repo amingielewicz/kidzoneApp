@@ -30,6 +30,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Formularz opinii przyjmuje do 500 znaków, tyle, ile można zapisać; wcześniej licznik pokazywał 1000, a dłuższa opinia nie dawała się opublikować.
 - Gdy nie uda się usunąć opinii lub jej zdjęcia, pojawia się komunikat.
 - Bez internetu okno usuwania od razu o tym informuje; wcześniej opinia znikała, a aplikacja usuwała ją po powrocie sieci.
 - Gwiazdki w formularzu opinii są żółte, jak w reszcie aplikacji.
