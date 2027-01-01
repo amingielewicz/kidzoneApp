@@ -1,4 +1,5 @@
 import { adminFetch } from './api';
+import { USE_EMULATORS } from './firebase';
 
 /**
  * Cloud Functions base URL — constructed from environment config.
@@ -12,7 +13,9 @@ import { adminFetch } from './api';
  */
 const CF_REGION = import.meta.env.VITE_CF_REGION || 'us-central1';
 const PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID || 'playground-705e7162';
-const CF_BASE_URL = `https://${CF_REGION}-${PROJECT_ID}.cloudfunctions.net`;
+const CF_BASE_URL = USE_EMULATORS
+  ? `http://127.0.0.1:5001/demo-kidzone/${CF_REGION}`
+  : `https://${CF_REGION}-${PROJECT_ID}.cloudfunctions.net`;
 
 /**
  * Call a Cloud Function by name with query parameters.

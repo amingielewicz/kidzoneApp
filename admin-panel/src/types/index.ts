@@ -62,17 +62,6 @@ export interface AppUser {
 }
 
 // --- Reports ---
-export interface PlaceReport {
-  id: string;
-  placeId: string;
-  reporterId: string;
-  reason: PlaceReportReason;
-  comment: string;
-  status: ReportStatus;
-  createdAtMillis: number;
-  resolvedAtMillis?: number;
-}
-
 export type PlaceReportReason =
   | 'NOT_EXISTS'
   | 'INAPPROPRIATE'
@@ -88,17 +77,6 @@ export const PLACE_REPORT_REASON_LABELS: Record<PlaceReportReason, string> = {
   OTHER: 'Inne',
 };
 
-export interface ReviewReport {
-  id: string;
-  reviewId: string;
-  reporterId: string;
-  reason: ReviewReportReason;
-  comment: string;
-  status: ReportStatus;
-  createdAtMillis: number;
-  resolvedAtMillis?: number;
-}
-
 export type ReviewReportReason = 'SPAM' | 'OFFENSIVE' | 'FALSE_INFO' | 'NOT_RELEVANT' | 'OTHER';
 
 export const REVIEW_REPORT_REASON_LABELS: Record<ReviewReportReason, string> = {
@@ -108,17 +86,6 @@ export const REVIEW_REPORT_REASON_LABELS: Record<ReviewReportReason, string> = {
   NOT_RELEVANT: 'Nie dotyczy tego miejsca',
   OTHER: 'Inne',
 };
-
-export interface PhotoReport {
-  id: string;
-  photoUrl: string;
-  reporterId: string;
-  reason: PhotoReportReason;
-  comment: string;
-  status: ReportStatus;
-  createdAtMillis: number;
-  resolvedAtMillis?: number;
-}
 
 export type PhotoReportReason =
   | 'INAPPROPRIATE'
@@ -134,17 +101,6 @@ export const PHOTO_REPORT_REASON_LABELS: Record<PhotoReportReason, string> = {
   OFFENSIVE: 'Obraźliwe / wulgarne',
   OTHER: 'Inne',
 };
-
-export interface UserReport {
-  id: string;
-  reportedUserId: string;
-  reporterId: string;
-  reason: UserReportReason;
-  comment: string;
-  status: ReportStatus;
-  createdAtMillis: number;
-  resolvedAtMillis?: number;
-}
 
 export type UserReportReason =
   | 'HARASSMENT'
@@ -163,6 +119,41 @@ export const USER_REPORT_REASON_LABELS: Record<UserReportReason, string> = {
 
 export type ReportStatus = 'pending' | 'resolved' | 'dismissed';
 
+export const REPORT_KINDS = ['place', 'review', 'photo', 'user'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+
+export const REPORT_COLLECTIONS: Record<ReportKind, string> = {
+  place: 'place_reports',
+  review: 'review_reports',
+  photo: 'photo_reports',
+  user: 'user_reports',
+};
+
+/** Zgłoszenie dowolnego rodzaju; pole z ID zgłoszonej treści zależy od rodzaju. */
+export interface AnyReport {
+  id: string;
+  reporterId: string;
+  reason: string;
+  comment?: string;
+  status: ReportStatus;
+  createdAtMillis: number;
+  placeId?: string;
+  reviewId?: string;
+  photoUrl?: string;
+  reportedUserId?: string;
+}
+
+const REASON_LABELS: Record<ReportKind, Record<string, string>> = {
+  place: PLACE_REPORT_REASON_LABELS,
+  review: REVIEW_REPORT_REASON_LABELS,
+  photo: PHOTO_REPORT_REASON_LABELS,
+  user: USER_REPORT_REASON_LABELS,
+};
+
+export function reasonLabel(kind: ReportKind, reason: string): string {
+  return REASON_LABELS[kind][reason] ?? (reason || '—');
+}
+
 // --- Place Change Requests ---
 export interface PlaceChangeRequest {
   id: string;
@@ -170,6 +161,7 @@ export interface PlaceChangeRequest {
   requesterId: string;
   type: 'EDIT' | 'LOCATION';
   changes: Record<string, unknown>;
+  comment?: string;
   status: ReportStatus;
   createdAtMillis: number;
   resolvedAtMillis?: number;

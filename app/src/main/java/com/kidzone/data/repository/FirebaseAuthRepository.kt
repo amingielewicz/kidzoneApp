@@ -324,6 +324,7 @@ class FirebaseAuthRepository @Inject constructor(
         }
     }
 
+    @Suppress("ThrowsCount")
     private suspend fun signInCountingFailures(email: String, password: String): AuthResult {
         loginAttemptLimiter.check(email)
         val result = try {
@@ -334,6 +335,9 @@ class FirebaseAuthRepository @Inject constructor(
         } catch (e: FirebaseAuthInvalidUserException) {
             loginAttemptLimiter.recordFailure(email)
             throw e
+        } catch (e: FirebaseTooManyRequestsException) {
+            Timber.w(e, "Firebase blocked sign-in attempts")
+            throw AuthException.TooManyLoginAttempts
         }
         loginAttemptLimiter.clear(email)
         return result

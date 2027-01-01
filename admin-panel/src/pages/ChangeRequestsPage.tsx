@@ -1,582 +1,256 @@
-import { useEffect, useState, useRef } from 'react';
+import { useState } from 'react';
 import {
-  Alert,
-  Box,
-  Typography,
+  Card,
+  Chip,
+  FormControl,
+  IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Paper,
-  Chip,
-  IconButton,
-  CircularProgress,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
   Tooltip,
-  TableSortLabel,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
+  Typography,
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import CancelIcon from '@mui/icons-material/Cancel';
+import DoNotDisturbIcon from '@mui/icons-material/DoNotDisturb';
 import VisibilityIcon from '@mui/icons-material/Visibility';
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import { collection, query, orderBy, getDocs, doc, updateDoc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { PageHeader } from '../components/PageHeader';
+import { SortableCell } from '../components/SortableCell';
+import { StatusChip } from '../components/StatusChip';
+import { StatusSelect } from '../components/StatusSelect';
+import { TableStates } from '../components/TableStates';
+import { useActionDialog } from '../hooks/useActionDialog';
+import { useLookup } from '../hooks/useLookup';
+import { MODERATION_LIMIT, StatusFilter, useModerationList } from '../hooks/useModerationList';
+import { usePagination } from '../hooks/usePagination';
+import { usePending } from '../hooks/usePending';
+import { useToast } from '../hooks/useToast';
 import { db } from '../services/firebase';
-import { getUserEmail } from '../services/userEmail';
-import { useErrorSnackbar } from '../hooks/useErrorSnackbar';
-import { AMENITY_LABELS } from '../utils/amenities';
-import { buildPlaceUpdates, isAllowedChange } from '../utils/placeChanges';
-import { PlaceChangeRequest, PLACE_CATEGORY_LABELS, PlaceCategory, ReportStatus } from '../types';
-
-function statusChip(status: string) {
-  switch (status) {
-    case 'pending':
-      return <Chip label="Oczekuje" color="warning" size="small" />;
-    case 'resolved':
-      return <Chip label="Zatwierdzone" color="success" size="small" />;
-    case 'dismissed':
-      return <Chip label="Odrzucone" color="default" size="small" />;
-    default:
-      return <Chip label={status} size="small" />;
-  }
-}
-
-function formatDate(millis: number): string {
-  return new Date(millis).toLocaleDateString('pl-PL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-const FIELD_LABELS: Record<string, string> = {
-  name: 'Nazwa',
-  description: 'Opis',
-  category: 'Kategoria',
-  amenities: 'Udogodnienia',
-  latitude: 'Szerokość geo.',
-  longitude: 'Długość geo.',
-  address: 'Adres',
-};
-
-function formatChangeValue(key: string, value: unknown): string {
-  if (key === 'category') {
-    return PLACE_CATEGORY_LABELS[value as PlaceCategory] || String(value);
-  }
-  if (key === 'amenities' && Array.isArray(value)) {
-    return (value as string[]).map((a) => AMENITY_LABELS[a] || a).join(', ');
-  }
-  return String(value);
-}
+import { placeNames } from '../services/lookups';
+import { PlaceChangeRequest, ReportStatus } from '../types';
+import { fieldLabel, formatFieldValue } from '../utils/changeLabels';
+import { compareValues, formatDateTime, SortDir } from '../utils/format';
+import { buildPlaceUpdates } from '../utils/placeChanges';
+import { UserFacingError } from '../utils/userFacingError';
+import { ChangeRequestDialog } from './changeRequests/ChangeRequestDialog';
 
 type SortField = 'createdAtMillis' | 'type';
-type SortDir = 'asc' | 'desc';
 
-export function ChangeRequestsPage() {
-  const { showError, errorSnackbar } = useErrorSnackbar();
-  const [requests, setRequests] = useState<PlaceChangeRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<ReportStatus | 'all'>('pending');
-  const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [sortField, setSortField] = useState<SortField>('createdAtMillis');
-  const [sortDir, setSortDir] = useState<SortDir>('desc');
-  const [detailRequest, setDetailRequest] = useState<PlaceChangeRequest | null>(null);
-  const [placeName, setPlaceName] = useState<string>('');
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmTitle, setConfirmTitle] = useState('');
-  const confirmActionRef = useRef<(() => Promise<void>) | null>(null);
+export default function ChangeRequestsPage() {
+  const [status, setStatusFilter] = useState<StatusFilter>('pending');
+  const [type, setType] = useState('all');
+  const [sort, setSort] = useState<{ field: SortField; dir: SortDir }>({
+    field: 'createdAtMillis',
+    dir: 'desc',
+  });
+  const [detail, setDetail] = useState<PlaceChangeRequest | null>(null);
+  const { refresh: refreshPending } = usePending();
+  const { ask, actionDialog } = useActionDialog();
+  const { showError, showSuccess, toast } = useToast();
 
-  function confirm(title: string, action: () => Promise<void>) {
-    confirmActionRef.current = action;
-    setConfirmTitle(title);
-    setConfirmOpen(true);
-  }
-
-  async function handleConfirm() {
-    try {
-      await confirmActionRef.current?.();
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      showError(`Nie udało się zapisać zmiany: ${reason}`, err);
-    }
-    setConfirmOpen(false);
-    confirmActionRef.current = null;
-  }
-
-  useEffect(() => {
-    fetchRequests();
-  }, []);
-
-  async function fetchRequests() {
-    setLoading(true);
-    try {
-      const snap = await getDocs(
-        query(collection(db, 'place_change_requests'), orderBy('createdAtMillis', 'desc')),
-      );
-      setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PlaceChangeRequest));
-    } catch (err) {
-      console.error('Failed to fetch change requests:', err);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function getFilteredRequests(): PlaceChangeRequest[] {
-    let result = [...requests];
-
-    // Status filter
-    if (statusFilter !== 'all') {
-      result = result.filter((r) => r.status === statusFilter);
-    }
-
-    // Type filter
-    if (typeFilter !== 'all') {
-      result = result.filter((r) => r.type === typeFilter);
-    }
-
-    // Sort
-    result.sort((a, b) => {
-      let aVal: any = (a as any)[sortField] ?? '';
-      let bVal: any = (b as any)[sortField] ?? '';
-      if (typeof aVal === 'string') aVal = aVal.toLowerCase();
-      if (typeof bVal === 'string') bVal = bVal.toLowerCase();
-      if (aVal < bVal) return sortDir === 'asc' ? -1 : 1;
-      if (aVal > bVal) return sortDir === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-    return result;
-  }
-
-  function handleSort(field: SortField) {
-    if (sortField === field) {
-      setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDir('desc');
-    }
-  }
-
-  const [requesterEmail, setRequesterEmail] = useState('');
-
-  async function openDetail(request: PlaceChangeRequest) {
-    setDetailRequest(request);
-    setRequesterEmail('');
-    try {
-      const [placeDoc, userDoc] = await Promise.all([
-        getDoc(doc(db, 'places', request.placeId)),
-        getDoc(doc(db, 'users', request.requesterId)),
-      ]);
-      setPlaceName(placeDoc.exists() ? placeDoc.data()?.name || 'Bez nazwy' : 'Miejsce usunięte');
-      if (userDoc.exists()) {
-        setRequesterEmail(await getUserEmail(userDoc.id, userDoc.data()?.email));
-      }
-    } catch {
-      setPlaceName('Błąd pobierania');
-    }
-  }
-
-  async function approveRequest(request: PlaceChangeRequest) {
-    const placeRef = doc(db, 'places', request.placeId);
-    const placeSnap = await getDoc(placeRef);
-
-    if (placeSnap.exists()) {
-      await updateDoc(placeRef, buildPlaceUpdates(request.changes || {}));
-    }
-
-    await updateDoc(doc(db, 'place_change_requests', request.id), {
-      status: 'resolved',
-      resolvedAtMillis: Date.now(),
-    });
-
-    setDetailRequest(null);
-    await fetchRequests();
-  }
-
-  async function dismissRequest(requestId: string) {
-    await updateDoc(doc(db, 'place_change_requests', requestId), {
-      status: 'dismissed',
-      resolvedAtMillis: Date.now(),
-    });
-    setDetailRequest(null);
-    await fetchRequests();
-  }
-
-  async function changeRequestStatus(requestId: string, newStatus: string) {
-    const updates: any = { status: newStatus };
-    if (newStatus === 'pending') {
-      updates.resolvedAtMillis = null;
-    } else {
-      updates.resolvedAtMillis = Date.now();
-    }
-    try {
-      await updateDoc(doc(db, 'place_change_requests', requestId), updates);
-    } catch (err) {
-      showError('Nie udało się zmienić statusu propozycji. Spróbuj ponownie.', err);
-      return;
-    }
-    setDetailRequest(null);
-    await fetchRequests();
-  }
-
-  if (loading) {
-    return (
-      <Box display="flex" justifyContent="center" py={6}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  const pendingCount = requests.filter((r) => r.status === 'pending').length;
-  const filteredRequests = getFilteredRequests();
-  const skippedFields = Object.keys(detailRequest?.changes || {}).filter(
-    (field) => !isAllowedChange(field),
+  const list = useModerationList<PlaceChangeRequest>('place_change_requests', status);
+  const sorted = (list.items ?? [])
+    .filter((r) => type === 'all' || r.type === type)
+    .sort((a, b) => compareValues(a[sort.field], b[sort.field], sort.dir));
+  const { rows, pagination } = usePagination(sorted, `${status}/${type}`);
+  const places = useLookup(
+    placeNames,
+    rows.map((r) => r.placeId),
   );
 
+  async function saveStatus(request: PlaceChangeRequest, next: ReportStatus) {
+    await updateDoc(doc(db, 'place_change_requests', request.id), {
+      status: next,
+      resolvedAtMillis: next === 'pending' ? null : Date.now(),
+    });
+    list.setStatus(request.id, next);
+    setDetail(null);
+    void refreshPending();
+  }
+
+  async function approve(request: PlaceChangeRequest) {
+    const placeRef = doc(db, 'places', request.placeId);
+    if (!(await getDoc(placeRef)).exists()) {
+      throw new UserFacingError('To miejsce zostało usunięte. Możesz odrzucić propozycję.');
+    }
+    await updateDoc(placeRef, buildPlaceUpdates(request.changes || {}));
+    placeNames.forget(request.placeId);
+    await saveStatus(request, 'resolved');
+    showSuccess('Zmiany zapisane w miejscu.');
+  }
+
+  function askApprove(request: PlaceChangeRequest) {
+    ask({
+      title: 'Zatwierdzić propozycję?',
+      text: 'Zmiany od razu pojawią się w aplikacji.',
+      confirmLabel: 'Zatwierdź',
+      color: 'success',
+      errorText: 'Nie udało się zapisać zmian. Spróbuj ponownie.',
+      action: () => approve(request),
+    });
+  }
+
+  function askDismiss(request: PlaceChangeRequest) {
+    ask({
+      title: 'Odrzucić propozycję?',
+      text: 'Miejsce zostanie bez zmian.',
+      confirmLabel: 'Odrzuć',
+      errorText: 'Nie udało się odrzucić propozycji. Spróbuj ponownie.',
+      action: () => saveStatus(request, 'dismissed'),
+    });
+  }
+
   return (
-    <Box>
-      <Typography variant="h4" fontWeight={700} mb={1}>
-        Propozycje zmian
-      </Typography>
-
-      <Box display="flex" gap={2} mb={3} flexWrap="wrap" alignItems="center">
-        <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
-          Użytkownicy proponują korekty danych lub lokalizacji miejsc. Zatwierdź lub odrzuć.
-        </Typography>
-
-        <FormControl size="small" sx={{ minWidth: 150 }}>
-          <InputLabel>Status</InputLabel>
-          <Select
-            value={statusFilter}
-            label="Status"
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-          >
-            <MenuItem value="pending">Oczekujące ({pendingCount})</MenuItem>
-            <MenuItem value="resolved">Zatwierdzone</MenuItem>
-            <MenuItem value="dismissed">Odrzucone</MenuItem>
-            <MenuItem value="all">Wszystkie</MenuItem>
-          </Select>
-        </FormControl>
-
-        <FormControl size="small" sx={{ minWidth: 140 }}>
-          <InputLabel>Typ</InputLabel>
-          <Select value={typeFilter} label="Typ" onChange={(e) => setTypeFilter(e.target.value)}>
-            <MenuItem value="all">Wszystkie</MenuItem>
-            <MenuItem value="EDIT">Dane</MenuItem>
-            <MenuItem value="LOCATION">Lokalizacja</MenuItem>
-          </Select>
-        </FormControl>
-      </Box>
-
-      <TableContainer component={Paper}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell sx={{ width: 100 }}>
-                <TableSortLabel
-                  active={sortField === 'createdAtMillis'}
-                  direction={sortField === 'createdAtMillis' ? sortDir : 'desc'}
-                  onClick={() => handleSort('createdAtMillis')}
-                >
-                  Data
-                </TableSortLabel>
-              </TableCell>
-              <TableCell sx={{ width: 100 }}>
-                <TableSortLabel
-                  active={sortField === 'type'}
-                  direction={sortField === 'type' ? sortDir : 'asc'}
-                  onClick={() => handleSort('type')}
-                >
-                  Typ
-                </TableSortLabel>
-              </TableCell>
-              <TableCell>Place ID</TableCell>
-              <TableCell>Zmiany</TableCell>
-              <TableCell sx={{ width: 110 }}>Status</TableCell>
-              <TableCell sx={{ width: 100 }}>Akcje</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {filteredRequests.map((request) => (
-              <TableRow key={request.id} hover>
-                <TableCell>{formatDate(request.createdAtMillis)}</TableCell>
-                <TableCell>
-                  <Chip
-                    label={request.type === 'LOCATION' ? 'Lokalizacja' : 'Dane'}
-                    size="small"
-                    variant="outlined"
-                    color={request.type === 'LOCATION' ? 'info' : 'secondary'}
-                  />
-                </TableCell>
-                <TableCell>
-                  <Box display="flex" alignItems="center" gap={0.5}>
-                    <Tooltip title={request.placeId}>
-                      <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: 11 }}>
-                        {request.placeId.slice(0, 12)}...
-                      </Typography>
-                    </Tooltip>
-                    <Tooltip title="Kopiuj ID">
-                      <IconButton
-                        size="small"
-                        aria-label={`Kopiuj ID miejsca ${request.placeId}`}
-                        onClick={() => navigator.clipboard.writeText(request.placeId)}
-                      >
-                        <ContentCopyIcon sx={{ fontSize: 14 }} />
-                      </IconButton>
-                    </Tooltip>
-                  </Box>
-                </TableCell>
-                <TableCell>
-                  {Object.keys(request.changes || {}).map((key) => (
-                    <Chip
-                      key={key}
-                      label={FIELD_LABELS[key] || key}
-                      size="small"
-                      sx={{ mr: 0.5, mb: 0.5 }}
-                    />
-                  ))}
-                </TableCell>
-                <TableCell>{statusChip(request.status)}</TableCell>
-                <TableCell>
-                  <Box display="flex" flexDirection="row" alignItems="flex-start">
-                    <Tooltip title="Szczegóły">
-                      <IconButton
-                        size="small"
-                        aria-label={`Pokaż szczegóły propozycji zmian ${request.id}`}
-                        onClick={() => openDetail(request)}
-                      >
-                        <VisibilityIcon />
-                      </IconButton>
-                    </Tooltip>
-                    {request.status === 'pending' && (
-                      <Box display="flex" flexDirection="column">
-                        <Tooltip title="Zatwierdź zmiany">
-                          <IconButton
-                            color="success"
-                            size="small"
-                            aria-label={`Zatwierdź propozycję zmian ${request.id}`}
-                            onClick={() =>
-                              confirm('Zatwierdzić i zastosować zmiany do miejsca?', () =>
-                                approveRequest(request),
-                              )
-                            }
-                          >
-                            <CheckCircleIcon />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Odrzuć">
-                          <IconButton
-                            size="small"
-                            aria-label={`Odrzuć propozycję zmian ${request.id}`}
-                            sx={{ color: '#1976D2' }}
-                            onClick={() =>
-                              confirm('Odrzucić propozycję zmian?', () =>
-                                dismissRequest(request.id),
-                              )
-                            }
-                          >
-                            <CancelIcon />
-                          </IconButton>
-                        </Tooltip>
-                      </Box>
-                    )}
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ))}
-            {filteredRequests.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} align="center">
-                  Brak propozycji zmian
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
-
-      {/* Detail Dialog */}
-      <Dialog open={!!detailRequest} onClose={() => setDetailRequest(null)} maxWidth="sm" fullWidth>
-        {detailRequest && (
+    <>
+      <PageHeader
+        title="Propozycje zmian"
+        actions={
           <>
-            <DialogTitle
-              sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-            >
-              <span>
-                {detailRequest.type === 'LOCATION' ? 'Korekta lokalizacji' : 'Propozycja zmian'}
-              </span>
-              <IconButton
-                size="small"
-                aria-label="Zamknij szczegóły propozycji zmian"
-                onClick={() => setDetailRequest(null)}
+            <StatusSelect value={status} onChange={setStatusFilter} resolvedLabel="Zatwierdzone" />
+            <FormControl size="small" sx={{ minWidth: 140 }}>
+              <InputLabel id="type-label">Typ</InputLabel>
+              <Select
+                labelId="type-label"
+                label="Typ"
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                sx={{ bgcolor: 'background.paper' }}
               >
-                <CancelIcon />
-              </IconButton>
-            </DialogTitle>
-            <DialogContent dividers>
-              <Box display="flex" flexDirection="column" gap={1.5}>
-                <Typography variant="body2">
-                  <strong>Miejsce:</strong> {placeName}
-                </Typography>
-                <Box display="flex" alignItems="center" gap={0.5}>
-                  <Typography variant="body2">
-                    <strong>Place ID:</strong>{' '}
-                    <code style={{ fontSize: 12 }}>{detailRequest.placeId}</code>
-                  </Typography>
-                  <Tooltip title="Kopiuj Place ID">
-                    <IconButton
-                      size="small"
-                      aria-label={`Kopiuj ID miejsca ${detailRequest.placeId}`}
-                      onClick={() => navigator.clipboard.writeText(detailRequest.placeId)}
-                    >
-                      <ContentCopyIcon sx={{ fontSize: 14 }} />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-                <Box>
-                  <Typography variant="body2">
-                    <strong>Zgłaszający:</strong> {requesterEmail || '—'}
-                  </Typography>
-                  <Box display="flex" alignItems="center" gap={0.5}>
-                    <Typography variant="caption" color="text.secondary">
-                      UID: <code style={{ fontSize: 11 }}>{detailRequest.requesterId}</code>
-                    </Typography>
-                    <Tooltip title="Kopiuj UID">
-                      <IconButton
-                        size="small"
-                        aria-label={`Kopiuj UID zgłaszającego ${detailRequest.requesterId}`}
-                        onClick={() => navigator.clipboard.writeText(detailRequest.requesterId)}
-                      >
-                        <ContentCopyIcon sx={{ fontSize: 14 }} />
-                      </IconButton>
-                    </Tooltip>
-                  </Box>
-                </Box>
-                <Typography variant="body2">
-                  <strong>Data:</strong> {formatDate(detailRequest.createdAtMillis)}
-                </Typography>
-
-                <Typography variant="subtitle2" color="primary" mt={1}>
-                  Proponowane zmiany:
-                </Typography>
-                <Table size="small">
-                  <TableBody>
-                    {Object.entries(detailRequest.changes || {}).map(([key, value]) => (
-                      <TableRow key={key}>
-                        <TableCell sx={{ fontWeight: 600, width: 140 }}>
-                          {FIELD_LABELS[key] || key}
-                        </TableCell>
-                        <TableCell>{formatChangeValue(key, value)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                {skippedFields.length > 0 && (
-                  <Alert severity="warning">
-                    Tych pól nie można zmienić przez propozycję, więc zostaną pominięte:{' '}
-                    {skippedFields.join(', ')}
-                  </Alert>
-                )}
-              </Box>
-            </DialogContent>
-            <DialogActions
-              sx={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, px: 3, py: 2 }}
-            >
-              <Box display="flex" gap={1} flexWrap="wrap">
-                {detailRequest.status === 'pending' && (
-                  <>
-                    <Button
-                      size="small"
-                      color="success"
-                      variant="contained"
-                      onClick={() =>
-                        confirm('Zatwierdzić i zastosować zmiany?', () =>
-                          approveRequest(detailRequest),
-                        )
-                      }
-                    >
-                      Zatwierdź
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() =>
-                        confirm('Odrzucić propozycję zmian?', () =>
-                          dismissRequest(detailRequest.id),
-                        )
-                      }
-                    >
-                      Odrzuć
-                    </Button>
-                  </>
-                )}
-                {detailRequest.status === 'resolved' && (
-                  <Button
-                    size="small"
-                    color="warning"
-                    variant="outlined"
-                    onClick={() => changeRequestStatus(detailRequest.id, 'pending')}
-                  >
-                    Przywróć do oczekujących
-                  </Button>
-                )}
-                {detailRequest.status === 'dismissed' && (
-                  <>
-                    <Button
-                      size="small"
-                      color="warning"
-                      variant="outlined"
-                      onClick={() => changeRequestStatus(detailRequest.id, 'pending')}
-                    >
-                      Przywróć do oczekujących
-                    </Button>
-                    <Button
-                      size="small"
-                      color="success"
-                      variant="outlined"
-                      onClick={() =>
-                        confirm('Zatwierdzić i zastosować zmiany?', () =>
-                          approveRequest(detailRequest),
-                        )
-                      }
-                    >
-                      Zatwierdź
-                    </Button>
-                  </>
-                )}
-              </Box>
-              <Button onClick={() => setDetailRequest(null)}>Zamknij</Button>
-            </DialogActions>
+                <MenuItem value="all">Wszystkie</MenuItem>
+                <MenuItem value="EDIT">Dane</MenuItem>
+                <MenuItem value="LOCATION">Lokalizacja</MenuItem>
+              </Select>
+            </FormControl>
           </>
-        )}
-      </Dialog>
+        }
+      />
 
-      {/* Confirm Dialog */}
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
-        <DialogTitle>Potwierdzenie</DialogTitle>
-        <DialogContent>
-          <Typography>{confirmTitle}</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmOpen(false)}>Anuluj</Button>
-          <Button variant="contained" color="primary" autoFocus onClick={handleConfirm}>
-            Potwierdź
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Card>
+        <TableContainer>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <SortableCell field="createdAtMillis" label="Data" sort={sort} onSort={setSort} />
+                <SortableCell field="type" label="Typ" sort={sort} onSort={setSort} />
+                <TableCell>Miejsce</TableCell>
+                <TableCell>Proponowane zmiany</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right">Akcje</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((request) => {
+                const summary = Object.entries(request.changes || {})
+                  .map(
+                    ([field, value]) => `${fieldLabel(field)}: ${formatFieldValue(field, value)}`,
+                  )
+                  .join(' · ');
+                return (
+                  <TableRow
+                    key={request.id}
+                    hover
+                    onClick={() => setDetail(request)}
+                    sx={{ cursor: 'pointer' }}
+                  >
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {formatDateTime(request.createdAtMillis)}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={request.type === 'LOCATION' ? 'Lokalizacja' : 'Dane'}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>{places[request.placeId] ?? '…'}</TableCell>
+                    <TableCell sx={{ maxWidth: 420 }}>
+                      <Typography variant="body2" noWrap title={summary}>
+                        {summary || '—'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <StatusChip status={request.status} resolvedLabel="Zatwierdzone" />
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{ whiteSpace: 'nowrap' }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Tooltip title="Szczegóły">
+                        <IconButton
+                          aria-label={`Pokaż szczegóły propozycji ${request.id}`}
+                          size="small"
+                          onClick={() => setDetail(request)}
+                        >
+                          <VisibilityIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      {request.status === 'pending' && (
+                        <>
+                          <Tooltip title="Odrzuć">
+                            <IconButton
+                              aria-label={`Odrzuć propozycję ${request.id}`}
+                              size="small"
+                              onClick={() => askDismiss(request)}
+                            >
+                              <DoNotDisturbIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Zatwierdź">
+                            <IconButton
+                              aria-label={`Zatwierdź propozycję ${request.id}`}
+                              size="small"
+                              color="success"
+                              onClick={() => askApprove(request)}
+                            >
+                              <CheckCircleIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              <TableStates
+                columns={6}
+                loading={!list.items}
+                failed={list.failed}
+                empty={rows.length === 0}
+                emptyText="Brak propozycji zmian."
+                onRetry={list.refresh}
+              />
+            </TableBody>
+          </Table>
+        </TableContainer>
+        {pagination}
+      </Card>
+      {list.limited && (
+        <Typography variant="body2" color="text.secondary" mt={2}>
+          Pokazujemy {MODERATION_LIMIT} najnowszych.
+        </Typography>
+      )}
 
-      {errorSnackbar}
-    </Box>
+      {detail && (
+        <ChangeRequestDialog
+          request={detail}
+          onClose={() => setDetail(null)}
+          onApprove={() => askApprove(detail)}
+          onDismiss={() => askDismiss(detail)}
+          onRestore={() =>
+            saveStatus(detail, 'pending').catch((err) =>
+              showError('Nie udało się przywrócić propozycji. Spróbuj ponownie.', err),
+            )
+          }
+        />
+      )}
+      {actionDialog}
+      {toast}
+    </>
   );
 }

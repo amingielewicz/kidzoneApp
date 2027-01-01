@@ -1,11 +1,9 @@
-import { ReactNode, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { ReactNode, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AppBar,
   Avatar,
-  Badge,
   Box,
-  Divider,
   Drawer,
   IconButton,
   List,
@@ -20,242 +18,148 @@ import {
 import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import ReportIcon from '@mui/icons-material/Report';
-import NotificationsIcon from '@mui/icons-material/Notifications';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import PlaceIcon from '@mui/icons-material/Place';
 import PeopleIcon from '@mui/icons-material/People';
 import LogoutIcon from '@mui/icons-material/Logout';
-import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { useAuth } from '../hooks/useAuth';
-import { db } from '../services/firebase';
-import {
-  getDashboardReportsClearedAt,
-  REPORTS_CLEARED_EVENT,
-} from '../services/reportNotifications';
+import { usePending } from '../hooks/usePending';
+import { REPORT_KINDS } from '../types';
 
-const DRAWER_WIDTH = 240;
+const DRAWER_WIDTH = 248;
 
-const dashboardItems = [{ path: '/', label: 'Dashboard', icon: <DashboardIcon /> }];
-
-const communityItems = [
-  { path: '/reports', label: 'Zgłoszenia', icon: <ReportIcon /> },
-  { path: '/change-requests', label: 'Propozycje zmian', icon: <EditNoteIcon /> },
-];
-
-const administrationItems = [
-  { path: '/places', label: 'Miejsca', icon: <PlaceIcon /> },
-  { path: '/users', label: 'Użytkownicy', icon: <PeopleIcon /> },
-];
-
-type MenuItemDefinition =
-  | (typeof dashboardItems)[number]
-  | (typeof communityItems)[number]
-  | (typeof administrationItems)[number];
-
-interface LayoutProps {
-  children: ReactNode;
-}
-
-export function Layout({ children }: LayoutProps) {
+export function Layout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [newReportsCount, setNewReportsCount] = useState(0);
-  const [pendingChangeRequestsCount, setPendingChangeRequestsCount] = useState(0);
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const { signOut, user } = useAuth();
+  const { reports, changeRequests } = usePending();
 
-  useEffect(() => {
-    let active = true;
+  const pendingReports = reports ? REPORT_KINDS.reduce((sum, kind) => sum + reports[kind], 0) : 0;
+  const pages = [
+    { path: '/', label: 'Pulpit', icon: <DashboardIcon /> },
+    { path: '/reports', label: 'Zgłoszenia', icon: <ReportIcon />, pending: pendingReports },
+    {
+      path: '/change-requests',
+      label: 'Propozycje zmian',
+      icon: <EditNoteIcon />,
+      pending: changeRequests ?? 0,
+    },
+    { path: '/places', label: 'Miejsca', icon: <PlaceIcon /> },
+    { path: '/users', label: 'Użytkownicy', icon: <PeopleIcon /> },
+  ];
+  const name = user?.displayName?.trim() || user?.email || 'Administrator';
 
-    async function fetchHeaderNotifications() {
-      try {
-        const reportQueries = [
-          'place_reports',
-          'review_reports',
-          'photo_reports',
-          'user_reports',
-        ].map((name) =>
-          query(
-            collection(db, name),
-            where('status', '==', 'pending'),
-            orderBy('createdAtMillis', 'desc'),
-          ),
-        );
-        const changeRequestsQuery = query(
-          collection(db, 'place_change_requests'),
-          where('status', '==', 'pending'),
-        );
-
-        const [...snapshots] = await Promise.all([
-          ...reportQueries.map((reportQuery) => getDocs(reportQuery)),
-          getDocs(changeRequestsQuery),
-        ]);
-
-        const changeRequestsSnapshot = snapshots.pop();
-        const clearedAt = getDashboardReportsClearedAt();
-        const reportsCount = snapshots.reduce(
-          (sum, snapshot) =>
-            sum +
-            snapshot.docs.filter((document) => (document.data().createdAtMillis || 0) > clearedAt)
-              .length,
-          0,
-        );
-
-        if (active) {
-          setNewReportsCount(reportsCount);
-          setPendingChangeRequestsCount(changeRequestsSnapshot?.size ?? 0);
-        }
-      } catch (error) {
-        console.error('Failed to fetch header notification counts:', error);
-        if (active) {
-          setNewReportsCount(0);
-          setPendingChangeRequestsCount(0);
-        }
-      }
-    }
-
-    void fetchHeaderNotifications();
-    window.addEventListener(REPORTS_CLEARED_EVENT, fetchHeaderNotifications);
-    const intervalId = window.setInterval(fetchHeaderNotifications, 60_000);
-
-    return () => {
-      active = false;
-      window.removeEventListener(REPORTS_CLEARED_EVENT, fetchHeaderNotifications);
-      window.clearInterval(intervalId);
-    };
-  }, [location.pathname]);
-
-  function renderMenuItems(items: MenuItemDefinition[]) {
-    return items.map((item) => (
-      <ListItemButton
-        key={item.path}
-        selected={location.pathname === item.path}
-        aria-current={location.pathname === item.path ? 'page' : undefined}
-        onClick={() => {
-          navigate(item.path);
-          setMobileOpen(false);
-        }}
-      >
-        <ListItemIcon>{item.icon}</ListItemIcon>
-        <ListItemText primary={item.label} />
-      </ListItemButton>
-    ));
-  }
-
-  async function handleSignOut() {
-    setProfileAnchor(null);
-    await signOut();
-  }
-
-  const avatarLabel = user?.displayName?.trim() || user?.email?.trim() || 'Administrator';
-  const avatarInitial = avatarLabel.charAt(0).toUpperCase();
-
-  const drawer = (
-    <Box component="nav" aria-label="Nawigacja panelu administracyjnego">
-      <Toolbar>
-        <Typography variant="h6" fontWeight={700} color="primary">
+  const navigation = (
+    <Box component="nav" aria-label="Menu panelu" sx={{ p: 1.5 }}>
+      <Box display="flex" alignItems="center" gap={1.5} px={1} pt={1} pb={2.5}>
+        <Box component="img" src="/logo.png" alt="" sx={{ width: 40, height: 40 }} />
+        <Typography fontWeight={700} fontSize="1.1rem">
           kidZone Admin
         </Typography>
-      </Toolbar>
-      <Divider />
-      <List aria-label="Dashboard">{renderMenuItems(dashboardItems)}</List>
-      <Divider sx={{ mx: 2 }} />
-      <List aria-label="Zgłoszenia społeczności">{renderMenuItems(communityItems)}</List>
-      <Divider sx={{ mx: 2 }} />
-      <List aria-label="Zarządzanie administracyjne">{renderMenuItems(administrationItems)}</List>
-      <Divider />
-      <Box px={2} py={1}>
-        <Typography variant="caption" color="text.secondary">
-          {user?.email}
-        </Typography>
       </Box>
+      <List disablePadding>
+        {pages.map(({ path, label, icon, pending }) => (
+          <ListItemButton
+            key={path}
+            component={Link}
+            to={path}
+            selected={pathname === path}
+            aria-current={pathname === path ? 'page' : undefined}
+            aria-label={pending ? `${label}, oczekujące: ${pending}` : undefined}
+            onClick={() => setMobileOpen(false)}
+            sx={{
+              borderRadius: 2,
+              mb: 0.5,
+              '&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
+              '&.Mui-focusVisible': { outline: '2px solid #fff', outlineOffset: -2 },
+              '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': {
+                bgcolor: '#fff',
+                color: 'primary.main',
+              },
+            }}
+          >
+            <ListItemIcon sx={{ color: 'inherit', minWidth: 34 }}>{icon}</ListItemIcon>
+            <ListItemText primary={label} slotProps={{ primary: { fontWeight: 600 } }} />
+            {!!pending && (
+              <Box
+                sx={{
+                  bgcolor: 'secondary.main',
+                  color: '#fff',
+                  borderRadius: 5,
+                  px: 1,
+                  fontSize: 13,
+                  fontWeight: 700,
+                }}
+              >
+                {pending > 99 ? '99+' : pending}
+              </Box>
+            )}
+          </ListItemButton>
+        ))}
+      </List>
     </Box>
   );
 
+  const drawerPaper = {
+    '& .MuiDrawer-paper': {
+      width: DRAWER_WIDTH,
+      border: 0,
+      bgcolor: 'primary.main',
+      color: '#fff',
+    },
+  };
+
   return (
-    <Box sx={{ display: 'flex' }}>
-      <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
-        <Toolbar>
+    <Box>
+      <AppBar
+        position="sticky"
+        color="inherit"
+        sx={{
+          ml: { md: `${DRAWER_WIDTH}px` },
+          width: { md: `calc(100% - ${DRAWER_WIDTH}px)` },
+          borderBottom: 1,
+          borderColor: 'divider',
+        }}
+      >
+        <Toolbar variant="dense" sx={{ minHeight: 56 }}>
           <IconButton
-            color="inherit"
-            edge="start"
-            aria-label={mobileOpen ? 'Zamknij menu nawigacji' : 'Otwórz menu nawigacji'}
-            aria-controls="admin-mobile-navigation"
+            aria-label={mobileOpen ? 'Zamknij menu' : 'Otwórz menu'}
             aria-expanded={mobileOpen}
+            edge="start"
             onClick={() => setMobileOpen(!mobileOpen)}
-            sx={{ mr: 2, display: { md: 'none' } }}
+            sx={{ display: { md: 'none' } }}
           >
             <MenuIcon />
           </IconButton>
-          <Box component="img" src="/logo.png" alt="kidZone" sx={{ height: 32, mr: 1 }} />
-          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-            kidZone Admin Panel
-          </Typography>
-
-          <Box display="flex" alignItems="center" gap={0.5} sx={{ mr: 6 }}>
-            {newReportsCount > 0 && (
-              <IconButton
-                color="inherit"
-                aria-label={`Nowe zgłoszenia: ${newReportsCount}`}
-                onClick={() => navigate('/reports')}
-              >
-                <Badge badgeContent={newReportsCount} color="error" max={99}>
-                  <ReportIcon />
-                </Badge>
-              </IconButton>
-            )}
-
-            {pendingChangeRequestsCount > 0 && (
-              <IconButton
-                color="inherit"
-                aria-label={`Oczekujące propozycje zmian: ${pendingChangeRequestsCount}`}
-                onClick={() => navigate('/change-requests')}
-              >
-                <Badge badgeContent={pendingChangeRequestsCount} color="error" max={99}>
-                  <NotificationsIcon />
-                </Badge>
-              </IconButton>
-            )}
-          </Box>
-
+          <Box flexGrow={1} />
           <IconButton
-            color="inherit"
-            aria-label="Otwórz menu profilu administratora"
-            aria-controls={profileAnchor ? 'admin-profile-menu' : undefined}
+            aria-label="Otwórz menu profilu"
             aria-haspopup="true"
-            aria-expanded={profileAnchor ? 'true' : undefined}
+            aria-expanded={!!profileAnchor}
             onClick={(event) => setProfileAnchor(event.currentTarget)}
             sx={{ p: 0.5 }}
           >
-            <Avatar
-              src={user?.photoURL || undefined}
-              alt={avatarLabel}
-              sx={{ width: 36, height: 36, bgcolor: 'secondary.main', fontSize: 16 }}
-            >
-              {avatarInitial}
+            <Avatar sx={{ width: 34, height: 34, bgcolor: 'secondary.main', fontSize: 15 }}>
+              {name.charAt(0).toUpperCase()}
             </Avatar>
           </IconButton>
           <Menu
-            id="admin-profile-menu"
             anchorEl={profileAnchor}
-            open={Boolean(profileAnchor)}
+            open={!!profileAnchor}
             onClose={() => setProfileAnchor(null)}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           >
-            <Box sx={{ px: 2, py: 1, maxWidth: 260 }}>
+            <Box sx={{ px: 2, py: 1, maxWidth: 280 }}>
               <Typography variant="body2" fontWeight={600} noWrap>
-                {avatarLabel}
+                {name}
               </Typography>
-              {user?.displayName && user?.email && (
+              {user?.email !== name && (
                 <Typography variant="caption" color="text.secondary" noWrap>
-                  {user.email}
+                  {user?.email}
                 </Typography>
               )}
             </Box>
-            <Divider />
-            <MenuItem onClick={() => void handleSignOut()}>
+            <MenuItem onClick={() => void signOut()}>
               <ListItemIcon>
                 <LogoutIcon fontSize="small" />
               </ListItemIcon>
@@ -266,42 +170,23 @@ export function Layout({ children }: LayoutProps) {
       </AppBar>
 
       <Drawer
-        id="admin-mobile-navigation"
         variant="temporary"
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
-        ModalProps={{ keepMounted: true }}
-        PaperProps={{ 'aria-label': 'Mobilna nawigacja panelu administracyjnego' }}
-        sx={{ display: { xs: 'block', md: 'none' }, '& .MuiDrawer-paper': { width: DRAWER_WIDTH } }}
+        sx={{ display: { md: 'none' }, ...drawerPaper }}
       >
-        {drawer}
+        {navigation}
       </Drawer>
-
       <Drawer
         variant="permanent"
-        PaperProps={{ 'aria-label': 'Nawigacja panelu administracyjnego' }}
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box' },
-        }}
+        sx={{ display: { xs: 'none', md: 'block' }, ...drawerPaper }}
         open
       >
-        {drawer}
+        {navigation}
       </Drawer>
 
-      <Box
-        component="main"
-        aria-label="Główna treść panelu administracyjnego"
-        sx={{
-          flexGrow: 1,
-          p: 3,
-          width: { md: `calc(100% - ${DRAWER_WIDTH}px)` },
-          ml: { md: `${DRAWER_WIDTH}px` },
-          mt: '64px',
-          minHeight: 'calc(100vh - 64px)',
-        }}
-      >
-        {children}
+      <Box component="main" sx={{ ml: { md: `${DRAWER_WIDTH}px` }, p: { xs: 2, md: 3 } }}>
+        <Box sx={{ maxWidth: 1400, mx: 'auto' }}>{children}</Box>
       </Box>
     </Box>
   );
