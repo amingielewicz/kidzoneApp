@@ -3,6 +3,7 @@ import {onSchedule} from "firebase-functions/v2/scheduler";
 import {HttpsError, onCall, onRequest} from "firebase-functions/v2/https";
 import {defineSecret} from "firebase-functions/params";
 import * as admin from "firebase-admin";
+import {FieldValue} from "firebase-admin/firestore";
 import * as nodemailer from "nodemailer";
 import {createHash} from "node:crypto";
 import {
@@ -24,6 +25,7 @@ import {
 import {anonymizeUserContent} from "./accountDeletion";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, SendLimit, wrapInTemplate} from "./emailTemplate";
+import {replyEmail, replyText} from "./messageReply";
 import {lastActivity} from "./userActivity";
 import {warningEmail, warningPush, warningReason} from "./userWarning";
 
@@ -2318,6 +2320,82 @@ export const adminWarnUser = onRequest(
     } catch (err) {
       console.error("adminWarnUser error:", err);
       res.status(500).json({error: "Nie udało się wysłać ostrzeżenia."});
+    }
+  }
+);
+
+/**
+ * 🎯 Cel: Odpowiedź e-mailem na wiadomość z formularza kontaktowego.
+ * ⚡ Wyzwalacz (Trigger): HTTP Endpoint (onRequest), tylko POST, żeby treść nie trafiła do logów adresów.
+ * 📥 Wejście (JSON): `messageId`, `reply` (do 2000 znaków).
+ * ✅ Efekty uboczne: Odpowiedź w polu `replies`, status `done`, wpis `REPLY_MESSAGE` bez treści w audit_logs.
+ *    `{saved: false}` oznacza, że e-mail wyszedł, ale zapis się nie udał; nie należy wysyłać ponownie.
+ * 🛡️ Bezpieczeństwo: Tylko administrator. Adres pochodzi z konta, a nie z wiadomości, bo tam mógłby być cudzy.
+ */
+export const adminReplyMessage = onRequest(
+  {secrets: [gmailEmail, gmailPassword], cors: true},
+  async (req, res) => {
+    const adminUid = await verifyAdminRequest(req, res);
+    if (!adminUid) return;
+    if (req.method !== "POST") {
+      res.status(405).json({error: "Wymagana metoda POST."});
+      return;
+    }
+
+    const messageId = typeof req.body?.messageId === "string" ? req.body.messageId : "";
+    const reply = replyText(req.body?.reply);
+    if (!messageId || messageId.includes("/") || !reply) {
+      res.status(400).json({error: "Wymagane pola: messageId i reply (do 2000 znaków)."});
+      return;
+    }
+
+    try {
+      const ref = db.collection("contact_messages").doc(messageId);
+      const message = (await ref.get()).data();
+      if (!message) {
+        res.status(404).json({error: "Wiadomość nie istnieje."});
+        return;
+      }
+      const account = await admin.auth().getUser(String(message.reporterId || "-")).catch((err) => {
+        if (err?.code === "auth/user-not-found") return null;
+        throw err;
+      });
+      if (!account?.email) {
+        res.status(404).json({error: "Konto autora nie istnieje lub nie ma adresu e-mail."});
+        return;
+      }
+
+      const transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
+      });
+      await transporter.sendMail({
+        from: `kidZone <${gmailEmail.value()}>`,
+        to: account.email,
+        ...replyEmail(
+          account.displayName || String(message.reporterName || ""),
+          {subject: String(message.subject || ""), message: String(message.message || "")},
+          reply,
+        ),
+      });
+
+      let saved = true;
+      const now = Date.now();
+      try {
+        await ref.update({
+          replies: FieldValue.arrayUnion({text: reply, sentAtMillis: now}),
+          status: "done",
+          resolvedAtMillis: now,
+        });
+      } catch (err) {
+        saved = false;
+        console.error(`Reply to ${messageId} was sent but not saved:`, err);
+      }
+      await logAudit(adminUid, "REPLY_MESSAGE", {messageId, userId: account.uid});
+      res.status(200).json({saved, sentAtMillis: now});
+    } catch (err) {
+      console.error(`adminReplyMessage error for ${messageId}:`, err);
+      res.status(500).json({error: "Nie udało się wysłać odpowiedzi."});
     }
   }
 );

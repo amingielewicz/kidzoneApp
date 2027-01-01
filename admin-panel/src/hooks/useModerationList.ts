@@ -43,12 +43,17 @@ export function useModerationList<T extends { id: string; status: string }>(
     void refresh();
   }, [refresh]);
 
-  const setStatus = useCallback((id: string, next: T['status']) => {
+  const patch = useCallback((id: string, changes: Partial<T>) => {
     setState((prev) => ({
       ...prev,
-      items: prev.items.map((item) => (item.id === id ? { ...item, status: next } : item)),
+      items: prev.items.map((item) => (item.id === id ? { ...item, ...changes } : item)),
     }));
   }, []);
+
+  const setStatus = useCallback(
+    (id: string, next: T['status']) => patch(id, { status: next } as Partial<T>),
+    [patch],
+  );
 
   const loaded = state.key === key;
   return {
@@ -57,5 +62,6 @@ export function useModerationList<T extends { id: string; status: string }>(
     failed,
     refresh,
     setStatus,
+    patch,
   };
 }
