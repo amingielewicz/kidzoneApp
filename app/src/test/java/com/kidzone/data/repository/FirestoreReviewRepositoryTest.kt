@@ -15,6 +15,7 @@ import com.kidzone.data.remote.FirestoreCollections
 import com.kidzone.domain.model.Review
 import com.kidzone.testutil.MainDispatcherRule
 import com.kidzone.testutil.TestFixtures
+import com.kidzone.utils.AppConfig
 import com.kidzone.utils.OpResult
 import com.kidzone.utils.RepositoryException
 import io.mockk.*
@@ -103,7 +104,7 @@ class FirestoreReviewRepositoryTest {
 
         @Test
         fun `rejects review with comment exceeding max length`() = runTest {
-            val longComment = "a".repeat(1001)
+            val longComment = "a".repeat(AppConfig.REVIEW_COMMENT_MAX_LENGTH + 1)
             val review = TestFixtures.review(comment = longComment)
 
             val result = repository.addReview(review)
@@ -116,7 +117,7 @@ class FirestoreReviewRepositoryTest {
 
         @Test
         fun `accepts review with comment at exactly max length`() = runTest {
-            val exactComment = "a".repeat(500)
+            val exactComment = "a".repeat(AppConfig.REVIEW_COMMENT_MAX_LENGTH)
             val review = TestFixtures.review(
                 id = "",
                 comment = exactComment
@@ -236,7 +237,7 @@ class FirestoreReviewRepositoryTest {
 
         @Test
         fun `rejects review with comment over limit`() = runTest {
-            val review = TestFixtures.review(id = "r1", comment = "x".repeat(1001))
+            val review = TestFixtures.review(id = "r1", comment = "x".repeat(AppConfig.REVIEW_COMMENT_MAX_LENGTH + 1))
 
             val result = repository.updateReview(review)
 

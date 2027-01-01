@@ -65,18 +65,29 @@ import com.kidzone.presentation.common.computeRemotePhotoContentHash
 import com.kidzone.presentation.common.createCameraImageUri
 import com.kidzone.presentation.common.requestCameraPermissionOrOpenSettings
 import com.kidzone.presentation.common.selectUniquePhotoUris
+import com.kidzone.utils.AppConfig
 import kotlinx.coroutines.launch
-
-/**
- * Maksymalna długość komentarza opinii.
- */
-private const val COMMENT_MAX_LENGTH = 1000
 
 /** Maksymalna liczba zdjęć na opinię. */
 private const val MAX_REVIEW_PHOTOS = 3
 
 /** Najmniejsze wygodne pole dotyku według wytycznych Androida. */
 private val STAR_TOUCH_TARGET = 48.dp
+
+/**
+ * Nowa treść komentarza po zmianie w polu, z limitem [AppConfig.REVIEW_COMMENT_MAX_LENGTH].
+ *
+ * Starsze opinie mogą być dłuższe niż limit. Taki tekst można tylko skracać:
+ * nie ucinamy go przy pierwszej zmianie, żeby autor nie stracił końcówki.
+ */
+internal fun limitReviewComment(current: String, new: String): String {
+    val limit = AppConfig.REVIEW_COMMENT_MAX_LENGTH
+    return when {
+        new.length <= limit || new.length < current.length -> new
+        current.length > limit -> current
+        else -> new.take(limit)
+    }
+}
 
 /**
  * Bottom sheet z formularzem dodawania LUB edycji opinii o miejscu.
@@ -282,7 +293,7 @@ fun AddReviewSheet(
             OutlinedTextField(
                 value = comment,
                 onValueChange = { newValue ->
-                    comment = newValue.take(COMMENT_MAX_LENGTH)
+                    comment = limitReviewComment(current = comment, new = newValue)
                 },
                 label = { Text(stringResource(R.string.report_comment_label)) },
                 placeholder = { Text(stringResource(R.string.review_placeholder)) },
@@ -294,10 +305,10 @@ fun AddReviewSheet(
                         text = stringResource(
                             R.string.character_counter_format,
                             comment.length,
-                            COMMENT_MAX_LENGTH
+                            AppConfig.REVIEW_COMMENT_MAX_LENGTH
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (comment.length >= COMMENT_MAX_LENGTH) {
+                        color = if (comment.length >= AppConfig.REVIEW_COMMENT_MAX_LENGTH) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -429,7 +440,9 @@ fun AddReviewSheet(
                 label = submitLabel,
                 onClick = { onSubmit(rating, comment, photoUris, existingPhotoUrls) },
                 isOffline = isOffline,
-                enabled = rating in 1..5 && !isSubmitting,
+                enabled = rating in 1..5 &&
+                    comment.length <= AppConfig.REVIEW_COMMENT_MAX_LENGTH &&
+                    !isSubmitting,
                 isLoading = isSubmitting,
                 modifier = Modifier
                     .fillMaxWidth()
