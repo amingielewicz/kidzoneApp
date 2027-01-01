@@ -20,6 +20,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { useAsync } from '../../hooks/useAsync';
 import { useLookup } from '../../hooks/useLookup';
 import { db } from '../../services/firebase';
+import { firestoreUrl } from '../../services/firebaseConsole';
 import { userEmails, userNames } from '../../services/lookups';
 import { PlaceChangeRequest } from '../../types';
 import { fieldLabel, formatFieldValue } from '../../utils/changeLabels';
@@ -50,9 +51,7 @@ export function ChangeRequestDialog(props: ChangeRequestDialogProps) {
   const skipped = changes.map(([field]) => field).filter((field) => !isAllowedChange(field));
   const placeGone = !!place.data && Object.keys(place.data).length === 0;
   const { latitude, longitude } = request.changes || {};
-  const firebaseUrl =
-    `https://console.firebase.google.com/project/${db.app.options.projectId}` +
-    `/firestore/data/place_change_requests/${request.id}`;
+  const firebaseUrl = firestoreUrl('place_change_requests', request.id);
 
   return (
     <Dialog open onClose={onClose} maxWidth="md" fullWidth>
