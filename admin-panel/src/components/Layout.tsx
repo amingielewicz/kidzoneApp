@@ -156,7 +156,7 @@ export function Layout({ children }: { children: ReactNode }) {
           >
             <Avatar
               src={avatarUrl ?? undefined}
-              sx={{ width: 34, height: 34, bgcolor: 'secondary.main', fontSize: 15 }}
+              sx={{ width: 44, height: 44, bgcolor: 'secondary.main', fontSize: 18 }}
             >
               {name.charAt(0).toUpperCase()}
             </Avatar>
