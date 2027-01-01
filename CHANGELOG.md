@@ -35,6 +35,8 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Gdy zdjęcie opinii się nie wyśle, pojawia się komunikat.
 - Ekran powitalny, Start, dolne menu i formularz miejsca mieszczą tekst przy dużej czcionce.
 - Przycisk usuwania zdjęcia w formularzach jest większy.
+- Na mapie bez GPS nie ma już dodatkowej ikony wyłączonej lokalizacji nad kategoriami.
+- Na Starcie przycisk „Wybierz miasto ręcznie” nazywa się teraz „Znajdź miejsca na mapie”, bo otwiera mapę.
 - „Moje miejsca” i „Moje opinie” pokazują zrozumiały komunikat błędu zamiast technicznego.
 - Formularz opinii przyjmuje do 500 znaków, tyle, ile można zapisać; wcześniej licznik pokazywał 1000, a dłuższa opinia nie dawała się opublikować.
 - Gdy nie uda się usunąć opinii lub jej zdjęcia, pojawia się komunikat.

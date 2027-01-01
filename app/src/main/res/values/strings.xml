@@ -116,8 +116,7 @@
     <string name="home_no_nearby_places">Nie znaleźliśmy miejsc w pobliżu</string>
     <string name="home_enable_location">Włącz lokalizację</string>
     <string name="home_location_rationale">Pokażemy Ci miejsca przyjazne dzieciom w pobliżu, gdy zezwolisz na dostęp do lokalizacji.</string>
-    <string name="home_manual_city_hint">Nie chcesz używać GPS? Kliknij tutaj, aby wybrać miasto ręcznie</string>
-    <string name="home_manual_city_short">Wybierz miasto ręcznie</string>
+    <string name="home_find_on_map">Znajdź miejsca na mapie</string>
     <string name="home_gps_status_message">Nie widzimy Twojej lokalizacji. Włącz GPS, aby zobaczyć atrakcje w pobliżu.</string>
     <string name="home_gps_empty_message">Włącz lokalizację, aby zobaczyć, co polecają inni rodzice.</string>
     <string name="home_checking_gps">Trwa sprawdzanie...</string>
@@ -206,7 +205,6 @@
     <string name="no_internet_banner">Brak połączenia z internetem. Oczekiwanie na sieć…</string>
     <string name="gps_disabled_banner">Nie widzimy, gdzie jesteś. Włącz lokalizację, aby zobaczyć miejsca w Twojej okolicy.</string>
     <string name="gps_disabled_title">Włącz GPS</string>
-    <string name="location_status_unavailable">Nie widzimy, gdzie jesteś. Włącz lokalizację, aby zobaczyć miejsca w Twojej okolicy.</string>
     <string name="gps_acquiring_banner">Ustalanie lokalizacji…</string>
 
     <!-- Profile / settings -->
