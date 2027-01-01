@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useCallback, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   AppBar,
@@ -23,9 +23,12 @@ import PlaceIcon from '@mui/icons-material/Place';
 import ReviewsIcon from '@mui/icons-material/RateReview';
 import PeopleIcon from '@mui/icons-material/People';
 import LogoutIcon from '@mui/icons-material/Logout';
+import { doc, getDoc } from 'firebase/firestore';
+import { useAsync } from '../hooks/useAsync';
 import { useAuth } from '../hooks/useAuth';
 import { usePending } from '../hooks/usePending';
-import { REPORT_KINDS } from '../types';
+import { db } from '../services/firebase';
+import { AppUser, REPORT_KINDS } from '../types';
 
 const DRAWER_WIDTH = 248;
 
@@ -35,6 +38,15 @@ export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { signOut, user } = useAuth();
   const { reports, changeRequests } = usePending();
+  const uid = user?.uid;
+  // Ten sam awatar co w aplikacji. Bez niego zostaje pierwsza litera nazwy.
+  const avatarUrl = useAsync(
+    useCallback(async () => {
+      if (!uid) return undefined;
+      const profile = await getDoc(doc(db, 'users', uid));
+      return (profile.data() as AppUser | undefined)?.avatarUrl;
+    }, [uid]),
+  ).data;
 
   const pendingReports = reports ? REPORT_KINDS.reduce((sum, kind) => sum + reports[kind], 0) : 0;
   const pages = [
@@ -142,7 +154,10 @@ export function Layout({ children }: { children: ReactNode }) {
             onClick={(event) => setProfileAnchor(event.currentTarget)}
             sx={{ p: 0.5 }}
           >
-            <Avatar sx={{ width: 34, height: 34, bgcolor: 'secondary.main', fontSize: 15 }}>
+            <Avatar
+              src={avatarUrl ?? undefined}
+              sx={{ width: 34, height: 34, bgcolor: 'secondary.main', fontSize: 15 }}
+            >
               {name.charAt(0).toUpperCase()}
             </Avatar>
           </IconButton>

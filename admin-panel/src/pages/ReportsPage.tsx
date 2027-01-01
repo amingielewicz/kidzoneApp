@@ -27,6 +27,7 @@ import { StatusChip } from '../components/StatusChip';
 import { StatusSelect } from '../components/StatusSelect';
 import { TableStates } from '../components/TableStates';
 import { useActionDialog } from '../hooks/useActionDialog';
+import { useLinkedDetail } from '../hooks/useLinkedDetail';
 import { useLookup } from '../hooks/useLookup';
 import { MODERATION_LIMIT, StatusFilter, useModerationList } from '../hooks/useModerationList';
 import { usePagination } from '../hooks/usePagination';
@@ -78,6 +79,7 @@ export default function ReportsPage() {
   const { showError, toast } = useToast();
 
   const list = useModerationList<AnyReport>(REPORT_COLLECTIONS[kind], status);
+  useLinkedDetail(list.items, setDetail);
   const sorted = [...(list.items ?? [])].sort((a, b) =>
     compareValues(a.createdAtMillis, b.createdAtMillis, sort.dir),
   );
