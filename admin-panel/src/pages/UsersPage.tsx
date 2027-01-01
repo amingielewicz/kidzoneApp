@@ -47,6 +47,7 @@ import { useCollection } from '../hooks/useCollection';
 import { useLazyLookup } from '../hooks/useLookup';
 import { usePagination } from '../hooks/usePagination';
 import { useToast } from '../hooks/useToast';
+import { useUserActivity } from '../hooks/useUserActivity';
 import { callFunction } from '../services/cloudFunctions';
 import { db } from '../services/firebase';
 import { firestoreUrl } from '../services/firebaseConsole';
@@ -56,12 +57,24 @@ import { setAdminRole } from '../services/userRole';
 import { AppUser } from '../types';
 import { isBanned } from '../utils/bans';
 import { deleteAndVerify } from '../utils/deletion';
-import { compareValues, formatDate, formatDateTime, SortDir } from '../utils/format';
+import {
+  compareValues,
+  formatDate,
+  formatDateTime,
+  isRecentlyActive,
+  SortDir,
+} from '../utils/format';
 import { UserFacingError } from '../utils/userFacingError';
 import { BanDialog } from './users/BanDialog';
 import { EditUserDialog } from './users/EditUserDialog';
 
-type SortField = 'name' | 'email' | 'placesAddedCount' | 'reviewsCount' | 'createdAtMillis';
+type SortField =
+  | 'name'
+  | 'email'
+  | 'placesAddedCount'
+  | 'reviewsCount'
+  | 'createdAtMillis'
+  | 'activity';
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
@@ -89,6 +102,7 @@ export default function UsersPage() {
     loadMore,
   } = useCollection<AppUser>('users', searchParams.get('q') ?? '');
   const admins = useAdminIds();
+  const { activity, failed: activityFailed, refresh: refreshActivity } = useUserActivity();
   const failed = profilesFailed || admins.failed;
   // Bez listy ról nie pokazujemy osób, bo administratorzy wyglądaliby jak zwykli użytkownicy.
   const items = useMemo(
@@ -101,13 +115,18 @@ export default function UsersPage() {
   const refresh = () => {
     void refreshProfiles();
     void admins.refresh();
+    void refreshActivity();
   };
   const { values: emails, load: loadEmails, set: setEmail } = useLazyLookup(userEmails);
   const text = useDeferredValue(search.trim().toLowerCase());
 
   const filtered = useMemo(() => {
     const emailOf = (u: AppUser) => emails[u.id] || u.email || '';
-    const valueOf = (u: AppUser) => (sort.field === 'email' ? emailOf(u) : u[sort.field]);
+    const valueOf = (u: AppUser) => {
+      if (sort.field === 'email') return emailOf(u);
+      if (sort.field === 'activity') return activity?.[u.id];
+      return u[sort.field];
+    };
     return (items ?? [])
       .filter(
         (u) =>
@@ -116,7 +135,7 @@ export default function UsersPage() {
           (!text || `${u.name} ${emailOf(u)} ${u.id}`.toLowerCase().includes(text)),
       )
       .sort((a, b) => compareValues(valueOf(a), valueOf(b), sort.dir));
-  }, [items, emails, role, status, text, sort]);
+  }, [items, emails, activity, role, status, text, sort]);
   const { rows, pagination } = usePagination(filtered, `${text}/${role}/${status}`);
 
   // E-mail to osobny odczyt na osobę, więc wystarczą widoczne wiersze. Wszystkie są potrzebne
@@ -129,6 +148,12 @@ export default function UsersPage() {
   }, [loadEmails, emailKey]);
 
   const emailOf = (u: AppUser) => emails[u.id] || u.email || '';
+  const recentlyActive = (u: AppUser) => isRecentlyActive(activity?.[u.id]);
+  const activityOf = (u: AppUser) => {
+    if (!activity) return activityFailed ? '—' : '…';
+    const millis = activity[u.id];
+    return millis ? formatDateTime(millis) : '—';
+  };
   const nameOf = (u: AppUser) => u.name || emailOf(u) || 'użytkownik bez nazwy';
 
   function askRole(user: AppUser, makeAdmin: boolean) {
@@ -333,6 +358,12 @@ export default function UsersPage() {
                   sort={sort}
                   onSort={setSort}
                 />
+                <SortableCell
+                  field="activity"
+                  label="Ostatnia aktywność"
+                  sort={sort}
+                  onSort={setSort}
+                />
                 <TableCell align="right">Akcje</TableCell>
               </TableRow>
             </TableHead>
@@ -341,9 +372,23 @@ export default function UsersPage() {
                 <TableRow key={user.id} hover>
                   <TableCell>
                     <Box display="flex" alignItems="center" gap={1.5} minWidth={200}>
-                      <Avatar src={user.avatarUrl} sx={{ width: 34, height: 34, fontSize: 14 }}>
-                        {user.name?.charAt(0) || '?'}
-                      </Avatar>
+                      <Tooltip title={recentlyActive(user) ? 'Aktywny w ostatniej godzinie' : ''}>
+                        <Avatar
+                          src={user.avatarUrl}
+                          sx={{
+                            width: 34,
+                            height: 34,
+                            fontSize: 14,
+                            ...(recentlyActive(user) && {
+                              outline: '3px solid',
+                              outlineColor: 'success.main',
+                              outlineOffset: '2px',
+                            }),
+                          }}
+                        >
+                          {user.name?.charAt(0) || '?'}
+                        </Avatar>
+                      </Tooltip>
                       <Box flex={1} minWidth={0}>
                         <Box display="flex" alignItems="center" gap={1}>
                           <Typography variant="body2" fontWeight={600}>
@@ -383,6 +428,7 @@ export default function UsersPage() {
                   <TableCell>{user.placesAddedCount || 0}</TableCell>
                   <TableCell>{user.reviewsCount || 0}</TableCell>
                   <TableCell>{formatDate(user.createdAtMillis)}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{activityOf(user)}</TableCell>
                   <TableCell align="right">
                     <IconButton
                       aria-label={`Otwórz akcje użytkownika ${nameOf(user)}`}
@@ -395,7 +441,7 @@ export default function UsersPage() {
                 </TableRow>
               ))}
               <TableStates
-                columns={7}
+                columns={8}
                 loading={!items}
                 failed={failed && !items}
                 empty={rows.length === 0}

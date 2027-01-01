@@ -4,6 +4,7 @@ import { AMENITY_LABELS, normalizeAmenities } from './amenities';
 import { parseLatitude, parseLongitude } from './coordinates';
 import { deleteAndVerify } from './deletion';
 import { buildPlaceUpdates, isAllowedChange } from './placeChanges';
+import { isRecentlyActive } from './format';
 import { addPhotoFields, md5Base64ToHex } from './placePhotos';
 
 describe('amenities', () => {
@@ -96,5 +97,14 @@ describe('deleteAndVerify', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await expect(deleteAndVerify(failing, async () => true)).resolves.toBeUndefined();
     warn.mockRestore();
+  });
+});
+
+describe('isRecentlyActive', () => {
+  it('marks only activity from the last hour', () => {
+    const now = 10_000_000;
+    expect(isRecentlyActive(now - 59 * 60_000, now)).toBe(true);
+    expect(isRecentlyActive(now - 60 * 60_000, now)).toBe(false);
+    expect(isRecentlyActive(undefined, now)).toBe(false);
   });
 });
