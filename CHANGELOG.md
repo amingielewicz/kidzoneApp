@@ -42,6 +42,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Formularz opinii przyjmuje do 500 znaków, tyle, ile można zapisać; wcześniej licznik pokazywał 1000, a dłuższa opinia nie dawała się opublikować.
 - Gdy nie uda się usunąć opinii lub jej zdjęcia, pojawia się komunikat.
 - Bez internetu okno usuwania od razu o tym informuje; wcześniej opinia znikała, a aplikacja usuwała ją po powrocie sieci.
+- Napis „Brak internetu” pod przyciskami formularzy jest czerwony.
 - Gwiazdki w formularzu opinii są żółte, jak w reszcie aplikacji.
 - Kategorie, odznaki, przyciski w oknach i ramki pól są czytelne w trybie ciemnym.
 - Czytnik ekranu podaje, co jest zaznaczone: udogodnienia, powód zgłoszenia, gwiazdki, powiadomienia, język i wymagania hasła.
