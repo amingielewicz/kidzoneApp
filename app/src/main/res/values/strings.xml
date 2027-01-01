@@ -416,6 +416,7 @@
     <string name="review_updated">Opinia zaktualizowana</string>
     <string name="error_delete_photo">Nie udało się usunąć zdjęcia. Spróbuj ponownie.</string>
     <string name="error_delete_review">Nie udało się usunąć opinii. Spróbuj ponownie.</string>
+    <string name="delete_offline_hint">Brak internetu. Połącz się z siecią, aby usunąć.</string>
     <string name="password_requirement_met">Spełnione</string>
     <string name="password_requirement_not_met">Niespełnione</string>
     <string name="error_save_photo">Nie udało się dodać zdjęcia. Spróbuj ponownie.</string>

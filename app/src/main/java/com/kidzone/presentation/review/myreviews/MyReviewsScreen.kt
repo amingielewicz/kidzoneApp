@@ -23,8 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RateReview
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -52,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kidzone.R
 import com.kidzone.presentation.common.CategoryIcon
+import com.kidzone.presentation.common.DeleteConfirmationDialog
 import com.kidzone.presentation.common.EmptyState as KidZoneEmptyState
 import com.kidzone.presentation.common.CategoryBadge
 import com.kidzone.presentation.common.KidZoneCard
@@ -147,9 +145,11 @@ fun MyReviewsScreen(
     }
 
     if (dialogState.pendingDeleteReviewId != null) {
-        ConfirmDeleteReviewDialog(
+        DeleteConfirmationDialog(
+            title = stringResource(R.string.delete_review_title),
+            message = stringResource(R.string.delete_review_confirmation),
             isDeleting = dialogState.isDeleting,
-            errorMessage = dialogState.deleteError,
+            errorMessage = dialogState.deleteError?.asString(),
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::dismissDeleteDialog
         )
@@ -317,54 +317,4 @@ private fun formatReviewDate(review: com.kidzone.domain.model.Review): String {
     } else {
         stringResource(R.string.added_date, DateUtils.formatDate(review.createdAtMillis))
     }
-}
-
-@Composable
-private fun ConfirmDeleteReviewDialog(
-    isDeleting: Boolean,
-    errorMessage: String?,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = { if (!isDeleting) onDismiss() },
-        title = { Text(stringResource(R.string.delete_review_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.delete_review_confirmation))
-                if (errorMessage != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = errorMessage,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = !isDeleting,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
-                )
-            ) {
-                if (isDeleting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                } else {
-                    Text(stringResource(R.string.delete))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isDeleting) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
 }

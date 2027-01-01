@@ -2,12 +2,14 @@ package com.kidzone.presentation.review.myreviews
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kidzone.R
 import com.kidzone.domain.model.PlaceCategory
 import com.kidzone.domain.model.Review
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.PlaceRepository
 import com.kidzone.domain.repository.ReviewRepository
 import com.kidzone.utils.OpResult
+import com.kidzone.utils.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -114,7 +116,7 @@ class MyReviewsViewModel @Inject constructor(
     data class DialogState(
         val pendingDeleteReviewId: String? = null,
         val isDeleting: Boolean = false,
-        val deleteError: String? = null
+        val deleteError: UiText? = null
     )
 
     private val _dialogState = MutableStateFlow(DialogState())
@@ -209,7 +211,7 @@ class MyReviewsViewModel @Inject constructor(
         val id = _dialogState.value.pendingDeleteReviewId ?: return
         viewModelScope.launch {
             _dialogState.update { it.copy(isDeleting = true, deleteError = null) }
-            when (val result = reviewRepository.deleteReview(id)) {
+            when (reviewRepository.deleteReview(id)) {
                 is OpResult.Success -> _dialogState.update {
                     it.copy(
                         pendingDeleteReviewId = null,
@@ -220,7 +222,7 @@ class MyReviewsViewModel @Inject constructor(
                 is OpResult.Failure -> _dialogState.update {
                     it.copy(
                         isDeleting = false,
-                        deleteError = result.error.message ?: "Could not delete the review"
+                        deleteError = UiText.StringResource(R.string.error_delete_review)
                     )
                 }
             }

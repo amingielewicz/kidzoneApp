@@ -414,6 +414,7 @@
     <string name="review_updated">Review updated</string>
     <string name="error_delete_photo">Could not delete the photo. Please try again.</string>
     <string name="error_delete_review">Could not delete the review. Please try again.</string>
+    <string name="delete_offline_hint">No internet connection. Connect to delete.</string>
     <string name="password_requirement_met">Met</string>
     <string name="password_requirement_not_met">Not met</string>
     <string name="error_save_photo">Could not add the photo. Please try again.</string>
