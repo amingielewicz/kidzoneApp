@@ -26,6 +26,7 @@ import { StatusChip } from '../components/StatusChip';
 import { StatusSelect } from '../components/StatusSelect';
 import { TableStates } from '../components/TableStates';
 import { useActionDialog } from '../hooks/useActionDialog';
+import { useLinkedDetail } from '../hooks/useLinkedDetail';
 import { useLookup } from '../hooks/useLookup';
 import { MODERATION_LIMIT, StatusFilter, useModerationList } from '../hooks/useModerationList';
 import { usePagination } from '../hooks/usePagination';
@@ -55,6 +56,7 @@ export default function ChangeRequestsPage() {
   const { showError, showSuccess, toast } = useToast();
 
   const list = useModerationList<PlaceChangeRequest>('place_change_requests', status);
+  useLinkedDetail(list.items, setDetail);
   const sorted = (list.items ?? [])
     .filter((r) => type === 'all' || r.type === type)
     .sort((a, b) => compareValues(a[sort.field], b[sort.field], sort.dir));

@@ -37,12 +37,14 @@ import {
   AnyReport,
   AppUser,
   Place,
+  PlaceChangeRequest,
   reasonLabel,
   REPORT_COLLECTIONS,
   REPORT_KINDS,
   ReportKind,
   Review,
 } from '../types';
+import { fieldLabel } from '../utils/changeLabels';
 import { formatDate, formatDateTime } from '../utils/format';
 
 const KIND_LABELS: Record<ReportKind, string> = {
@@ -81,21 +83,60 @@ async function loadBlockedUsers(): Promise<AppUser[]> {
   return [...permanent.docs, ...temporary.docs].map((d) => ({ ...d.data(), id: d.id }) as AppUser);
 }
 
-async function loadNewReports(after: number): Promise<Array<AnyReport & { kind: ReportKind }>> {
-  const lists = await Promise.all(
-    REPORT_KINDS.map(async (kind) => {
-      const snapshot = await getDocs(
-        query(
-          collection(db, REPORT_COLLECTIONS[kind]),
-          where('status', '==', 'pending'),
-          where('createdAtMillis', '>', after),
-          orderBy('createdAtMillis', 'desc'),
-          limit(5),
-        ),
-      );
-      return snapshot.docs.map((d) => ({ ...(d.data() as AnyReport), id: d.id, kind }));
-    }),
+async function loadPending<T>(name: string, after: number): Promise<T[]> {
+  const snapshot = await getDocs(
+    query(
+      collection(db, name),
+      where('status', '==', 'pending'),
+      where('createdAtMillis', '>', after),
+      orderBy('createdAtMillis', 'desc'),
+      limit(5),
+    ),
   );
+  return snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as T);
+}
+
+/** Wspólny wiersz dla zgłoszenia i propozycji zmian. */
+interface NewItem {
+  title: string;
+  label: string;
+  comment?: string;
+  createdAtMillis: number;
+  to: string;
+}
+
+async function loadNewReports(kind: ReportKind, after: number): Promise<NewItem[]> {
+  const reports = await loadPending<AnyReport>(REPORT_COLLECTIONS[kind], after);
+  return reports.map((r) => ({
+    title: reasonLabel(kind, r.reason),
+    label: KIND_LABELS[kind],
+    comment: r.comment,
+    createdAtMillis: r.createdAtMillis,
+    to: `/reports?tab=${REPORT_KINDS.indexOf(kind)}&id=${r.id}`,
+  }));
+}
+
+async function loadNewChangeRequests(after: number): Promise<NewItem[]> {
+  const requests = await loadPending<PlaceChangeRequest>('place_change_requests', after);
+  return requests.map((r) => ({
+    title:
+      r.type === 'LOCATION'
+        ? 'Korekta lokalizacji'
+        : Object.keys(r.changes || {})
+            .map(fieldLabel)
+            .join(', ') || 'Brak zmian',
+    label: 'Propozycja zmian',
+    comment: r.comment,
+    createdAtMillis: r.createdAtMillis,
+    to: `/change-requests?id=${r.id}`,
+  }));
+}
+
+async function loadNewItems(after: number): Promise<NewItem[]> {
+  const lists = await Promise.all([
+    loadNewChangeRequests(after),
+    ...REPORT_KINDS.map((kind) => loadNewReports(kind, after)),
+  ]);
   return lists
     .flat()
     .sort((a, b) => b.createdAtMillis - a.createdAtMillis)
@@ -202,13 +243,13 @@ const oneLine = { noWrap: true };
 const row = { borderRadius: 2, px: 1 };
 
 export default function DashboardPage() {
-  const { reports, changeRequests, newReports, clearedAt, clearNew } = usePending();
+  const { reports, changeRequests, newItems, clearedAt, clearNew } = usePending();
   const totals = useAsync(loadTotals).data;
   const users = useAsync(loadNewUsers);
   const places = useAsync(loadNewPlaces);
   const reviews = useAsync(loadNewReviews);
   const blocked = useAsync(loadBlockedUsers);
-  const recentReports = useAsync(useCallback(() => loadNewReports(clearedAt), [clearedAt]));
+  const recentItems = useAsync(useCallback(() => loadNewItems(clearedAt), [clearedAt]));
   const pendingReports = reports && REPORT_KINDS.reduce((sum, kind) => sum + reports[kind], 0);
 
   return (
@@ -241,28 +282,23 @@ export default function DashboardPage() {
         gridTemplateColumns={{ xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }}
       >
         <Section
-          title={newReports > 0 ? `Nowe zgłoszenia (${newReports})` : 'Nowe zgłoszenia'}
-          state={recentReports}
-          emptyText="Brak nowych zgłoszeń."
+          title={`Nowe zgłoszenia i propozycje zmian${newItems > 0 ? ` (${newItems})` : ''}`}
+          state={recentItems}
+          emptyText="Brak nowych zgłoszeń i propozycji."
           action={
-            <Button size="small" onClick={clearNew} disabled={newReports === 0}>
+            <Button size="small" onClick={clearNew} disabled={newItems === 0}>
               Wyczyść
             </Button>
           }
         >
-          {(r) => (
-            <ListItemButton
-              key={`${r.kind}-${r.id}`}
-              component={Link}
-              to={`/reports?tab=${REPORT_KINDS.indexOf(r.kind)}`}
-              sx={row}
-            >
+          {(item) => (
+            <ListItemButton key={item.to} component={Link} to={item.to} sx={row}>
               <ListItemText
-                primary={reasonLabel(r.kind, r.reason)}
-                secondary={`${formatDateTime(r.createdAtMillis)}${r.comment ? ` · ${r.comment}` : ''}`}
-                slotProps={{ secondary: oneLine }}
+                primary={item.title}
+                secondary={`${formatDateTime(item.createdAtMillis)}${item.comment ? ` · ${item.comment}` : ''}`}
+                slotProps={{ primary: oneLine, secondary: oneLine }}
               />
-              <Chip label={KIND_LABELS[r.kind]} size="small" sx={{ ml: 1 }} />
+              <Chip label={item.label} size="small" sx={{ ml: 1 }} />
             </ListItemButton>
           )}
         </Section>
