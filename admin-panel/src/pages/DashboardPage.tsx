@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Avatar,
   Box,
@@ -29,13 +29,29 @@ import {
   where,
 } from 'firebase/firestore';
 import { PageHeader } from '../components/PageHeader';
-import { PageSwitcher } from '../components/PageSwitcher';
 import { useAsync } from '../hooks/useAsync';
 import { usePending } from '../hooks/usePending';
-import { PENDING_PAGE_SIZE, usePendingItems } from '../hooks/usePendingItems';
 import { db } from '../services/firebase';
-import { AppUser, Place, REPORT_KINDS, Review } from '../types';
+import {
+  AnyReport,
+  AppUser,
+  Place,
+  PlaceChangeRequest,
+  reasonLabel,
+  REPORT_COLLECTIONS,
+  REPORT_KINDS,
+  ReportKind,
+  Review,
+} from '../types';
+import { fieldLabel } from '../utils/changeLabels';
 import { formatDate, formatDateTime } from '../utils/format';
+
+const KIND_LABELS: Record<ReportKind, string> = {
+  place: 'Miejsce',
+  review: 'Opinia',
+  photo: 'Zdjęcie',
+  user: 'Użytkownik',
+};
 
 async function loadTotals() {
   const [places, reviews, users] = await Promise.all(
@@ -64,6 +80,65 @@ async function loadBlockedUsers(): Promise<AppUser[]> {
     ),
   ]);
   return [...permanent.docs, ...temporary.docs].map((d) => ({ ...d.data(), id: d.id }) as AppUser);
+}
+
+async function loadPending<T>(name: string): Promise<T[]> {
+  const snapshot = await getDocs(
+    query(
+      collection(db, name),
+      where('status', '==', 'pending'),
+      orderBy('createdAtMillis', 'desc'),
+      limit(5),
+    ),
+  );
+  return snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as T);
+}
+
+/** Wspólny wiersz dla zgłoszenia i propozycji zmian. */
+interface NewItem {
+  title: string;
+  label: string;
+  comment?: string;
+  createdAtMillis: number;
+  to: string;
+}
+
+async function loadNewReports(kind: ReportKind): Promise<NewItem[]> {
+  const reports = await loadPending<AnyReport>(REPORT_COLLECTIONS[kind]);
+  return reports.map((r) => ({
+    title: reasonLabel(kind, r.reason),
+    label: KIND_LABELS[kind],
+    comment: r.comment,
+    createdAtMillis: r.createdAtMillis,
+    to: `/reports?tab=${REPORT_KINDS.indexOf(kind)}&id=${r.id}`,
+  }));
+}
+
+async function loadNewChangeRequests(): Promise<NewItem[]> {
+  const requests = await loadPending<PlaceChangeRequest>('place_change_requests');
+  return requests.map((r) => ({
+    title:
+      r.type === 'LOCATION'
+        ? 'Korekta lokalizacji'
+        : Object.keys(r.changes || {})
+            .map(fieldLabel)
+            .join(', ') || 'Brak zmian',
+    label: 'Propozycja zmian',
+    comment: r.comment,
+    createdAtMillis: r.createdAtMillis,
+    to: `/change-requests?id=${r.id}`,
+  }));
+}
+
+async function loadNewItems(): Promise<NewItem[]> {
+  const lists = await Promise.all([
+    loadNewChangeRequests(),
+    ...REPORT_KINDS.map((kind) => loadNewReports(kind)),
+  ]);
+  return lists
+    .flat()
+    .sort((a, b) => b.createdAtMillis - a.createdAtMillis)
+    .slice(0, 5);
 }
 
 interface StatProps {
@@ -116,11 +191,10 @@ interface SectionProps<T> {
   title: string;
   state: { data: T[] | null; failed: boolean };
   emptyText: string;
-  footer?: ReactNode;
   children: (item: T) => ReactNode;
 }
 
-function Section<T>({ title, state, emptyText, footer, children }: SectionProps<T>) {
+function Section<T>({ title, state, emptyText, children }: SectionProps<T>) {
   return (
     <Card component="section" sx={{ p: 2, minWidth: 0 }}>
       <Typography variant="h6" component="h2" mb={1}>
@@ -145,7 +219,6 @@ function Section<T>({ title, state, emptyText, footer, children }: SectionProps<
           {state.data.map(children)}
         </List>
       )}
-      {footer}
     </Card>
   );
 }
@@ -165,23 +238,14 @@ const row = { borderRadius: 2, px: 1 };
 
 export default function DashboardPage() {
   const { reports, changeRequests } = usePending();
-  // Strona jest w adresie, żeby powrót ze szczegółów trafiał w to samo miejsce.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const requestedPage = Math.max(1, Math.floor(Number(searchParams.get('page'))) || 1);
   const totals = useAsync(loadTotals).data;
   const users = useAsync(loadNewUsers);
   const places = useAsync(loadNewPlaces);
   const reviews = useAsync(loadNewReviews);
   const blocked = useAsync(loadBlockedUsers);
+  const recentItems = useAsync(loadNewItems);
   const pendingReports = reports && REPORT_KINDS.reduce((sum, kind) => sum + reports[kind], 0);
   const pendingTotal = (pendingReports ?? 0) + (changeRequests ?? 0);
-  // Po załatwieniu zgłoszeń strona z adresu może już nie istnieć.
-  const pageCount =
-    reports && changeRequests !== null
-      ? Math.max(1, Math.ceil(pendingTotal / PENDING_PAGE_SIZE))
-      : requestedPage;
-  const page = Math.min(requestedPage, pageCount);
-  const pendingItems = usePendingItems(page);
 
   return (
     <>
@@ -214,18 +278,8 @@ export default function DashboardPage() {
       >
         <Section
           title={`Nowe zgłoszenia i propozycje zmian${pendingTotal ? ` (${pendingTotal})` : ''}`}
-          state={pendingItems}
+          state={recentItems}
           emptyText="Brak oczekujących zgłoszeń i propozycji."
-          footer={
-            <PageSwitcher
-              label="Strony zgłoszeń i propozycji"
-              page={page}
-              total={pageCount}
-              onChange={(next) =>
-                setSearchParams(next > 1 ? { page: String(next) } : {}, { replace: true })
-              }
-            />
-          }
         >
           {(item) => (
             <ListItemButton key={item.to} component={Link} to={item.to} sx={row}>
