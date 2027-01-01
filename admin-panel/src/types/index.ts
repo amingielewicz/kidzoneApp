@@ -170,6 +170,7 @@ export interface ContactMessage {
   emailStatus?: 'pending' | 'sent' | 'failed';
   createdAtMillis: number;
   resolvedAtMillis?: number | null;
+  replies?: Array<{ text: string; sentAtMillis: number }>;
 }
 
 export interface PlaceChangeRequest {

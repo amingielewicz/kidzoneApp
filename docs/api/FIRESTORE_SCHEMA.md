@@ -220,6 +220,7 @@ status: "new" | "done"
 emailStatus: "pending" | "sent" | "failed"
 createdAtMillis: number
 resolvedAtMillis: number | null (ustawia panel)
+replies: [{text: string, sentAtMillis: number}] (zapisuje adminReplyMessage)
 ```
 
 ---

@@ -37,3 +37,12 @@ export async function callFunction(
     : `${CF_BASE_URL}/${functionName}`;
   return adminFetch(url);
 }
+
+/** Jak `callFunction`, ale dane idą w treści żądania, więc nie trafiają do adresu ani logów. */
+export async function postFunction(functionName: string, body: object): Promise<Response> {
+  return adminFetch(`${CF_BASE_URL}/${functionName}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}

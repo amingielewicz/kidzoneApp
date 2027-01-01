@@ -59,10 +59,10 @@ export function Layout({ children }: { children: ReactNode }) {
       icon: <EditNoteIcon />,
       pending: changeRequests ?? 0,
     },
-    { path: '/messages', label: 'Wiadomości', icon: <MailIcon />, pending: messages ?? 0 },
     { path: '/places', label: 'Miejsca', icon: <PlaceIcon /> },
     { path: '/reviews', label: 'Opinie', icon: <ReviewsIcon /> },
     { path: '/users', label: 'Użytkownicy', icon: <PeopleIcon /> },
+    { path: '/messages', label: 'Wiadomości', icon: <MailIcon />, pending: messages ?? 0 },
   ];
   const name = user?.displayName?.trim() || user?.email || 'Administrator';
 

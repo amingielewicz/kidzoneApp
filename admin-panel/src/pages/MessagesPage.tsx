@@ -27,6 +27,7 @@ import { MODERATION_LIMIT, useModerationList } from '../hooks/useModerationList'
 import { usePagination } from '../hooks/usePagination';
 import { usePending } from '../hooks/usePending';
 import { useToast } from '../hooks/useToast';
+import { postFunction } from '../services/cloudFunctions';
 import { db } from '../services/firebase';
 import { userNames } from '../services/lookups';
 import { ContactMessage, MessageStatus } from '../types';
@@ -39,7 +40,7 @@ export default function MessagesPage() {
   const [sort, setSort] = useState<{ field: 'date'; dir: SortDir }>({ field: 'date', dir: 'desc' });
   const [detail, setDetail] = useState<ContactMessage | null>(null);
   const { refresh: refreshPending } = usePending();
-  const { showError, toast } = useToast();
+  const { showError, showSuccess, toast } = useToast();
 
   const list = useModerationList<ContactMessage>('contact_messages', status);
   const sorted = [...(list.items ?? [])].sort((a, b) =>
@@ -63,6 +64,28 @@ export default function MessagesPage() {
     } catch (err) {
       showError('Nie udało się zmienić statusu wiadomości. Spróbuj ponownie.', err);
     }
+  }
+
+  async function sendReply(message: ContactMessage, text: string) {
+    const response = await postFunction('adminReplyMessage', {
+      messageId: message.id,
+      reply: text,
+    });
+    const { saved, sentAtMillis } = (await response.json()) as {
+      saved: boolean;
+      sentAtMillis: number;
+    };
+    setDetail(null);
+    if (!saved) {
+      showError('Odpowiedź wysłana, ale nie zapisała się w panelu. Nie wysyłaj jej ponownie.');
+      return;
+    }
+    list.patch(message.id, {
+      status: 'done',
+      replies: [...(message.replies ?? []), { text, sentAtMillis }],
+    });
+    showSuccess('Odpowiedź wysłana. Wiadomość oznaczona jako załatwiona.');
+    void refreshPending();
   }
 
   return (
@@ -189,6 +212,7 @@ export default function MessagesPage() {
           name={names[detail.reporterId]}
           onClose={() => setDetail(null)}
           onStatus={(next) => void changeStatus(detail, next)}
+          onReply={(text) => sendReply(detail, text)}
         />
       )}
       {toast}
