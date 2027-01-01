@@ -10,12 +10,13 @@ import { formatDate } from '../../utils/format';
 
 interface PlaceReviewsProps {
   placeId: string;
+  editing: boolean;
   onDeleted: () => void;
   onError: (text: string, err: unknown) => void;
   ask: (options: ActionOptions) => void;
 }
 
-export function PlaceReviews({ placeId, onDeleted, onError, ask }: PlaceReviewsProps) {
+export function PlaceReviews({ placeId, editing, onDeleted, onError, ask }: PlaceReviewsProps) {
   const [reviews, setReviews] = useState<Review[] | null>(null);
 
   useEffect(() => {
@@ -70,17 +71,19 @@ export function PlaceReviews({ placeId, onDeleted, onError, ask }: PlaceReviewsP
           {review.comment || 'Bez komentarza'}
         </Typography>
       </Box>
-      <Tooltip title="Usuń opinię">
-        <IconButton
-          aria-label={`Usuń opinię ${review.id}`}
-          size="small"
-          color="error"
-          onClick={() => askDelete(review)}
-          sx={{ alignSelf: 'flex-start' }}
-        >
-          <DeleteIcon fontSize="small" />
-        </IconButton>
-      </Tooltip>
+      {editing && (
+        <Tooltip title="Usuń opinię">
+          <IconButton
+            aria-label={`Usuń opinię ${review.id}`}
+            size="small"
+            color="error"
+            onClick={() => askDelete(review)}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            <DeleteIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
     </Box>
   ));
 }

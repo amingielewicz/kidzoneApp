@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Box,
   Button,
@@ -12,7 +13,6 @@ import {
   Typography,
 } from '@mui/material';
 import { doc, updateDoc } from 'firebase/firestore';
-import { CopyId } from '../../components/CopyId';
 import { useLookup } from '../../hooks/useLookup';
 import { db } from '../../services/firebase';
 import { encodeGeohash } from '../../services/geohash';
@@ -23,12 +23,14 @@ import { parseLatitude, parseLongitude } from '../../utils/coordinates';
 
 interface PlaceFormProps {
   place: Place;
+  editing: boolean;
+  onCancel: () => void;
   onSaved: (changes: Partial<Place>) => void;
   onError: (text: string, err: unknown) => void;
 }
 
-export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
-  const [form, setForm] = useState({
+export function PlaceForm({ place, editing, onCancel, onSaved, onError }: PlaceFormProps) {
+  const saved = {
     name: place.name || '',
     address: place.address || '',
     description: place.description || '',
@@ -36,7 +38,8 @@ export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
     latitude: String(place.latitude ?? ''),
     longitude: String(place.longitude ?? ''),
     amenities: normalizeAmenities(place.amenities || []),
-  });
+  };
+  const [form, setForm] = useState(saved);
   const [saving, setSaving] = useState(false);
   const owner = place.ownerUserId || '';
   const ownerName = useLookup(userNames, [owner])[owner];
@@ -65,18 +68,21 @@ export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
     <Box display="flex" flexDirection="column" gap={2}>
       <TextField
         label="Nazwa"
+        slotProps={{ input: { readOnly: !editing } }}
         value={form.name}
         onChange={(e) => set({ name: e.target.value })}
         size="small"
       />
       <TextField
         label="Adres"
+        slotProps={{ input: { readOnly: !editing } }}
         value={form.address}
         onChange={(e) => set({ address: e.target.value })}
         size="small"
       />
       <TextField
         label="Opis"
+        slotProps={{ input: { readOnly: !editing } }}
         value={form.description}
         onChange={(e) => set({ description: e.target.value })}
         size="small"
@@ -89,6 +95,7 @@ export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
           <Select
             labelId="place-category"
             label="Kategoria"
+            readOnly={!editing}
             value={form.category ?? ''}
             onChange={(e) => set({ category: e.target.value as PlaceCategory })}
           >
@@ -101,6 +108,7 @@ export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
         </FormControl>
         <TextField
           label="Szerokość geogr."
+          slotProps={{ input: { readOnly: !editing } }}
           value={form.latitude}
           onChange={(e) => set({ latitude: e.target.value })}
           error={latitude === null}
@@ -109,6 +117,7 @@ export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
         />
         <TextField
           label="Długość geogr."
+          slotProps={{ input: { readOnly: !editing } }}
           value={form.longitude}
           onChange={(e) => set({ longitude: e.target.value })}
           error={longitude === null}
@@ -126,10 +135,14 @@ export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
             <FormControlLabel
               key={key}
               label={label}
+              disabled={!editing}
+              // Bez edycji dane mają być tak samo czytelne.
+              sx={{ '& .MuiFormControlLabel-label.Mui-disabled': { color: 'text.primary' } }}
               slotProps={{ typography: { variant: 'body2' } }}
               control={
                 <Checkbox
                   size="small"
+                  sx={{ '&.Mui-checked.Mui-disabled': { color: 'primary.main' } }}
                   checked={form.amenities.includes(key)}
                   onChange={(e) =>
                     set({
@@ -148,25 +161,45 @@ export function PlaceForm({ place, onSaved, onError }: PlaceFormProps) {
       <Typography variant="body2" color="text.secondary" component="div">
         Dodane przez:{' '}
         {owner ? (
-          <>
+          <Link to={`/users?q=${owner}`}>
             {ownerName ?? '…'}
-            {ownerEmail && ` (${ownerEmail})`} <CopyId id={owner} of="właściciela" />
-          </>
+            {ownerEmail && ` (${ownerEmail})`}
+          </Link>
         ) : (
           'konto usunięte'
         )}
       </Typography>
-      {/* Zawsze widoczny, także gdy lista udogodnień wymaga przewijania. */}
-      <Box position="sticky" bottom={-16} zIndex={1} bgcolor="background.paper" py={1.5} mb={-2}>
-        <Button
-          variant="contained"
-          onClick={save}
-          loading={saving}
-          disabled={latitude === null || longitude === null}
+      {/* Zawsze widoczne, także gdy lista udogodnień wymaga przewijania. */}
+      {editing && (
+        <Box
+          position="sticky"
+          bottom={-16}
+          zIndex={1}
+          bgcolor="background.paper"
+          display="flex"
+          gap={1}
+          py={1.5}
+          mb={-2}
         >
-          Zapisz zmiany
-        </Button>
-      </Box>
+          <Button
+            variant="contained"
+            onClick={save}
+            loading={saving}
+            disabled={latitude === null || longitude === null}
+          >
+            Zapisz zmiany
+          </Button>
+          <Button
+            disabled={saving}
+            onClick={() => {
+              setForm(saved);
+              onCancel();
+            }}
+          >
+            Anuluj
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 }
