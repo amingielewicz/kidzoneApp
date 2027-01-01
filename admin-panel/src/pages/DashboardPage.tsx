@@ -1,9 +1,8 @@
-import { ReactNode, useCallback } from 'react';
+import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Avatar,
   Box,
-  Button,
   Card,
   CardActionArea,
   Chip,
@@ -83,12 +82,11 @@ async function loadBlockedUsers(): Promise<AppUser[]> {
   return [...permanent.docs, ...temporary.docs].map((d) => ({ ...d.data(), id: d.id }) as AppUser);
 }
 
-async function loadPending<T>(name: string, after: number): Promise<T[]> {
+async function loadPending<T>(name: string): Promise<T[]> {
   const snapshot = await getDocs(
     query(
       collection(db, name),
       where('status', '==', 'pending'),
-      where('createdAtMillis', '>', after),
       orderBy('createdAtMillis', 'desc'),
       limit(5),
     ),
@@ -105,8 +103,8 @@ interface NewItem {
   to: string;
 }
 
-async function loadNewReports(kind: ReportKind, after: number): Promise<NewItem[]> {
-  const reports = await loadPending<AnyReport>(REPORT_COLLECTIONS[kind], after);
+async function loadNewReports(kind: ReportKind): Promise<NewItem[]> {
+  const reports = await loadPending<AnyReport>(REPORT_COLLECTIONS[kind]);
   return reports.map((r) => ({
     title: reasonLabel(kind, r.reason),
     label: KIND_LABELS[kind],
@@ -116,8 +114,8 @@ async function loadNewReports(kind: ReportKind, after: number): Promise<NewItem[
   }));
 }
 
-async function loadNewChangeRequests(after: number): Promise<NewItem[]> {
-  const requests = await loadPending<PlaceChangeRequest>('place_change_requests', after);
+async function loadNewChangeRequests(): Promise<NewItem[]> {
+  const requests = await loadPending<PlaceChangeRequest>('place_change_requests');
   return requests.map((r) => ({
     title:
       r.type === 'LOCATION'
@@ -132,10 +130,10 @@ async function loadNewChangeRequests(after: number): Promise<NewItem[]> {
   }));
 }
 
-async function loadNewItems(after: number): Promise<NewItem[]> {
+async function loadNewItems(): Promise<NewItem[]> {
   const lists = await Promise.all([
-    loadNewChangeRequests(after),
-    ...REPORT_KINDS.map((kind) => loadNewReports(kind, after)),
+    loadNewChangeRequests(),
+    ...REPORT_KINDS.map((kind) => loadNewReports(kind)),
   ]);
   return lists
     .flat()
@@ -193,19 +191,15 @@ interface SectionProps<T> {
   title: string;
   state: { data: T[] | null; failed: boolean };
   emptyText: string;
-  action?: ReactNode;
   children: (item: T) => ReactNode;
 }
 
-function Section<T>({ title, state, emptyText, action, children }: SectionProps<T>) {
+function Section<T>({ title, state, emptyText, children }: SectionProps<T>) {
   return (
     <Card component="section" sx={{ p: 2, minWidth: 0 }}>
-      <Box display="flex" justifyContent="space-between" alignItems="center" minHeight={32} mb={1}>
-        <Typography variant="h6" component="h2">
-          {title}
-        </Typography>
-        {action}
-      </Box>
+      <Typography variant="h6" component="h2" mb={1}>
+        {title}
+      </Typography>
       {state.failed && !state.data ? (
         <Typography variant="body2" color="error">
           Nie udało się wczytać danych. Odśwież stronę.
@@ -243,14 +237,15 @@ const oneLine = { noWrap: true };
 const row = { borderRadius: 2, px: 1 };
 
 export default function DashboardPage() {
-  const { reports, changeRequests, newItems, clearedAt, clearNew } = usePending();
+  const { reports, changeRequests } = usePending();
   const totals = useAsync(loadTotals).data;
   const users = useAsync(loadNewUsers);
   const places = useAsync(loadNewPlaces);
   const reviews = useAsync(loadNewReviews);
   const blocked = useAsync(loadBlockedUsers);
-  const recentItems = useAsync(useCallback(() => loadNewItems(clearedAt), [clearedAt]));
+  const recentItems = useAsync(loadNewItems);
   const pendingReports = reports && REPORT_KINDS.reduce((sum, kind) => sum + reports[kind], 0);
+  const pendingTotal = (pendingReports ?? 0) + (changeRequests ?? 0);
 
   return (
     <>
@@ -282,14 +277,9 @@ export default function DashboardPage() {
         gridTemplateColumns={{ xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }}
       >
         <Section
-          title={`Nowe zgłoszenia i propozycje zmian${newItems > 0 ? ` (${newItems})` : ''}`}
+          title={`Nowe zgłoszenia i propozycje zmian${pendingTotal ? ` (${pendingTotal})` : ''}`}
           state={recentItems}
-          emptyText="Brak nowych zgłoszeń i propozycji."
-          action={
-            <Button size="small" onClick={clearNew} disabled={newItems === 0}>
-              Wyczyść
-            </Button>
-          }
+          emptyText="Brak oczekujących zgłoszeń i propozycji."
         >
           {(item) => (
             <ListItemButton key={item.to} component={Link} to={item.to} sx={row}>

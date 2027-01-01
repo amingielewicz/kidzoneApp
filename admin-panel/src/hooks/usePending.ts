@@ -7,10 +7,6 @@ export interface PendingValue {
   changeRequests: number | null;
   /** Wiadomości od użytkowników, których nikt jeszcze nie załatwił. */
   messages: number | null;
-  /** Oczekujące zgłoszenia i propozycje zmian nowsze niż ostatnie „Wyczyść” na pulpicie. */
-  newItems: number;
-  clearedAt: number;
-  clearNew: () => void;
   refresh: () => Promise<void>;
 }
 
