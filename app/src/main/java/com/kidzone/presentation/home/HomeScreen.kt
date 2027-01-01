@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -94,6 +96,18 @@ private val PLACE_CARD_STATUS_GAP = 6.dp
 private val LOCATION_PANEL_MIN_HEIGHT = 360.dp
 private val LOCATION_CTA_HEIGHT = 48.dp
 private val HOME_HORIZONTAL_PADDING = 16.dp
+
+/** Ile karta rośnie przy czcionce 200%; zdjęć nie ma, więc miejsca potrzebuje tylko tekst. */
+private val PLACE_ROW_FONT_GROWTH = 120.dp
+private val PLACE_CARD_FONT_GROWTH = 60.dp
+
+/** Nadwyżka czcionki ponad 100%: 0 przy zwykłej, 1 przy 200%. */
+private val extraFontScale: Float
+    @Composable get() = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
+
+private val placeRowHeight: Dp
+    @Composable get() = PLACE_ROW_HEIGHT + PLACE_ROW_FONT_GROWTH * extraFontScale
+
 private const val WAVE_EMOJI = "👋"
 private const val WAVE_INITIAL_ROTATION = -12f
 private const val WAVE_TARGET_ROTATION = 16f
@@ -437,7 +451,7 @@ private fun LocationStatusBanner(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(PLACE_ROW_HEIGHT),
+            .heightIn(min = PLACE_ROW_HEIGHT),
         shape = RoundedCornerShape(KidZoneRadii.Card),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -445,7 +459,8 @@ private fun LocationStatusBanner(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .heightIn(min = PLACE_ROW_HEIGHT)
                 .padding(16.dp),
             verticalArrangement = Arrangement.Center
         ) {
@@ -470,7 +485,7 @@ private fun LocationStatusBanner(
                 enabled = !isChecking,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp),
+                    .heightIn(min = 40.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -499,7 +514,7 @@ private fun LocationStatusBanner(
                 onClick = onManualCityClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp)
+                    .heightIn(min = 34.dp)
             ) {
                 Text(
                     text = stringResource(R.string.home_manual_city_short),
@@ -568,7 +583,7 @@ private fun HomeLocationEmptyState(
                 onClick = onEnableLocationClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(LOCATION_CTA_HEIGHT),
+                    .heightIn(min = LOCATION_CTA_HEIGHT),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.secondary,
                     contentColor = MaterialTheme.colorScheme.onSecondary
@@ -649,7 +664,7 @@ private fun HorizontalPlacesRow(
     keyPrefix: String = "",
     emptyIcon: String? = null
 ) {
-    val rowHeight = PLACE_ROW_HEIGHT
+    val rowHeight = placeRowHeight
     when {
         isLoading -> {
             LazyRow(
@@ -757,8 +772,8 @@ private fun PlaceCard(
 
     Card(
         modifier = Modifier
-            .width(PLACE_CARD_WIDTH)
-            .height(PLACE_ROW_HEIGHT)
+            .width(PLACE_CARD_WIDTH + PLACE_CARD_FONT_GROWTH * extraFontScale)
+            .height(placeRowHeight)
             .semantics(mergeDescendants = true) {
                 contentDescription = "${place.name}, $categoryLabel$distanceLabel, $ratingLabel"
             }
@@ -798,7 +813,7 @@ private fun PlaceCard(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.height(PLACE_NAME_BLOCK_HEIGHT),
+                modifier = Modifier.height(PLACE_NAME_BLOCK_HEIGHT * (1f + extraFontScale)),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )

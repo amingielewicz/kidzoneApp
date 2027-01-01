@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -128,18 +127,15 @@ class FirestoreReviewRepository @Inject constructor(
 
         val reviewWithId = review.copy(id = reviewId)
 
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            reviewsCollection().document(reviewId)
-                .set(ReviewDto.fromDomain(reviewWithId))
-                .await()
-            true
+        val reference = reviewsCollection().document(reviewId)
+        firestore.writeOnServer(reference) { transaction, current ->
+            // Poprzednia próba mogła dotrzeć mimo błędu; reguły nie pozwalają zmienić daty dodania.
+            val earlier = current.toObject(ReviewDto::class.java)
+            val toSave = earlier?.let { reviewWithId.copy(createdAtMillis = it.createdAtMillis) } ?: reviewWithId
+            transaction.set(reference, ReviewDto.fromDomain(toSave))
         }
-        if (completed == null) {
-            offlineSyncDisabledFailure()
-        } else {
-            reviewDao.upsert(ReviewEntity.fromDomain(reviewWithId))
-            OpResult.success(reviewWithId)
-        }
+        reviewDao.upsert(ReviewEntity.fromDomain(reviewWithId))
+        OpResult.success(reviewWithId)
     } catch (e: Exception) {
         if (NetworkUtils.isNetworkError(e)) {
             offlineSyncDisabledFailure()
@@ -157,18 +153,12 @@ class FirestoreReviewRepository @Inject constructor(
 
         val updatedReview = review.copy(updatedAtMillis = System.currentTimeMillis())
 
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            reviewsCollection().document(updatedReview.id)
-                .set(ReviewDto.fromDomain(updatedReview))
-                .await()
-            true
+        val reference = reviewsCollection().document(updatedReview.id)
+        firestore.writeOnServer(reference) { transaction, _ ->
+            transaction.set(reference, ReviewDto.fromDomain(updatedReview))
         }
-        if (completed == null) {
-            offlineSyncDisabledFailure()
-        } else {
-            reviewDao.upsert(ReviewEntity.fromDomain(updatedReview))
-            OpResult.success(updatedReview)
-        }
+        reviewDao.upsert(ReviewEntity.fromDomain(updatedReview))
+        OpResult.success(updatedReview)
     } catch (e: Exception) {
         if (NetworkUtils.isNetworkError(e)) {
             offlineSyncDisabledFailure()
@@ -203,17 +193,12 @@ class FirestoreReviewRepository @Inject constructor(
             "createdAtMillis" to System.currentTimeMillis(),
             "status" to "pending"
         )
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            firestore.collection(FirestoreCollections.REVIEW_REPORTS)
-                .add(reportData)
-                .await()
-            true
+        // Samego zgłoszenia przed zapisem reguły nie pokażą, więc czytamy profil zgłaszającego.
+        val reporter = firestore.collection(FirestoreCollections.USERS).document(reporterId)
+        firestore.writeOnServer(reporter) { transaction, _ ->
+            transaction.set(firestore.collection(FirestoreCollections.REVIEW_REPORTS).document(), reportData)
         }
-        if (completed == null) {
-            OpResult.failure(RepositoryException.Timeout(R.string.error_timeout_report_place))
-        } else {
-            OpResult.success(Unit)
-        }
+        OpResult.success(Unit)
     } catch (e: Exception) {
         OpResult.failure(e)
     }
@@ -231,16 +216,13 @@ class FirestoreReviewRepository @Inject constructor(
     override suspend fun deleteReview(reviewId: String): OpResult<Unit> = try {
         require(reviewId.isNotBlank()) { "reviewId cannot be blank" }
 
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            reviewsCollection().document(reviewId).delete().await()
-            true
+        val reference = reviewsCollection().document(reviewId)
+        firestore.writeOnServer(reference) { transaction, current ->
+            // Poprzednia próba mogła już usunąć dokument mimo błędu.
+            if (current.exists()) transaction.delete(reference)
         }
-        if (completed == null) {
-            offlineSyncDisabledFailure()
-        } else {
-            reviewDao.deleteById(reviewId)
-            OpResult.success(Unit)
-        }
+        reviewDao.deleteById(reviewId)
+        OpResult.success(Unit)
     } catch (e: Exception) {
         if (NetworkUtils.isNetworkError(e)) {
             offlineSyncDisabledFailure()

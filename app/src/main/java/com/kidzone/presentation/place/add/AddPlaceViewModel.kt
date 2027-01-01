@@ -391,8 +391,17 @@ class AddPlaceViewModel @Inject @Suppress("LongParameterList") constructor(
 
     private val selectedPhotoHashes = mutableSetOf<String>()
 
+    /** Stałe dla formularza: ponowny zapis po błędzie nie może utworzyć drugiego miejsca. */
+    private val newPlaceId = UUID.randomUUID().toString()
+
+    /** Zdjęcia wysłane w nieudanej próbie zapisu (adres i hash), żeby następna ich nie zgubiła. */
+    private val uploadedPhotos = mutableMapOf<Uri, Pair<String, String>>()
+
     /** Usuwa nowe zdjęcie po indeksie. */
     fun removeNewPhoto(index: Int) {
+        _uiState.value.photoUris.getOrNull(index)?.let(uploadedPhotos::remove)?.let { (_, hash) ->
+            selectedPhotoHashes.remove(hash)
+        }
         _uiState.update { state ->
             state.copy(photoUris = state.photoUris.toMutableList().apply { removeAt(index) })
         }
@@ -457,7 +466,7 @@ class AddPlaceViewModel @Inject @Suppress("LongParameterList") constructor(
                 return@launch
             }
 
-            val targetPlaceId = state.editingPlaceId ?: UUID.randomUUID().toString()
+            val targetPlaceId = state.editingPlaceId ?: newPlaceId
 
             // Upload nowych zdjęć
             val uploadedUrls = mutableListOf<String>()
@@ -465,7 +474,12 @@ class AddPlaceViewModel @Inject @Suppress("LongParameterList") constructor(
             var duplicatesSkipped = 0
             if (state.photoUris.isNotEmpty()) {
                 _uiState.update { it.copy(isUploadingPhotos = true) }
-                for (uri in state.photoUris) {
+                val (sentEarlier, toSend) = state.photoUris.partition { it in uploadedPhotos }
+                sentEarlier.mapNotNull(uploadedPhotos::get).forEach { (url, hash) ->
+                    uploadedUrls.add(url)
+                    uploadedHashes[url] = hash
+                }
+                for (uri in toSend) {
                     val bytes = imageCompressor.compressToWebp(uri)
                     if (bytes != null) {
                         val hash = photoHasher.computeHash(bytes)
@@ -482,6 +496,7 @@ class AddPlaceViewModel @Inject @Suppress("LongParameterList") constructor(
                             uploadedUrls.add(url)
                             selectedPhotoHashes.add(hash)
                             uploadedHashes[url] = hash
+                            uploadedPhotos[uri] = url to hash
                         } catch (e: Exception) {
                             _uiState.update {
                                 it.copy(

@@ -43,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,10 +55,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -336,7 +339,7 @@ fun MainScreen(
                             }
                         },
                         icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(stringResource(tab.labelRes)) }
+                        label = { TabLabel(stringResource(tab.labelRes)) }
                     )
                 }
                 @Suppress("UNUSED_EXPRESSION")
@@ -532,3 +535,16 @@ private fun Context.checkLocationSettings(
 private fun Context.openLocationSettings() {
     startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
 }
+
+/** Pięć zakładek dzieli szerokość ekranu, więc podpis rośnie z czcionką tylko do granicy, przy której się mieści. */
+@Suppress("FunctionNaming")
+@Composable
+private fun TabLabel(text: String) {
+    val density = LocalDensity.current
+    val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_TAB_LABEL_FONT_SCALE))
+    CompositionLocalProvider(LocalDensity provides capped) {
+        Text(text, maxLines = 1)
+    }
+}
+
+private const val MAX_TAB_LABEL_FONT_SCALE = 1.3f

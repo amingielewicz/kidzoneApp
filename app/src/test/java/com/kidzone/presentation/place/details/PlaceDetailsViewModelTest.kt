@@ -3,6 +3,7 @@ package com.kidzone.presentation.place.details
 import androidx.lifecycle.SavedStateHandle
 import com.kidzone.R
 import com.kidzone.analytics.AnalyticsHelper
+import com.kidzone.domain.model.Review
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.PlaceRepository
 import com.kidzone.domain.repository.ReviewRepository
@@ -172,6 +173,43 @@ class PlaceDetailsViewModelTest {
             val error = viewModel.uiState.value.deletionError as UiText.StringResource
             assertEquals(R.string.error_delete_photo, error.resId)
             coVerify(exactly = 0) { photoUploader.deletePhoto(any()) }
+        }
+
+        @Test
+        fun `second attempt to add a review keeps its id`() = runTest {
+            val saved = mutableListOf<Review>()
+            every { authRepository.currentUser } returns MutableStateFlow(TestFixtures.user(id = "reviewer"))
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
+            coEvery { reviewRepository.addReview(capture(saved)) } returns OpResult.failure(Exception("timeout"))
+            viewModel = createViewModel()
+            advanceUntilIdle()
+            viewModel.openAddReviewSheet()
+
+            repeat(2) {
+                viewModel.submitReview(rating = 4, comment = "ok")
+                advanceUntilIdle()
+            }
+
+            assertEquals(2, saved.size)
+            assertEquals(saved[0].id, saved[1].id)
+        }
+
+        @Test
+        fun `review saved without its photo tells the user`() = runTest {
+            every { authRepository.currentUser } returns MutableStateFlow(TestFixtures.user(id = "reviewer"))
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
+            coEvery { imageCompressor.compressToWebp(any()) } returns byteArrayOf(1)
+            every { photoHasher.computeHash(any()) } returns "hash"
+            coEvery { photoUploader.uploadReviewPhoto(any(), any(), any()) } throws java.io.IOException("offline")
+            coEvery { reviewRepository.addReview(any()) } answers { OpResult.success(firstArg()) }
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            viewModel.submitReview(rating = 4, comment = "ok", photoUris = listOf(mockk()))
+            advanceUntilIdle()
+
+            val error = viewModel.uiState.value.placePhotoError as UiText.StringResource
+            assertEquals(R.string.error_review_photo_skipped, error.resId)
         }
 
         @Test

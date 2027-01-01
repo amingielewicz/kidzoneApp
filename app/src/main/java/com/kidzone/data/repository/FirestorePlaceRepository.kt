@@ -327,10 +327,21 @@ class FirestorePlaceRepository @Inject constructor(
 
                 val placeWithId = place.copy(id = placeId)
 
-                placesCollection()
-                    .document(placeId)
-                    .set(PlaceDto.fromDomain(placeWithId))
-                    .await()
+                val reference = placesCollection().document(placeId)
+                firestore.writeOnServer(reference) { transaction, current ->
+                    // Poprzednia próba mogła dotrzeć mimo błędu; pól chronionych przez reguły nie zmieniamy.
+                    val earlier = current.toObject(PlaceDto::class.java)?.toDomain()
+                    val toSave = if (earlier == null) {
+                        placeWithId
+                    } else {
+                        placeWithId.copy(
+                            createdAtMillis = earlier.createdAtMillis,
+                            averageRating = earlier.averageRating,
+                            reviewsCount = earlier.reviewsCount
+                        )
+                    }
+                    transaction.set(reference, PlaceDto.fromDomain(toSave))
+                }
                 mapPlacesLoader.invalidate()
 
                 placeDao.upsert(
@@ -344,14 +355,21 @@ class FirestorePlaceRepository @Inject constructor(
         }
 
     override suspend fun updatePlace(place: Place): OpResult<Place> = try {
-        placesCollection().document(place.id).set(PlaceDto.fromDomain(place)).await()
+        val reference = placesCollection().document(place.id)
+        firestore.writeOnServer(reference) { transaction, _ ->
+            transaction.set(reference, PlaceDto.fromDomain(place))
+        }
         mapPlacesLoader.invalidate()
         placeDao.upsert(PlaceEntity.fromDomain(place))
         OpResult.success(place)
     } catch (e: Exception) { OpResult.failure(e) }
 
     override suspend fun deletePlace(id: String): OpResult<Unit> = try {
-        placesCollection().document(id).delete().await()
+        val reference = placesCollection().document(id)
+        firestore.writeOnServer(reference) { transaction, current ->
+            // Poprzednia próba mogła już usunąć dokument mimo błędu.
+            if (current.exists()) transaction.delete(reference)
+        }
         mapPlacesLoader.invalidate()
         placeDao.deleteById(id)
         OpResult.success(Unit)
@@ -375,26 +393,20 @@ class FirestorePlaceRepository @Inject constructor(
             throw RepositoryException.AlreadyReported(R.string.error_already_reported_place)
         }
 
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            firestore.collection(FirestoreCollections.PLACE_REPORTS)
-                .add(
-                    mapOf(
-                        "placeId" to placeId,
-                        "reporterId" to reporterId,
-                        "reason" to reason,
-                        "comment" to comment,
-                        "createdAtMillis" to System.currentTimeMillis(),
-                        "status" to "pending"
-                    )
+        firestore.writeOnServer(userDocument(reporterId)) { transaction, _ ->
+            transaction.set(
+                firestore.collection(FirestoreCollections.PLACE_REPORTS).document(),
+                mapOf(
+                    "placeId" to placeId,
+                    "reporterId" to reporterId,
+                    "reason" to reason,
+                    "comment" to comment,
+                    "createdAtMillis" to System.currentTimeMillis(),
+                    "status" to "pending"
                 )
-                .await()
-            true
+            )
         }
-        if (completed == null) {
-            OpResult.failure(RepositoryException.Timeout(R.string.error_timeout_report_place))
-        } else {
-            OpResult.success(Unit)
-        }
+        OpResult.success(Unit)
     } catch (e: Exception) {
         OpResult.failure(e)
     }
@@ -444,9 +456,9 @@ class FirestorePlaceRepository @Inject constructor(
                 )
             }
 
-            firestore
-                .collection(FirestoreCollections.PLACE_CHANGE_REQUESTS)
-                .add(
+            firestore.writeOnServer(userDocument(requesterId)) { transaction, _ ->
+                transaction.set(
+                    firestore.collection(FirestoreCollections.PLACE_CHANGE_REQUESTS).document(),
                     mapOf(
                         "placeId" to placeId,
                         "requesterId" to requesterId,
@@ -458,7 +470,7 @@ class FirestorePlaceRepository @Inject constructor(
                         "status" to "pending"
                     )
                 )
-                .await()
+            }
 
             true
         }
@@ -494,26 +506,20 @@ class FirestorePlaceRepository @Inject constructor(
             throw RepositoryException.AlreadyReported(R.string.error_already_reported_photo)
         }
 
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            firestore.collection(FirestoreCollections.PHOTO_REPORTS)
-                .add(
-                    mapOf(
-                        "photoUrl" to photoUrl,
-                        "reporterId" to reporterId,
-                        "reason" to reason,
-                        "comment" to comment,
-                        "createdAtMillis" to System.currentTimeMillis(),
-                        "status" to "pending"
-                    )
+        firestore.writeOnServer(userDocument(reporterId)) { transaction, _ ->
+            transaction.set(
+                firestore.collection(FirestoreCollections.PHOTO_REPORTS).document(),
+                mapOf(
+                    "photoUrl" to photoUrl,
+                    "reporterId" to reporterId,
+                    "reason" to reason,
+                    "comment" to comment,
+                    "createdAtMillis" to System.currentTimeMillis(),
+                    "status" to "pending"
                 )
-                .await()
-            true
+            )
         }
-        if (completed == null) {
-            OpResult.failure(RepositoryException.Timeout(R.string.error_timeout_report_place))
-        } else {
-            OpResult.success(Unit)
-        }
+        OpResult.success(Unit)
     } catch (e: Exception) {
         OpResult.failure(e)
     }
@@ -529,27 +535,20 @@ class FirestorePlaceRepository @Inject constructor(
         require(uploadedByUserId.isNotBlank()) { "uploadedByUserId cannot be blank" }
         require(photoHash.isNotBlank()) { "photoHash cannot be blank" }
 
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            val reference = placesCollection().document(placeId)
-            firestore.runTransaction { transaction ->
-                val place = transaction.get(reference).toObject(PlaceDto::class.java)?.toDomain()
-                    ?: throw RepositoryException.Generic(R.string.error_load_place)
-                transaction.update(
-                    reference,
-                    mapOf(
-                        "photoUrls" to (place.photoUrls + photoUrl).distinct(),
-                        "photoUploadedBy" to (place.photoUploadedBy + (photoUrl to uploadedByUserId)),
-                        "photoHashes" to (place.photoHashes + (photoUrl to photoHash))
-                    )
+        val reference = placesCollection().document(placeId)
+        firestore.writeOnServer(reference) { transaction, current ->
+            val place = current.toObject(PlaceDto::class.java)?.toDomain()
+                ?: throw RepositoryException.Generic(R.string.error_load_place)
+            transaction.update(
+                reference,
+                mapOf(
+                    "photoUrls" to (place.photoUrls + photoUrl).distinct(),
+                    "photoUploadedBy" to (place.photoUploadedBy + (photoUrl to uploadedByUserId)),
+                    "photoHashes" to (place.photoHashes + (photoUrl to photoHash))
                 )
-            }.await()
-            true
+            )
         }
-        if (completed == null) {
-            OpResult.failure(RepositoryException.Timeout(R.string.error_timeout_report_place))
-        } else {
-            OpResult.success(Unit)
-        }
+        OpResult.success(Unit)
     } catch (e: Exception) {
         OpResult.failure(e)
     }
@@ -561,28 +560,21 @@ class FirestorePlaceRepository @Inject constructor(
         require(placeId.isNotBlank()) { "placeId cannot be blank" }
         require(photoUrl.isNotBlank()) { "photoUrl cannot be blank" }
 
-        val completed = withTimeoutOrNull(AppConfig.WRITE_TIMEOUT_MS) {
-            // Transakcja, żeby nie skasować zdjęcia dodanego w tej samej chwili przez kogoś innego.
-            val reference = placesCollection().document(placeId)
-            firestore.runTransaction { transaction ->
-                val place = transaction.get(reference).toObject(PlaceDto::class.java)?.toDomain()
-                    ?: throw RepositoryException.Generic(R.string.error_load_place)
-                transaction.update(
-                    reference,
-                    mapOf(
-                        "photoUrls" to place.photoUrls.filterNot { it == photoUrl },
-                        "photoUploadedBy" to place.photoUploadedBy - photoUrl,
-                        "photoHashes" to place.photoHashes - photoUrl
-                    )
+        // Transakcja, żeby nie skasować zdjęcia dodanego w tej samej chwili przez kogoś innego.
+        val reference = placesCollection().document(placeId)
+        firestore.writeOnServer(reference) { transaction, current ->
+            val place = current.toObject(PlaceDto::class.java)?.toDomain()
+                ?: throw RepositoryException.Generic(R.string.error_load_place)
+            transaction.update(
+                reference,
+                mapOf(
+                    "photoUrls" to place.photoUrls.filterNot { it == photoUrl },
+                    "photoUploadedBy" to place.photoUploadedBy - photoUrl,
+                    "photoHashes" to place.photoHashes - photoUrl
                 )
-            }.await()
-            true
+            )
         }
-        if (completed == true) {
-            OpResult.success(Unit)
-        } else {
-            OpResult.failure(TimeoutException("Przekroczono czas oczekiwania na usunięcie zdjęcia"))
-        }
+        OpResult.success(Unit)
     } catch (e: Exception) {
         OpResult.failure(e)
     }
@@ -611,6 +603,10 @@ class FirestorePlaceRepository @Inject constructor(
     } catch (_: Exception) {
         emptySet()
     }
+
+    /** Dokument, który zgłaszający może czytać; samych zgłoszeń przed zapisem reguły nie pokażą. */
+    private fun userDocument(userId: String) =
+        firestore.collection(FirestoreCollections.USERS).document(userId)
 
     private fun placesCollection() = firestore.collection(FirestoreCollections.PLACES)
 }

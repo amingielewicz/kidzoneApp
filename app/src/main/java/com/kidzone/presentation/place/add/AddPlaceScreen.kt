@@ -21,11 +21,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -405,9 +407,7 @@ fun AddPlaceScreen(
                         Text(
                             text = stringResource(hintRes),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -640,7 +640,7 @@ private fun CharacterCounterRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(COUNTER_ROW_HEIGHT),
+            .heightIn(min = COUNTER_ROW_HEIGHT),
         contentAlignment = Alignment.CenterStart
     ) {
         when {
@@ -649,7 +649,7 @@ private fun CharacterCounterRow(
                     text = requiredMessage,
                     style = MaterialTheme.typography.labelSmall,
                     color = color,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -818,7 +818,7 @@ private fun LocationSection(
             enabled = enabled && !isFetching,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .heightIn(min = 44.dp)
         ) {
             if (isFetching) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -951,6 +951,7 @@ private fun PhotosSection(
             OutlinedButton(
                 onClick = onPickFromGallery,
                 enabled = !isSaving && placeHashesReady,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
@@ -964,6 +965,7 @@ private fun PhotosSection(
             OutlinedButton(
                 onClick = onTakePhoto,
                 enabled = !isSaving && placeHashesReady,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(

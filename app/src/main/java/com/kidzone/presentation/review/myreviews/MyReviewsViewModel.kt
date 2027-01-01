@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import timber.log.Timber
 
 /**
  * Łączy opinię użytkownika z minimalnymi danymi miejsca potrzebnymi do prezentacji.
@@ -103,7 +104,7 @@ class MyReviewsViewModel @Inject constructor(
          *
          * @property message komunikat przeznaczony dla UI.
          */
-        data class Error(val message: String) : UiState
+        data class Error(val message: UiText) : UiState
     }
 
     /**
@@ -172,7 +173,8 @@ class MyReviewsViewModel @Inject constructor(
                     }
                     .onStart { emit(UiState.Loading) }
                     .catch { error ->
-                        emit(UiState.Error(error.message ?: "Could not load your reviews"))
+                        Timber.w(error, "Could not load own reviews")
+                        emit(UiState.Error(UiText.StringResource(R.string.error_fetch_reviews)))
                     }
             }
         }

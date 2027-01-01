@@ -16,6 +16,7 @@ import com.kidzone.utils.PhotoHasher
 import com.kidzone.utils.PhotoUploader
 import com.kidzone.utils.UiText
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -345,6 +346,32 @@ class AddPlaceViewModelTest {
             assertEquals(listOf(photoUrl), placeSlot.captured.photoUrls)
             assertEquals(mapOf(photoUrl to currentUserFlow.value.id), placeSlot.captured.photoUploadedBy)
             assertEquals(mapOf(photoUrl to expectedHash), placeSlot.captured.photoHashes)
+        }
+
+        @Test
+        fun `second attempt after an error keeps the id and the photo`() = runTest {
+            val uri = mockk<android.net.Uri>()
+            val saved = mutableListOf<Place>()
+            coEvery { imageCompressor.compressToWebp(uri) } returns "photo".encodeToByteArray()
+            coEvery { photoUploader.uploadPlacePhoto(any(), any(), any()) } returns "https://example.com/p.webp"
+            coEvery { placeRepository.addPlace(capture(saved)) } returns OpResult.failure(RuntimeException("timeout"))
+            coEvery { placeRepository.getPlacesNear(any(), any(), any()) } returns OpResult.success(emptyList())
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            viewModel.onNameChange("New Place")
+            viewModel.onLocationFetched(52.5, 21.5, "Test Address")
+            viewModel.addPhotos(listOf(uri))
+
+            repeat(2) {
+                viewModel.save()
+                advanceUntilIdle()
+            }
+
+            assertEquals(2, saved.size)
+            assertEquals(saved[0].id, saved[1].id)
+            assertEquals(listOf("https://example.com/p.webp"), saved[1].photoUrls)
+            assertEquals(saved[0].photoHashes, saved[1].photoHashes)
+            coVerify(exactly = 1) { photoUploader.uploadPlacePhoto(any(), any(), any()) }
         }
 
         @Test

@@ -31,6 +31,11 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Przy słabym zasięgu miejsca, opinie i zgłoszenia nie zapisują się po czasie mimo komunikatu o błędzie, a ponowna próba nie tworzy duplikatu i nie gubi zdjęć.
+- Gdy zdjęcie opinii się nie wyśle, pojawia się komunikat.
+- Ekran powitalny, Start, dolne menu i formularz miejsca mieszczą tekst przy dużej czcionce.
+- Przycisk usuwania zdjęcia w formularzach jest większy.
+- „Moje miejsca” i „Moje opinie” pokazują zrozumiały komunikat błędu zamiast technicznego.
 - Formularz opinii przyjmuje do 500 znaków, tyle, ile można zapisać; wcześniej licznik pokazywał 1000, a dłuższa opinia nie dawała się opublikować.
 - Gdy nie uda się usunąć opinii lub jej zdjęcia, pojawia się komunikat.
 - Bez internetu okno usuwania od razu o tym informuje; wcześniej opinia znikała, a aplikacja usuwała ją po powrocie sieci.

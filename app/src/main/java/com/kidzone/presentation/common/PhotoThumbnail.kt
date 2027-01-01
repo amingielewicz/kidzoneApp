@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -24,8 +23,11 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.kidzone.R
 
-private val REMOVE_BUTTON_SIZE = 14.dp
-private val REMOVE_ICON_SIZE = 8.dp
+private val REMOVE_BUTTON_SIZE = 20.dp
+private val REMOVE_ICON_SIZE = 12.dp
+
+/** Pole dotyku jest większe od widocznego kółka, ale nie zasłania całej miniatury. */
+private val REMOVE_TOUCH_SIZE = 36.dp
 
 /**
  * Wspólny komponent miniatury zdjęcia z przyciskiem usuwania.
@@ -41,8 +43,6 @@ fun KidZonePhotoThumbnail(
     enabled: Boolean = true
 ) {
     // Kontener o stałym rozmiarze (thumbnail + wystający guzik)
-    // Zapas na guzik to połowa jego rozmiaru (7dp), ale dla uproszczenia
-    // używamy Boxa o rozmiarze thumbnaila z zIndexem dla guzika.
     Box(modifier = modifier.size(size + 6.dp)) {
         AsyncImage(
             model = model,
@@ -59,23 +59,26 @@ fun KidZonePhotoThumbnail(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .zIndex(1f)
-                    .size(REMOVE_BUTTON_SIZE)
-                    .clip(CircleShape)
-                    .background(
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.95f)
-                    )
+                    .size(REMOVE_TOUCH_SIZE)
                     .clickable(
                         role = Role.Button,
                         onClick = onRemove
                     ),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopEnd
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.delete),
-                    tint = Color.White,
-                    modifier = Modifier.size(REMOVE_ICON_SIZE)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(REMOVE_BUTTON_SIZE)
+                        .background(color = MaterialTheme.colorScheme.error, shape = CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.delete_photo),
+                        tint = MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.size(REMOVE_ICON_SIZE)
+                    )
+                }
             }
         }
     }

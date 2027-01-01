@@ -7,7 +7,9 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Transaction
 import com.kidzone.data.remote.FirestoreCollections
+import com.kidzone.testutil.runsTransactions
 import com.kidzone.utils.OpResult
 import com.kidzone.utils.RepositoryException
 import io.mockk.every
@@ -26,6 +28,7 @@ class FirestoreUserReportRepositoryTest {
     private val reports = mockk<CollectionReference>()
     private val previousReports = mockk<QuerySnapshot>()
     private val saved = slot<Map<String, Any>>()
+    private lateinit var transaction: Transaction
     private lateinit var repository: FirestoreUserReportRepository
 
     @BeforeEach
@@ -35,7 +38,10 @@ class FirestoreUserReportRepositoryTest {
         every { reports.whereEqualTo("reporterId", "me") } returns query
         every { query.whereEqualTo("reportedUserId", "other") } returns query
         every { query.get() } returns Tasks.forResult(previousReports)
-        every { reports.add(capture(saved)) } returns Tasks.forResult(mockk<DocumentReference>())
+        every { firestore.collection(FirestoreCollections.USERS) } returns mockk(relaxed = true)
+        every { reports.document() } returns mockk<DocumentReference>()
+        transaction = firestore.runsTransactions()
+        every { transaction.set(any(), capture(saved)) } returns transaction
         repository = FirestoreUserReportRepository(firestore)
     }
 
@@ -67,7 +73,7 @@ class FirestoreUserReportRepositoryTest {
         val result = repository.reportUser("other", "me", "SPAM", "")
 
         assertTrue((result as OpResult.Failure).error is RepositoryException.AlreadyReported)
-        verify(exactly = 0) { reports.add(any()) }
+        verify(exactly = 0) { transaction.set(any(), any<Map<String, Any>>()) }
     }
 
     @Test
@@ -80,6 +86,6 @@ class FirestoreUserReportRepositoryTest {
     @Test
     fun `rejects reporting yourself`() = runTest {
         assertTrue(repository.reportUser("me", "me", "SPAM", "") is OpResult.Failure)
-        verify(exactly = 0) { reports.add(any()) }
+        verify(exactly = 0) { transaction.set(any(), any<Map<String, Any>>()) }
     }
 }
