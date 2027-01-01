@@ -3,6 +3,7 @@ import amenitySource from '../../../app/src/main/java/com/kidzone/domain/model/A
 import { AMENITY_LABELS, normalizeAmenities } from './amenities';
 import { parseLatitude, parseLongitude } from './coordinates';
 import { deleteAndVerify } from './deletion';
+import { replyUrl } from './messages';
 import { buildPlaceUpdates, isAllowedChange } from './placeChanges';
 import { isRecentlyActive } from './format';
 import { addPhotoFields, md5Base64ToHex } from './placePhotos';
@@ -97,6 +98,29 @@ describe('deleteAndVerify', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await expect(deleteAndVerify(failing, async () => true)).resolves.toBeUndefined();
     warn.mockRestore();
+  });
+});
+
+describe('replyUrl', () => {
+  const message = {
+    id: 'm',
+    reporterId: 'u',
+    reporterEmail: 'ola@example.com',
+    subject: 'Błąd & pytanie',
+    message: 'Treść',
+    status: 'new',
+    createdAtMillis: 1,
+  } as const;
+
+  it('encodes the subject and the address', () => {
+    expect(replyUrl(message)).toBe(
+      'mailto:ola@example.com?subject=Re%3A%20B%C5%82%C4%85d%20%26%20pytanie',
+    );
+    expect(replyUrl({ ...message, reporterEmail: 'a@b.pl?bcc=c@d.pl' })).not.toContain('?bcc=');
+  });
+
+  it('is empty without an address', () => {
+    expect(replyUrl({ ...message, reporterEmail: '' })).toBe('');
   });
 });
 

@@ -82,6 +82,16 @@ createdAtMillis descending
 
 Panel administracyjny filtruje propozycje w bazie, więc ten indeks musi być gotowy przed wdrożeniem panelu.
 
+### Wiadomości z formularza kontaktowego
+
+```text
+contact_messages
+status ascending
+createdAtMillis descending
+```
+
+Panel administracyjny filtruje wiadomości w bazie, więc ten indeks musi być gotowy przed wdrożeniem panelu.
+
 ### Powiadomienia użytkownika
 
 ```text

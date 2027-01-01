@@ -11,8 +11,8 @@ function readClearedAt(): number {
   return Number(localStorage.getItem(CLEARED_AT_KEY)) || 0;
 }
 
-async function countPending(name: string, after = 0): Promise<number> {
-  const pending = where('status', '==', 'pending');
+async function countPending(name: string, after = 0, status = 'pending'): Promise<number> {
+  const pending = where('status', '==', status);
   const source = collection(db, name);
   const snapshot = await getCountFromServer(
     after ? query(source, pending, where('createdAtMillis', '>', after)) : query(source, pending),
@@ -27,12 +27,14 @@ async function countPending(name: string, after = 0): Promise<number> {
 export function PendingProvider({ children }: { children: ReactNode }) {
   const [reports, setReports] = useState<Record<ReportKind, number> | null>(null);
   const [changeRequests, setChangeRequests] = useState<number | null>(null);
+  const [messages, setMessages] = useState<number | null>(null);
   const [newItems, setNewItems] = useState(0);
   const [clearedAt, setClearedAt] = useState(readClearedAt);
 
   const refresh = useCallback(async () => {
     try {
-      const [changes, ...counts] = await Promise.all([
+      const [newMessages, changes, ...counts] = await Promise.all([
+        countPending('contact_messages', 0, 'new'),
         countPending('place_change_requests'),
         ...REPORT_KINDS.map((kind) => countPending(REPORT_COLLECTIONS[kind])),
       ]);
@@ -46,6 +48,7 @@ export function PendingProvider({ children }: { children: ReactNode }) {
       const fresh = clearedAt
         ? await Promise.all(nonEmpty.map((name) => countPending(name, clearedAt)))
         : [changes, ...counts];
+      setMessages(newMessages);
       setChangeRequests(changes);
       setReports(byKind);
       setNewItems(fresh.reduce((sum, count) => sum + count, 0));
@@ -78,8 +81,8 @@ export function PendingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ reports, changeRequests, newItems, clearedAt, clearNew, refresh }),
-    [reports, changeRequests, newItems, clearedAt, clearNew, refresh],
+    () => ({ reports, changeRequests, messages, newItems, clearedAt, clearNew, refresh }),
+    [reports, changeRequests, messages, newItems, clearedAt, clearNew, refresh],
   );
 
   return <PendingContext.Provider value={value}>{children}</PendingContext.Provider>;

@@ -7,10 +7,10 @@ export const MODERATION_LIMIT = 200;
 
 export type StatusFilter = ReportStatus | 'all';
 
-/** Zgłoszenia lub propozycje o wybranym statusie, najwyżej 200 najnowszych. */
-export function useModerationList<T extends { id: string; status: ReportStatus }>(
+/** Zgłoszenia, propozycje lub wiadomości o wybranym statusie, najwyżej 200 najnowszych. */
+export function useModerationList<T extends { id: string; status: string }>(
   name: string,
-  status: StatusFilter,
+  status: T['status'] | 'all',
 ) {
   const [state, setState] = useState<{ key: string; items: T[] }>({ key: '', items: [] });
   const [failed, setFailed] = useState(false);
@@ -43,7 +43,7 @@ export function useModerationList<T extends { id: string; status: ReportStatus }
     void refresh();
   }, [refresh]);
 
-  const setStatus = useCallback((id: string, next: ReportStatus) => {
+  const setStatus = useCallback((id: string, next: T['status']) => {
     setState((prev) => ({
       ...prev,
       items: prev.items.map((item) => (item.id === id ? { ...item, status: next } : item)),

@@ -5,6 +5,8 @@ export interface PendingValue {
   /** `null` do pierwszego wczytania. */
   reports: Record<ReportKind, number> | null;
   changeRequests: number | null;
+  /** Wiadomości od użytkowników, których nikt jeszcze nie załatwił. */
+  messages: number | null;
   /** Oczekujące zgłoszenia i propozycje zmian nowsze niż ostatnie „Wyczyść” na pulpicie. */
   newItems: number;
   clearedAt: number;
