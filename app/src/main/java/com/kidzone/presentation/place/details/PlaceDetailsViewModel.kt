@@ -129,6 +129,7 @@ class PlaceDetailsViewModel @Inject constructor(
      * @property isUploadingPlacePhoto czy trwa przesyłanie nowego zdjęcia do miejsca.
      * @property placePhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w miejscu.
      * @property placePhotoError komunikat o nieudanym dodaniu lub usunięciu zdjęcia miejsca.
+     * @property deletionError komunikat o nieudanym usunięciu opinii lub jej zdjęcia.
      * @property reviewPhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w opinii.
      * @property isPlaceReported czy bieżący użytkownik zgłosił już to miejsce.
      * @property reportedPhotoUrls zbiór URL-i zdjęć już zgłoszonych przez użytkownika.
@@ -155,6 +156,7 @@ class PlaceDetailsViewModel @Inject constructor(
         val isUploadingPlacePhoto: Boolean = false,
         val placePhotoDuplicateEvent: Boolean = false,
         val placePhotoError: UiText? = null,
+        val deletionError: UiText? = null,
         val reviewPhotoDuplicateEvent: Boolean = false,
         val isPlaceReported: Boolean = false,
         val reportedPhotoUrls: Set<String> = emptySet(),
@@ -417,7 +419,12 @@ class PlaceDetailsViewModel @Inject constructor(
                     }
                 }
 
-                is OpResult.Failure -> {}
+                is OpResult.Failure -> {
+                    Timber.w(result.error, "Could not delete the review")
+                    _uiState.update {
+                        it.copy(deletionError = UiText.StringResource(R.string.error_delete_review))
+                    }
+                }
             }
         }
     }
@@ -772,6 +779,10 @@ class PlaceDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(placePhotoDuplicateEvent = false) }
     }
 
+    fun consumeDeletionError() {
+        _uiState.update { it.copy(deletionError = null) }
+    }
+
     fun consumePlacePhotoError() {
         _uiState.update { it.copy(placePhotoError = null) }
     }
@@ -947,7 +958,7 @@ class PlaceDetailsViewModel @Inject constructor(
                 photoUrls = review.photoUrls - photoUrl,
                 photoHashes = review.photoHashes - photoUrl
             )
-            when (reviewRepository.updateReview(updated)) {
+            when (val result = reviewRepository.updateReview(updated)) {
                 is OpResult.Success -> {
                     try {
                         photoUploader.deletePhoto(photoUrl)
@@ -963,7 +974,12 @@ class PlaceDetailsViewModel @Inject constructor(
                     }
                 }
 
-                is OpResult.Failure -> Unit
+                is OpResult.Failure -> {
+                    Timber.w(result.error, "Could not remove the photo from the review")
+                    _uiState.update {
+                        it.copy(deletionError = UiText.StringResource(R.string.error_delete_photo))
+                    }
+                }
             }
         }
     }

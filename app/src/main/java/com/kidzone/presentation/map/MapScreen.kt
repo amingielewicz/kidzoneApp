@@ -841,7 +841,7 @@ private fun PlacePreviewContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Filled.LocationOn,
-                    contentDescription = "Adres",
+                    contentDescription = stringResource(R.string.address_label),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )

@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
 import com.kidzone.domain.model.PlaceCategory
+import com.kidzone.ui.theme.readableOnSurface
 
 @Composable
 fun KidZoneCategoryFilterBar(
@@ -42,7 +43,7 @@ fun KidZoneCategoryFilterBar(
                 onClick = { onCategorySelected(category) },
                 label = stringResource(category.labelRes),
                 icon = style.icon,
-                inactiveContentColor = style.color
+                inactiveContentColor = style.color.readableOnSurface()
             )
         }
     }

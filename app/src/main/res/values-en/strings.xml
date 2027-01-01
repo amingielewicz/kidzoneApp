@@ -413,6 +413,9 @@
     <string name="thank_you_review">Thank you for your review!</string>
     <string name="review_updated">Review updated</string>
     <string name="error_delete_photo">Could not delete the photo. Please try again.</string>
+    <string name="error_delete_review">Could not delete the review. Please try again.</string>
+    <string name="password_requirement_met">Met</string>
+    <string name="password_requirement_not_met">Not met</string>
     <string name="error_save_photo">Could not add the photo. Please try again.</string>
     <string name="duplicate_photo_error">This photo has already been added. Duplicates are not allowed.</string>
     <string name="back">Back</string>
@@ -614,7 +617,7 @@
     <string name="publish_review">Publish review</string>
     <string name="review_placeholder">What do you think about this place?</string>
     <string name="gallery_limit">Gallery (%1$d/%2$d)</string>
-    <string name="rate_star_label">Rate %1$d stars</string>
+    <string name="rate_star_label">%1$d out of 5 stars</string>
     <string name="suggest_edit_subtitle">Change the data you consider incorrect. The proposal will be sent for verification.</string>
     <string name="submit_suggested_edit">Send suggested edit</string>
     <string name="location_correction_subtitle">Fetch current GPS location to suggest the correct position of this place on the map.</string>

@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -24,7 +25,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
-import com.kidzone.presentation.common.ModalActionColor
 import com.kidzone.presentation.common.ModalDialogShape
 import com.kidzone.presentation.common.ModalTextButton
 import com.kidzone.utils.AppConfig
@@ -89,6 +89,7 @@ fun PrivacyPolicyDialog(
                     text = textWithEmailLink(
                         fullText = administratorSection,
                         email = AppConfig.PRIVACY_CONTACT_EMAIL,
+                        linkColor = MaterialTheme.colorScheme.primary,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -150,6 +151,7 @@ fun PrivacyPolicyDialog(
                     text = textWithEmailLink(
                         fullText = contactSection,
                         email = AppConfig.PRIVACY_CONTACT_EMAIL,
+                        linkColor = MaterialTheme.colorScheme.primary,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -217,6 +219,7 @@ fun PrivacyPolicyDialog(
 private fun textWithEmailLink(
     fullText: String,
     email: String,
+    linkColor: Color,
 ): AnnotatedString {
     if (email.isBlank() || !fullText.contains(email)) {
         return AnnotatedString(fullText)
@@ -234,7 +237,7 @@ private fun textWithEmailLink(
                 url = "mailto:$email",
                 styles = TextLinkStyles(
                     style = SpanStyle(
-                        color = ModalActionColor,
+                        color = linkColor,
                         fontWeight = FontWeight.Medium,
                         textDecoration = TextDecoration.Underline,
                     ),

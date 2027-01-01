@@ -285,7 +285,7 @@ fun SystemStatusIcons(
             ) {
                 Icon(
                     imageVector = Icons.Filled.GpsOff,
-                    contentDescription = "Brak lokalizacji GPS",
+                    contentDescription = stringResource(R.string.gps_disabled_banner),
                     tint = SystemStatusIconColor,
                     modifier = Modifier.size(20.dp)
                 )

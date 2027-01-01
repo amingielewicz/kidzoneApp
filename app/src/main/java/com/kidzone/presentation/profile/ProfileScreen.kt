@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -114,6 +115,7 @@ import com.kidzone.presentation.common.shouldShowNotificationPrompt
 import com.kidzone.presentation.common.shimmerEffect
 import com.kidzone.presentation.common.RequiredFieldLabel
 import com.kidzone.presentation.common.rememberNetworkStatus
+import com.kidzone.ui.theme.readableOnSurface
 import com.kidzone.utils.DateUtils
 import com.kidzone.utils.UiText
 import nl.dionsegijn.konfetti.compose.KonfettiView
@@ -853,7 +855,7 @@ private fun ProfileBadgeItem(
         Icon(
             imageVector = badge.icon,
             contentDescription = null,
-            tint = badge.color,
+            tint = badge.color.readableOnSurface(),
             modifier = Modifier.size(16.dp),
         )
 
@@ -1012,7 +1014,7 @@ private fun BadgeEarnedDialog(
                                     Icon(
                                         imageVector = badge.icon,
                                         contentDescription = null,
-                                        tint = badge.color,
+                                        tint = badge.color.readableOnSurface(),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -1022,7 +1024,7 @@ private fun BadgeEarnedDialog(
                                         text = badge.label,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = badge.color,
+                                        color = badge.color.readableOnSurface(),
                                     )
                                     Text(
                                         text = badge.description,
@@ -1457,7 +1459,6 @@ private fun ContactSupportDialog(
 @Suppress(
     "FunctionNaming",
     "LongMethod",
-    "MagicNumber",
 )
 @Composable
 private fun LanguageSettingsDialog(
@@ -1465,9 +1466,6 @@ private fun LanguageSettingsDialog(
     onSelectLanguage: (AppLanguage) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    @Suppress("MagicNumber")
-    val selectedColor = Color(0xFF2E7D32)
-
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = ModalDialogShape,
@@ -1489,7 +1487,8 @@ private fun LanguageSettingsDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clickable(
+                            .selectable(
+                                selected = isSelected,
                                 role = Role.RadioButton,
                                 onClick = {
                                     onSelectLanguage(language)
@@ -1525,7 +1524,7 @@ private fun LanguageSettingsDialog(
                             selected = isSelected,
                             onClick = null,
                             colors = RadioButtonDefaults.colors(
-                                selectedColor = selectedColor,
+                                selectedColor = MaterialTheme.colorScheme.secondary,
                                 unselectedColor =
                                     MaterialTheme.colorScheme.onSurfaceVariant,
                             ),

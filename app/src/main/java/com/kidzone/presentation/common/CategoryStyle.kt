@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kidzone.domain.model.PlaceCategory
+import com.kidzone.ui.theme.readableOnSurface
 
 /**
  * 🎯 Odpowiedzialności:
@@ -135,7 +136,7 @@ fun CategoryBadge(
         modifier = modifier,
         shape = RoundedCornerShape(KidZoneRadii.Badge),
         color = style.color.copy(alpha = 0.14f),
-        contentColor = style.color
+        contentColor = style.color.readableOnSurface()
     ) {
         Text(
             text = stringResource(category.labelRes),

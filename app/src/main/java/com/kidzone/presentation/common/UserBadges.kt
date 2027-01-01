@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
 import com.kidzone.domain.model.User
+import com.kidzone.ui.theme.readableOnSurface
 
 /**
  * Odznaki użytkownika, wyliczane lokalnie z liczników na [User].
@@ -246,14 +247,14 @@ fun BadgesRow(
                     Icon(
                         imageVector = badge.icon,
                         contentDescription = null,
-                        tint = badge.color,
+                        tint = badge.color.readableOnSurface(),
                         modifier = Modifier.size(16.dp)
                     )
                 },
                 colors = AssistChipDefaults.assistChipColors(
                     disabledContainerColor = badge.color.copy(alpha = 0.10f),
                     disabledLabelColor = MaterialTheme.colorScheme.onSurface,
-                    disabledLeadingIconContentColor = badge.color
+                    disabledLeadingIconContentColor = badge.color.readableOnSurface()
                 )
             )
         }
@@ -309,7 +310,7 @@ private fun BadgeIconTile(badge: UserBadge, iconSize: Dp) {
             Icon(
                 imageVector = badge.icon,
                 contentDescription = badgeLabel,
-                tint = badge.color,
+                tint = badge.color.readableOnSurface(),
                 modifier = Modifier.size(iconSize * 0.6f)
             )
         }
@@ -355,7 +356,7 @@ fun BadgeRowItem(
                 imageVector = badge.icon,
                 contentDescription = null,
                 tint = if (highlighted) {
-                    badge.color
+                    badge.color.readableOnSurface()
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 },

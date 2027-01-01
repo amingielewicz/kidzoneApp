@@ -30,6 +30,10 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Gdy nie uda się usunąć opinii lub jej zdjęcia, pojawia się komunikat.
+- Kategorie, odznaki, przyciski w oknach i ramki pól są czytelne w trybie ciemnym.
+- Czytnik ekranu podaje, co jest zaznaczone: udogodnienia, powód zgłoszenia, gwiazdki, powiadomienia, język i wymagania hasła.
+- Formularz opinii daje się przewinąć, gdy nie mieści się na ekranie.
 - Usunięcie własnej opinii na stronie miejsca i własnego zdjęcia wymaga potwierdzenia.
 - E-mail powitalny przychodzi dopiero po potwierdzeniu adresu i pierwszym zalogowaniu.
 - Przycisk „Zaczynamy!” na ekranie powitalnym jest na tej samej wysokości co „Dalej”.

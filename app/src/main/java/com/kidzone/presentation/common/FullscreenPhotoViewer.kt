@@ -135,7 +135,7 @@ fun FullscreenPhotoViewer(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Zamknij",
+                    contentDescription = stringResource(R.string.close),
                     tint = Color.White,
                     modifier = Modifier.size(VIEWER_ACTION_ICON_SIZE)
                 )

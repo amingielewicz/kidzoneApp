@@ -18,6 +18,7 @@ import com.kidzone.utils.PhotoHasher
 import com.kidzone.utils.PhotoUploader
 import com.kidzone.utils.UiText
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -151,6 +152,42 @@ class PlaceDetailsViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(R.string.error_delete_photo, (state.placePhotoError as UiText.StringResource).resId)
             assertEquals(listOf(url), (state.screenState as ScreenState.Content).data.photoUrls)
+        }
+
+        @Test
+        fun `rejected review photo removal keeps the photo and is reported to the user`() = runTest {
+            val url = "https://example.com/mine"
+            val user = TestFixtures.user()
+            val review = TestFixtures.review(userId = user.id).copy(photoUrls = listOf(url))
+            every { authRepository.currentUser } returns MutableStateFlow(user)
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
+            coEvery { reviewRepository.updateReview(any()) } returns OpResult.failure(Exception("offline"))
+            viewModel = createViewModel()
+            backgroundScope.launch { viewModel.currentUser.collect {} }
+            advanceUntilIdle()
+
+            viewModel.deletePhotoFromReview(review, url)
+            advanceUntilIdle()
+
+            val error = viewModel.uiState.value.deletionError as UiText.StringResource
+            assertEquals(R.string.error_delete_photo, error.resId)
+            coVerify(exactly = 0) { photoUploader.deletePhoto(any()) }
+        }
+
+        @Test
+        fun `rejected review deletion is reported to the user`() = runTest {
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
+            coEvery { reviewRepository.deleteReview("r1") } returns OpResult.failure(Exception("offline"))
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            viewModel.deleteReview("r1")
+            advanceUntilIdle()
+
+            val error = viewModel.uiState.value.deletionError as UiText.StringResource
+            assertEquals(R.string.error_delete_review, error.resId)
+            viewModel.consumeDeletionError()
+            assertEquals(null, viewModel.uiState.value.deletionError)
         }
 
         @Test

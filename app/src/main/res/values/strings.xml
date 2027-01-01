@@ -415,6 +415,9 @@
     <string name="thank_you_review">Dziękujemy za opinię!</string>
     <string name="review_updated">Opinia zaktualizowana</string>
     <string name="error_delete_photo">Nie udało się usunąć zdjęcia. Spróbuj ponownie.</string>
+    <string name="error_delete_review">Nie udało się usunąć opinii. Spróbuj ponownie.</string>
+    <string name="password_requirement_met">Spełnione</string>
+    <string name="password_requirement_not_met">Niespełnione</string>
     <string name="error_save_photo">Nie udało się dodać zdjęcia. Spróbuj ponownie.</string>
     <string name="duplicate_photo_error">To zdjęcie zostało już dodane. Nie można dodać duplikatu.</string>
     <string name="back">Wróć</string>
@@ -618,7 +621,7 @@
     <string name="publish_review">Opublikuj opinię</string>
     <string name="review_placeholder">Co sądzisz o tym miejscu?</string>
     <string name="gallery_limit">Galeria (%1$d/%2$d)</string>
-    <string name="rate_star_label">Oceń na %1$d</string>
+    <string name="rate_star_label">%1$d z 5 gwiazdek</string>
     <string name="suggest_edit_subtitle">Zmień dane, które uważasz za nieprawidłowe. Propozycja zostanie wysłana do weryfikacji.</string>
     <string name="submit_suggested_edit">Wyślij propozycję zmiany</string>
     <string name="location_correction_subtitle">Pobierz aktualną lokalizację GPS, aby zaproponować poprawną pozycję tego miejsca na mapie.</string>

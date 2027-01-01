@@ -8,7 +8,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CameraAlt
@@ -71,6 +74,9 @@ private const val COMMENT_MAX_LENGTH = 1000
 
 /** Maksymalna liczba zdjęć na opinię. */
 private const val MAX_REVIEW_PHOTOS = 3
+
+/** Najmniejsze wygodne pole dotyku według wytycznych Androida. */
+private val STAR_TOUCH_TARGET = 48.dp
 
 /**
  * Bottom sheet z formularzem dodawania LUB edycji opinii o miejscu.
@@ -248,9 +254,10 @@ fun AddReviewSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .imePadding()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
             Text(
                 text = sheetTitle,
@@ -439,34 +446,40 @@ fun AddReviewSheet(
 
 
 @Composable
-private fun StarRatingInput(
+internal fun StarRatingInput(
     rating: Int,
     onChange: (Int) -> Unit,
     enabled: Boolean = true,
     starSize: Dp = 40.dp
 ) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier.selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         (1..5).forEach { star ->
             val isFilled = star <= rating
-            Icon(
-                imageVector = if (isFilled) Icons.Filled.Star else Icons.Filled.StarBorder,
-                contentDescription = stringResource(R.string.rate_star_label, star),
-                tint = if (isFilled) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+            Box(
                 modifier = Modifier
-                    .size(starSize)
-                    .clickable(
+                    .size(STAR_TOUCH_TARGET)
+                    .selectable(
+                        selected = star == rating,
                         enabled = enabled,
-                        role = Role.Button,
+                        role = Role.RadioButton,
                         onClick = { onChange(star) }
-                    )
-            )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isFilled) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = stringResource(R.string.rate_star_label, star),
+                    tint = if (isFilled) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(starSize)
+                )
+            }
         }
         Spacer(Modifier.width(8.dp))
         if (rating > 0) {
