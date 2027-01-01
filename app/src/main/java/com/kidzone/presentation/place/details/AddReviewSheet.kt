@@ -473,7 +473,7 @@ internal fun StarRatingInput(
                     imageVector = if (isFilled) Icons.Filled.Star else Icons.Filled.StarBorder,
                     contentDescription = stringResource(R.string.rate_star_label, star),
                     tint = if (isFilled) {
-                        MaterialTheme.colorScheme.secondary
+                        MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },

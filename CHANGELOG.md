@@ -31,6 +31,8 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 
 ### Poprawki
 - Gdy nie uda się usunąć opinii lub jej zdjęcia, pojawia się komunikat.
+- Bez internetu okno usuwania od razu o tym informuje; wcześniej opinia znikała, a aplikacja usuwała ją po powrocie sieci.
+- Gwiazdki w formularzu opinii są żółte, jak w reszcie aplikacji.
 - Kategorie, odznaki, przyciski w oknach i ramki pól są czytelne w trybie ciemnym.
 - Czytnik ekranu podaje, co jest zaznaczone: udogodnienia, powód zgłoszenia, gwiazdki, powiadomienia, język i wymagania hasła.
 - Formularz opinii daje się przewinąć, gdy nie mieści się na ekranie.

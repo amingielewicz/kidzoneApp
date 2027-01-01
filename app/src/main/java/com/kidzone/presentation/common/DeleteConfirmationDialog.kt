@@ -1,7 +1,9 @@
-@file:Suppress("FunctionNaming")
+@file:Suppress("FunctionNaming", "LongParameterList")
 
 package com.kidzone.presentation.common
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -18,15 +20,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kidzone.R
 
-/** Wspólne okno „Usunąć…?” dla miejsca, opinii i zdjęcia. */
+/**
+ * Wspólne okno „Usunąć…?” dla miejsca, opinii i zdjęcia.
+ *
+ * Bez internetu usuwanie jest zablokowane: Firestore odłożyłby je w kolejce i wykonał po powrocie
+ * sieci, mimo że użytkownik zobaczyłby wcześniej komunikat o niepowodzeniu.
+ */
 @Composable
 fun DeleteConfirmationDialog(
     title: String,
     message: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    isDeleting: Boolean = false
+    isDeleting: Boolean = false,
+    errorMessage: String? = null,
+    isOffline: Boolean = rememberNetworkStatus().value == NetworkStatus.UNAVAILABLE
 ) {
+    val warning = if (isOffline) stringResource(R.string.delete_offline_hint) else errorMessage
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -37,9 +47,14 @@ fun DeleteConfirmationDialog(
             )
         },
         title = { Text(title) },
-        text = { Text(message) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(message)
+                if (warning != null) Text(text = warning, color = MaterialTheme.colorScheme.error)
+            }
+        },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = !isDeleting) {
+            Button(onClick = onConfirm, enabled = !isDeleting && !isOffline) {
                 if (isDeleting) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
