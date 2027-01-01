@@ -67,7 +67,7 @@ fun OfflineAwareSubmitButton(
             Text(
                 text = offlineHint,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.error
             )
         }
     }
