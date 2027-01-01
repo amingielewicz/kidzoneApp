@@ -13,6 +13,7 @@ Dokument opisuje minimalny proces publikacji kidZone w Google Play, od przygotow
 - `docs/qa/google-play-security-checklist.md`
 - `docs/qa/manual-release-test-plan.md`
 - `docs/legal/google-play-data-safety-draft.md`
+- `docs/release/play-store-listing.md`
 - `docs/legal/v1-release-manual-gates.md`
 
 ## Przed publikacją
