@@ -1,46 +1,36 @@
-import { Box, IconButton, Link, Tooltip, Typography } from '@mui/material';
+import { Box, IconButton, Link, Tooltip } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 
 interface CopyIdProps {
   id: string;
   /** Czyje to ID, w dopełniaczu: „miejsca”, „użytkownika”. */
   of: string;
-  /** Adres w konsoli Firebase. ID jest wtedy linkiem i skraca się dopiero, gdy brakuje miejsca. */
-  href?: string;
+  /** Adres dokumentu w konsoli Firebase. */
+  href: string;
 }
 
+/** ID jako link do Firebase, z kopiowaniem. Skraca się dopiero, gdy brakuje miejsca. */
 export function CopyId({ id, of, href }: CopyIdProps) {
   return (
     <Box
       component="span"
-      display={href ? 'flex' : 'inline-flex'}
+      display="flex"
       alignItems="center"
       gap={0.25}
       // Długie ID nie może poszerzać kolumny tabeli.
-      sx={href ? { contain: 'inline-size' } : undefined}
+      sx={{ contain: 'inline-size' }}
     >
-      {href ? (
-        <Link
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          variant="caption"
-          noWrap
-          title={`${id} – otwórz w Firebase`}
-          sx={{ fontFamily: 'monospace', minWidth: 0 }}
-        >
-          {id}
-        </Link>
-      ) : (
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          title={id}
-          sx={{ fontFamily: 'monospace' }}
-        >
-          {id.length <= 10 ? id : `${id.slice(0, 8)}…`}
-        </Typography>
-      )}
+      <Link
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        variant="caption"
+        noWrap
+        title={`${id} – otwórz w Firebase`}
+        sx={{ fontFamily: 'monospace', minWidth: 0 }}
+      >
+        {id}
+      </Link>
       <Tooltip title="Kopiuj ID">
         <IconButton
           aria-label={`Kopiuj ID ${of} ${id}`}
