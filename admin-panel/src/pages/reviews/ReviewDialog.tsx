@@ -18,6 +18,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import { doc, updateDoc } from 'firebase/firestore';
 import { CopyId } from '../../components/CopyId';
 import { db } from '../../services/firebase';
+import { firestoreUrl } from '../../services/firebaseConsole';
 import { reviews } from '../../services/lookups';
 import { Review } from '../../types';
 import { formatDateTime } from '../../utils/format';
@@ -92,7 +93,7 @@ export function ReviewDialog(props: ReviewDialogProps) {
             <br />
             Miejsce: <Link to={`/places?q=${review.placeId}`}>{placeName ?? '…'}</Link>
             <br />
-            <CopyId id={review.id} of="opinii" full />
+            <CopyId id={review.id} of="opinii" href={firestoreUrl('reviews', review.id)} />
           </Typography>
 
           <Rating

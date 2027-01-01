@@ -5,12 +5,11 @@ interface CopyIdProps {
   id: string;
   /** Czyje to ID, w dopełniaczu: „miejsca”, „użytkownika”. */
   of: string;
-  full?: boolean;
   /** Adres w konsoli Firebase. ID jest wtedy linkiem i skraca się dopiero, gdy brakuje miejsca. */
   href?: string;
 }
 
-export function CopyId({ id, of, full, href }: CopyIdProps) {
+export function CopyId({ id, of, href }: CopyIdProps) {
   return (
     <Box
       component="span"
@@ -37,9 +36,9 @@ export function CopyId({ id, of, full, href }: CopyIdProps) {
           variant="caption"
           color="text.secondary"
           title={id}
-          sx={{ fontFamily: 'monospace', ...(full && { overflowWrap: 'anywhere' }) }}
+          sx={{ fontFamily: 'monospace' }}
         >
-          {full || id.length <= 10 ? id : `${id.slice(0, 8)}…`}
+          {id.length <= 10 ? id : `${id.slice(0, 8)}…`}
         </Typography>
       )}
       <Tooltip title="Kopiuj ID">
