@@ -99,7 +99,7 @@ Dokumenty są czytelne wyłącznie dla właściciela lub upoważnionego administ
 
 ## email_limits
 
-Liczniki e-maili logowania. Zapisuje je tylko Cloud Functions (reguły nie dają dostępu klientom), identyfikator to skrót adresu lub IP, a wpisy znikają po 24 godzinach.
+Liczniki e-maili logowania i pożegnalnych. Zapisuje je tylko Cloud Functions (reguły nie dają dostępu klientom), identyfikator to skrót adresu, IP, konta lub nazwy wspólnego limitu, a wpisy znikają po 24 godzinach.
 
 ## appConfig i Remote Config
 

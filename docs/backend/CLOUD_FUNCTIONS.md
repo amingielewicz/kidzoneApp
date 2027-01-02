@@ -39,7 +39,10 @@ Funkcja musi być odporna na ponowne wykonanie i nie może nadpisywać danych wp
 
 - Szablon i treści PL/EN: `functions/src/emailTemplate.ts`. Z tego samego szablonu korzystają pozostałe e-maile.
 - Reset hasła: 5 na 15 minut i 10 na dobę na adres, 20 na 15 minut i 60 na dobę na IP.
-- Weryfikacja i zmiana adresu: 5 na godzinę na adres i rodzaj, 30 na godzinę na IP. Liczniki są w `email_limits` pod skrótem SHA-256, a `dailyCleanup` usuwa je po 24 godzinach.
+- Weryfikacja i zmiana adresu: 5 na godzinę na adres i rodzaj, 30 na godzinę na IP.
+- Zmiana adresu dodatkowo: 3 na dobę na konto i 50 na dobę łącznie w całej aplikacji. Wspólny limit nie obejmuje resetu hasła. W tym e-mailu nie ma nazwy konta.
+- Pożegnanie po usunięciu konta (`onPrivateProfileDeleted`): raz na konto i 3 na dobę na adres.
+- Limity są w `functions/src/emailLimits.ts`. IP to ostatni wpis `X-Forwarded-For`, bo tylko ten dopisuje Google. Liczniki są w `email_limits` pod skrótem SHA-256, a `dailyCleanup` usuwa je po 24 godzinach.
 - Reset hasła nie zdradza, czy konto istnieje.
 - Gdy funkcja zawiedzie, aplikacja (`AuthEmailSender`) i panel wysyłają standardowy e-mail Firebase. Nie robią tego po wyczerpaniu limitu.
 - Błędne hasła: aplikacja (`LoginAttemptLimiter`) dopuszcza 5 na 15 minut na adres, a próby z pominięciem aplikacji ogranicza Firebase Auth.

@@ -5,7 +5,6 @@ import {defineSecret} from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
 import * as nodemailer from "nodemailer";
-import {createHash} from "node:crypto";
 import {
   averageRating,
   escapeHtml,
@@ -25,7 +24,8 @@ import {
 import {anonymizeUserContent} from "./accountDeletion";
 import {amenityNames} from "./amenities";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
-import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, SendLimit, wrapInTemplate} from "./emailTemplate";
+import {authEmailQuotas, clientIp, farewellQuotas, reserveEmail} from "./emailLimits";
+import {authEmail, AuthEmailType, emailButton, EmailLanguage, wrapInTemplate} from "./emailTemplate";
 import {replyAttachments, replyEmail, replyLanguage, replyText} from "./messageReply";
 import {lastActivity} from "./userActivity";
 import {warningEmail, warningPush, warningReason} from "./userWarning";
@@ -252,26 +252,7 @@ export const submitContactMessage = onCall(
   }
 );
 
-const AUTH_EMAILS_PER_ADDRESS: SendLimit[] = [{max: 5, minutes: 60}];
-const AUTH_EMAILS_PER_IP: SendLimit[] = [{max: 30, minutes: 60}];
-// Dzienny limit chroni cudzą skrzynkę i limit wysyłki Gmaila przed kimś, kto cierpliwie ponawia co 15 minut.
-const DAY_MINUTES = 24 * 60;
-const RESETS_PER_ADDRESS: SendLimit[] = [{max: 5, minutes: 15}, {max: 10, minutes: DAY_MINUTES}];
-const RESETS_PER_IP: SendLimit[] = [{max: 20, minutes: 15}, {max: 60, minutes: DAY_MINUTES}];
 const RECENT_LOGIN_SECONDS = 5 * 60;
-
-/** Liczy wysyłki w `email_limits`; klucz jest skrótem, żeby nie zapisywać adresu ani IP. */
-async function reserveAuthEmail(key: string, limits: SendLimit[]): Promise<void> {
-  const ref = db.collection("email_limits").doc(createHash("sha256").update(key).digest("hex"));
-  const allowed = await db.runTransaction(async (tx) => {
-    const now = Date.now();
-    const times = nextSendTimes((await tx.get(ref)).data()?.sentAtMillis, now, limits);
-    if (!times) return false;
-    tx.set(ref, {sentAtMillis: times, updatedAtMillis: now});
-    return true;
-  });
-  if (!allowed) throw new HttpsError("resource-exhausted", "Za dużo wiadomości. Spróbuj później.");
-}
 
 /**
  * 🎯 Cel: E-maile logowania (weryfikacja, reset hasła, zmiana adresu) w szacie kidZone.
@@ -279,7 +260,8 @@ async function reserveAuthEmail(key: string, limits: SendLimit[]): Promise<void>
  * 📥 Wejście: { type: "verify" | "reset" | "change", language: "pl" | "en", email?: string }.
  * ✅ Efekty uboczne: Wysyłka e-maila, licznik w `email_limits`.
  * 🛡️ Bezpieczeństwo: "verify" i "change" wymagają zalogowania, a "change" także świeżego logowania.
- * "reset" jest publiczny, więc nie zdradza, czy konto istnieje. Limity na adres i na IP.
+ * "reset" jest publiczny, więc nie zdradza, czy konto istnieje. Limity na adres i na IP,
+ * a dla "change" także na konto i wspólny dla aplikacji (`emailLimits.ts`).
  * Gdy funkcja zawiedzie, klient wysyła standardowy e-mail Firebase.
  */
 export const sendAuthEmail = onCall(
@@ -304,15 +286,10 @@ export const sendAuthEmail = onCall(
       throw new HttpsError("failed-precondition", "Wymagane ponowne logowanie.");
     }
 
-    const isReset = type === "reset";
-    await reserveAuthEmail(
-      `${isReset ? "reset-ip" : "ip"}:${request.rawRequest.ip}`,
-      isReset ? RESETS_PER_IP : AUTH_EMAILS_PER_IP,
-    );
-    await reserveAuthEmail(
-      `${type}:${recipient.toLowerCase()}`,
-      isReset ? RESETS_PER_ADDRESS : AUTH_EMAILS_PER_ADDRESS,
-    );
+    const ip = clientIp(request.rawRequest.headers["x-forwarded-for"], request.rawRequest.ip);
+    if (!await reserveEmail(db, authEmailQuotas(type, recipient, ip, request.auth?.uid))) {
+      throw new HttpsError("resource-exhausted", "Za dużo wiadomości. Spróbuj później.");
+    }
 
     let link: string;
     let name: string;
@@ -853,6 +830,10 @@ export const onPrivateProfileDeleted = onDocumentDeleted(
     const deleted = await waitUntil(() => isAuthUserDeleted(userId), 10, 3000);
     if (!deleted) {
       console.warn(`Farewell email skipped for ${userId} - auth account still exists`);
+      return;
+    }
+    if (!await reserveEmail(db, farewellQuotas(userId, recipient))) {
+      console.warn(`Farewell email skipped for ${userId} - already sent`);
       return;
     }
 
@@ -2580,7 +2561,7 @@ export const dailyCleanup = onSchedule(
       console.error("dailyCleanup: stale reports error:", err);
     }
 
-    // ─── 4. Liczniki e-maili logowania (>24 h) ───────────────────────────
+    // ─── 4. Liczniki e-maili (>24 h) ───────────────────────────
     try {
       const staleLimits = await db.collection("email_limits")
         .where("updatedAtMillis", "<", Date.now() - 24 * 60 * 60 * 1000)

@@ -36,6 +36,12 @@ describe("emailTemplate", () => {
     expect(authEmail("verify", "pl", "", LINK).html).toContain("Cześć!");
   });
 
+  it("does not put the account name in the email to a new address", () => {
+    const {subject, html, text} = authEmail("change", "pl", "Podejrzany tekst", LINK);
+    expect(subject + html + text).not.toContain("Podejrzany tekst");
+    expect(text).toContain("Cześć!");
+  });
+
   it("limits sends within an hour", () => {
     const now = 10_000_000;
     const limits = [{max: 2, minutes: 60}];
