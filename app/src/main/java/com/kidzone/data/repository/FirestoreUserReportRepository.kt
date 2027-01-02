@@ -18,7 +18,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class FirestoreUserReportRepository @Inject constructor(
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    private val dailyLimits: DailyLimits
 ) : UserReportRepository {
 
     @Suppress("TooGenericExceptionCaught")
@@ -44,9 +45,12 @@ class FirestoreUserReportRepository @Inject constructor(
             }
             // Samego zgłoszenia przed zapisem reguły nie pokażą, więc czytamy profil zgłaszającego.
             val reporter = firestore.collection(FirestoreCollections.USERS).document(reporterId)
+            val counter = dailyLimits.counter(DailyLimit.REPORTS)
             firestore.writeOnServer(reporter) { transaction, _ ->
+                val report = reports.document()
+                counter.count(transaction, report.path)
                 transaction.set(
-                    reports.document(),
+                    report,
                     mapOf(
                         "reportedUserId" to reportedUserId,
                         "reporterId" to reporterId,

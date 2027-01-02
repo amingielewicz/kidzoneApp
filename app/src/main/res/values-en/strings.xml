@@ -52,6 +52,8 @@
     <string name="error_server_temporary">Could not connect to the server. Please try again in a moment.</string>
     <string name="error_permission_denied">You do not have permission to access this data. Please sign in again.</string>
     <string name="error_config_update">Data requires configuration update. Please try again later.</string>
+    <string name="error_daily_limit">You have reached the daily limit. Try again tomorrow.</string>
+    <string name="error_review_photo_limit">Review saved without some photos because you have reached the daily photo limit.</string>
     <string name="error_quota_exceeded">Service is temporarily overloaded. Please try again in a moment.</string>
     <string name="error_upload_failed">Failed to upload photo. Please try again.</string>
     <string name="error_storage_permission">You do not have permission for this file. Please sign in again.</string>

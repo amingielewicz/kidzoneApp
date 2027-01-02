@@ -210,14 +210,14 @@ rejectReason: string?
 
 ## contact_messages
 
-Wiadomości z formularza kontaktowego. Zapisuje je funkcja `submitContactMessage`, a `onContactMessage` wysyła kopię e-mailem. Czyta je autor i administrator, zmienia tylko administrator (panel, zakładka „Wiadomości”).
+Wiadomości z formularza kontaktowego. Zapisuje je tylko funkcja `submitContactMessage` (5 na dobę na konto), a `onContactMessage` wysyła kopię e-mailem. Czyta je autor i administrator, zmienia tylko administrator (panel, zakładka „Wiadomości”).
 
 ```text
 reporterId, reporterName, reporterEmail: string
 subject: string (3-80 znaków)
 message: string (10-1000 znaków)
 status: "new" | "done"
-emailStatus: "pending" | "sent" | "failed"
+emailStatus: "pending" | "sent" | "failed" | "skipped" (skipped: dzienny limit powiadomień)
 createdAtMillis: number
 resolvedAtMillis: number | null (ustawia panel)
 replies: [{text: string, sentAtMillis: number, language: "pl" | "en", attachments?: string[]}]

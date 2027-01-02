@@ -7,6 +7,8 @@ import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.StorageReference
 import com.google.firebase.storage.UploadTask
 import com.kidzone.analytics.PerformanceTraces
+import com.kidzone.data.repository.DailyLimit
+import com.kidzone.data.repository.DailyLimits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.tasks.await
@@ -36,7 +38,8 @@ import javax.inject.Singleton
 @Singleton
 class PhotoUploader @Inject constructor(
     private val storage: FirebaseStorage,
-    private val performanceTraces: PerformanceTraces
+    private val performanceTraces: PerformanceTraces,
+    private val dailyLimits: DailyLimits
 ) {
 
     private val webpMetadata = StorageMetadata.Builder()
@@ -55,6 +58,11 @@ class PhotoUploader @Inject constructor(
             "placeId must not be blank"
         }
 
+        val fileName = "${UUID.randomUUID()}.webp"
+        val path = "places/$ownerUserId/$placeId/photos/$fileName"
+        val ref = storage.reference.child(path)
+        dailyLimits.reserveUpload(DailyLimit.PHOTOS, path)
+
         val trace = performanceTraces.startTrace(
             PerformanceTraces.PHOTO_UPLOAD
         )
@@ -62,10 +70,6 @@ class PhotoUploader @Inject constructor(
         trace.putAttribute("type", "place")
         trace.putMetric("size_bytes", imageBytes.size.toLong())
 
-        val fileName = "${UUID.randomUUID()}.webp"
-        val ref = storage.reference.child(
-            "places/$ownerUserId/$placeId/photos/$fileName"
-        )
         val uploadTask = ref.putBytes(
             imageBytes,
             webpMetadata
@@ -120,6 +124,11 @@ class PhotoUploader @Inject constructor(
             "reviewId must not be blank"
         }
 
+        val fileName = "${UUID.randomUUID()}.webp"
+        val path = "reviews/$ownerUserId/$reviewId/photos/$fileName"
+        val ref = storage.reference.child(path)
+        dailyLimits.reserveUpload(DailyLimit.PHOTOS, path)
+
         val trace = performanceTraces.startTrace(
             PerformanceTraces.PHOTO_UPLOAD
         )
@@ -127,10 +136,6 @@ class PhotoUploader @Inject constructor(
         trace.putAttribute("type", "review")
         trace.putMetric("size_bytes", imageBytes.size.toLong())
 
-        val fileName = "${UUID.randomUUID()}.webp"
-        val ref = storage.reference.child(
-            "reviews/$ownerUserId/$reviewId/photos/$fileName"
-        )
         val uploadTask = ref.putBytes(
             imageBytes,
             webpMetadata

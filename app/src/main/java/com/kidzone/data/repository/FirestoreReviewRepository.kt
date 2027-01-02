@@ -34,7 +34,8 @@ import javax.inject.Singleton
 @Singleton
 class FirestoreReviewRepository @Inject constructor(
     private val firestore: FirebaseFirestore,
-    private val reviewDao: ReviewDao
+    private val reviewDao: ReviewDao,
+    private val dailyLimits: DailyLimits
 ) : ReviewRepository {
 
     override fun observeReviewsForPlace(placeId: String): Flow<List<Review>> = channelFlow {
@@ -128,10 +129,12 @@ class FirestoreReviewRepository @Inject constructor(
         val reviewWithId = review.copy(id = reviewId)
 
         val reference = reviewsCollection().document(reviewId)
+        val counter = dailyLimits.counter(DailyLimit.REVIEWS)
         firestore.writeOnServer(reference) { transaction, current ->
             // Poprzednia próba mogła dotrzeć mimo błędu; reguły nie pozwalają zmienić daty dodania.
             val earlier = current.toObject(ReviewDto::class.java)
             val toSave = earlier?.let { reviewWithId.copy(createdAtMillis = it.createdAtMillis) } ?: reviewWithId
+            if (earlier == null) counter.count(transaction, reference.path)
             transaction.set(reference, ReviewDto.fromDomain(toSave))
         }
         reviewDao.upsert(ReviewEntity.fromDomain(reviewWithId))
@@ -195,8 +198,11 @@ class FirestoreReviewRepository @Inject constructor(
         )
         // Samego zgłoszenia przed zapisem reguły nie pokażą, więc czytamy profil zgłaszającego.
         val reporter = firestore.collection(FirestoreCollections.USERS).document(reporterId)
+        val counter = dailyLimits.counter(DailyLimit.REPORTS)
         firestore.writeOnServer(reporter) { transaction, _ ->
-            transaction.set(firestore.collection(FirestoreCollections.REVIEW_REPORTS).document(), reportData)
+            val report = firestore.collection(FirestoreCollections.REVIEW_REPORTS).document()
+            counter.count(transaction, report.path)
+            transaction.set(report, reportData)
         }
         OpResult.success(Unit)
     } catch (e: Exception) {

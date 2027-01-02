@@ -167,7 +167,7 @@ export interface ContactMessage {
   message: string;
   status: MessageStatus;
   /** Czy powiadomienie o wiadomości dotarło na skrzynkę administratora. */
-  emailStatus?: 'pending' | 'sent' | 'failed';
+  emailStatus?: 'pending' | 'sent' | 'failed' | 'skipped';
   createdAtMillis: number;
   resolvedAtMillis?: number | null;
   replies?: MessageReply[];

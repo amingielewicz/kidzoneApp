@@ -50,6 +50,21 @@ export function farewellQuotas(uid: string, recipient: string): EmailQuota[] {
   ];
 }
 
+export const ADMIN_EMAILS_PER_DAY = 50;
+
+/** Powiadomienia do administratora, wszystkie razem. */
+export const ADMIN_EMAIL_QUOTAS: EmailQuota[] =
+  [{key: "admin-total", limits: [{max: ADMIN_EMAILS_PER_DAY, minutes: DAY_MINUTES}]}];
+
+/** Jedna informacja na dobę, że limit powiadomień się wyczerpał. */
+export const ADMIN_LIMIT_NOTICE_QUOTAS: EmailQuota[] =
+  [{key: "admin-limit-notice", limits: [{max: 1, minutes: DAY_MINUTES}]}];
+
+/** Wiadomości z formularza kontaktowego na konto. */
+export function contactQuotas(uid: string): EmailQuota[] {
+  return [{key: `contact:${uid}`, limits: [{max: 5, minutes: DAY_MINUTES}]}];
+}
+
 /** Liczy wysyłkę w `email_limits`; klucz jest skrótem, żeby nie zapisywać adresu ani IP. `false` = limit wyczerpany. */
 export async function reserveEmail(db: Firestore, quotas: EmailQuota[]): Promise<boolean> {
   for (const {key, limits} of quotas) {

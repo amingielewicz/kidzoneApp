@@ -13,5 +13,7 @@ sealed class RepositoryException(@StringRes val messageRes: Int) : Exception() {
 
     class OfflineSyncDisabled(@StringRes resId: Int) : RepositoryException(resId)
     
+    class DailyLimitReached(@StringRes resId: Int) : RepositoryException(resId)
+
     class Generic(@StringRes resId: Int) : RepositoryException(resId)
 }

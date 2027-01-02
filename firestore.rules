@@ -46,6 +46,44 @@ service cloud.firestore {
         && request.auth.token.admin == true;
     }
 
+    // Dzienne limity na konto; te same liczby zna aplikacja (`DailyLimits.kt`).
+    function dailyLimits() {
+      return {'places': 10, 'reviews': 30, 'reports': 20, 'changes': 20, 'photos': 60, 'avatars': 10};
+    }
+
+    // Nowy dokument przechodzi tylko razem z licznikiem podbitym dla niego w tym samym zapisie.
+    function isWithinDailyLimit(kind, path) {
+      return isAdmin()
+        || isCountedNow(getAfter(/databases/$(database)/documents/daily_limits/$(request.auth.uid + '_' + kind)).data, path);
+    }
+
+    function isCountedNow(counter, path) {
+      return counter.lastPath == path && counter.lastAt == request.time;
+    }
+
+    function isValidDailyCounter(next) {
+      return next.keys().hasOnly(['kind', 'count', 'windowStartAt', 'lastAt', 'lastPath'])
+        && next.kind in dailyLimits()
+        && next.count is int
+        && next.lastAt == request.time
+        && next.lastPath is string
+        && next.lastPath.size() <= 500
+        && (startsDailyWindow(next) || continuesDailyWindow(next));
+    }
+
+    function startsDailyWindow(next) {
+      return next.count == 1
+        && next.windowStartAt == request.time
+        && (resource == null || request.time >= resource.data.windowStartAt + duration.value(24, 'h'));
+    }
+
+    function continuesDailyWindow(next) {
+      return resource != null
+        && next.windowStartAt == resource.data.windowStartAt
+        && next.count == resource.data.count + 1
+        && next.count <= dailyLimits()[next.kind];
+    }
+
     function isNotUpdating(fields) {
       return resource == null || !request.resource.data
         .diff(resource.data)
@@ -297,20 +335,6 @@ service cloud.firestore {
         );
     }
 
-    function isValidContactMessage() {
-      return isSignedIn()
-        && request.resource.data.reporterId == request.auth.uid
-        && request.resource.data.subject is string
-        && request.resource.data.subject.size() >= 3
-        && request.resource.data.subject.size() <= 80
-        && request.resource.data.message is string
-        && request.resource.data.message.size() >= 10
-        && request.resource.data.message.size() <= 1000
-        && request.resource.data.status == 'new'
-        && request.resource.data.emailStatus == 'pending'
-        && request.resource.data.emailRequested == true;
-    }
-
     function isValidSupportMail() {
       return isSignedIn()
         && request.resource.data.to == [
@@ -405,7 +429,8 @@ service cloud.firestore {
         && request.resource.data.averageRating == 0
         && request.resource.data.reviewsCount is int
         && request.resource.data.reviewsCount == 0
-        && hasValidPhotoHashes();
+        && hasValidPhotoHashes()
+        && isWithinDailyLimit('places', 'places/' + placeId);
 
       allow update: if isAnonymizingOwnPlace()
         || (keepsPhotoHashes() && (
@@ -446,7 +471,8 @@ service cloud.firestore {
         )
         && get(
           /databases/$(database)/documents/places/$(request.resource.data.placeId)
-        ).data.ownerUserId != request.auth.uid;
+        ).data.ownerUserId != request.auth.uid
+        && isWithinDailyLimit('reviews', 'reviews/' + reviewId);
 
       allow update: if isAdmin()
         || (
@@ -485,7 +511,8 @@ service cloud.firestore {
     match /place_reports/{reportId} {
       allow create: if isTosAccepted()
         && isNotBanned()
-        && isValidPlaceReport();
+        && isValidPlaceReport()
+        && isWithinDailyLimit('reports', 'place_reports/' + reportId);
 
       allow read: if isAdmin()
         || (
@@ -499,7 +526,8 @@ service cloud.firestore {
    match /review_reports/{reportId} {
      allow create: if isTosAccepted()
        && isNotBanned()
-       && isValidReviewReport();
+       && isValidReviewReport()
+       && isWithinDailyLimit('reports', 'review_reports/' + reportId);
 
      allow read: if isAdmin()
        || (
@@ -513,7 +541,8 @@ service cloud.firestore {
     match /photo_reports/{reportId} {
       allow create: if isTosAccepted()
         && isNotBanned()
-        && isValidPhotoReport();
+        && isValidPhotoReport()
+        && isWithinDailyLimit('reports', 'photo_reports/' + reportId);
 
       allow read: if isAdmin()
         || (
@@ -527,7 +556,8 @@ service cloud.firestore {
     match /user_reports/{reportId} {
       allow create: if isTosAccepted()
         && isNotBanned()
-        && isValidUserReport();
+        && isValidUserReport()
+        && isWithinDailyLimit('reports', 'user_reports/' + reportId);
 
       allow read: if isAdmin()
         || (
@@ -541,7 +571,8 @@ service cloud.firestore {
     match /place_change_requests/{requestId} {
       allow create: if isTosAccepted()
         && isNotBanned()
-        && isValidPlaceChangeRequest();
+        && isValidPlaceChangeRequest()
+        && isWithinDailyLimit('changes', 'place_change_requests/' + requestId);
 
       allow read: if isAdmin()
         || (
@@ -553,7 +584,8 @@ service cloud.firestore {
     }
 
     match /contact_messages/{messageId} {
-      allow create: if isValidContactMessage();
+      // Zapisuje tylko funkcja `submitContactMessage`, która pilnuje dziennego limitu.
+      allow create: if false;
 
       allow read: if isAdmin()
         || (
@@ -562,6 +594,15 @@ service cloud.firestore {
         );
 
       allow update, delete: if isAdmin();
+    }
+
+    // Liczniki dziennych limitów: `{uid}_{rodzaj}`. Usuwa je `dailyCleanup`.
+    match /daily_limits/{counterId} {
+      allow get: if isSignedIn() && counterId.matches(request.auth.uid + '_[a-z]+');
+      allow create, update: if isSignedIn()
+        && counterId == request.auth.uid + '_' + request.resource.data.kind
+        && isValidDailyCounter(request.resource.data);
+      allow list, delete: if false;
     }
 
     match /mail/{mailId} {

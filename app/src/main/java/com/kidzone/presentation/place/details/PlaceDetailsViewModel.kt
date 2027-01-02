@@ -131,6 +131,7 @@ class PlaceDetailsViewModel @Inject constructor(
      * @property placePhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w miejscu.
      * @property placePhotoError komunikat o nieudanym dodaniu lub usunięciu zdjęcia miejsca.
      * @property deletionError komunikat o nieudanym usunięciu opinii lub jej zdjęcia.
+     * @property submissionMessage wynik wysłania zgłoszenia lub propozycji zmiany.
      * @property reviewPhotoDuplicateEvent sygnał wykrycia duplikatu zdjęcia w opinii.
      * @property isPlaceReported czy bieżący użytkownik zgłosił już to miejsce.
      * @property reportedPhotoUrls zbiór URL-i zdjęć już zgłoszonych przez użytkownika.
@@ -158,6 +159,7 @@ class PlaceDetailsViewModel @Inject constructor(
         val placePhotoDuplicateEvent: Boolean = false,
         val placePhotoError: UiText? = null,
         val deletionError: UiText? = null,
+        val submissionMessage: UiText? = null,
         val reviewPhotoDuplicateEvent: Boolean = false,
         val isPlaceReported: Boolean = false,
         val reportedPhotoUrls: Set<String> = emptySet(),
@@ -534,7 +536,7 @@ class PlaceDetailsViewModel @Inject constructor(
         photoUris: List<android.net.Uri>
     ) {
         val targetReviewId = newReviewId
-        var photosFailed = false
+        var photoError: Exception? = null
         val uploadedPhotoUrls = mutableListOf<String>()
         val photoHashesMap = mutableMapOf<String, String>()
         val seenHashes = mutableSetOf<String>()
@@ -563,7 +565,7 @@ class PlaceDetailsViewModel @Inject constructor(
                     uploadedReviewPhotos[uri] = url to hash
                 } catch (e: Exception) {
                     Timber.w(e, "Could not upload a review photo")
-                    photosFailed = true
+                    photoError = e
                 }
             }
         }
@@ -600,7 +602,7 @@ class PlaceDetailsViewModel @Inject constructor(
                         addReviewError = null,
                         editingReview = null,
                         reviewActionEvent = ReviewActionEvent.ADDED,
-                        placePhotoError = photoUploadError(photosFailed),
+                        placePhotoError = photoUploadError(photoError),
                         shouldRequestReview = inAppReviewManager.onReviewSubmitted()
                     )
                 }
@@ -635,7 +637,7 @@ class PlaceDetailsViewModel @Inject constructor(
 
         val newUploadedUrls = mutableListOf<String>()
         var reviewDuplicatesSkipped = 0
-        var photosFailed = false
+        var photoError: Exception? = null
 
         for (uri in photoUris) {
             val bytes = imageCompressor.compressToWebp(uri)
@@ -656,7 +658,7 @@ class PlaceDetailsViewModel @Inject constructor(
                     finalHashesMap[url] = hash
                 } catch (e: Exception) {
                     Timber.w(e, "Could not upload a review photo")
-                    photosFailed = true
+                    photoError = e
                 }
             }
         }
@@ -714,7 +716,7 @@ class PlaceDetailsViewModel @Inject constructor(
                         addReviewError = null,
                         editingReview = null,
                         reviewActionEvent = ReviewActionEvent.UPDATED,
-                        placePhotoError = photoUploadError(photosFailed)
+                        placePhotoError = photoUploadError(photoError)
                     )
                 }
             }
@@ -759,6 +761,7 @@ class PlaceDetailsViewModel @Inject constructor(
                 analyticsHelper.logReportPlace(reason)
                 _uiState.update { it.copy(isPlaceReported = true) }
             }
+            showSubmissionResult(result, R.string.thank_you_report)
         }
     }
 
@@ -775,6 +778,7 @@ class PlaceDetailsViewModel @Inject constructor(
                 analyticsHelper.logReportReview(reason)
                 _uiState.update { it.copy(reportedReviewIds = it.reportedReviewIds + reviewId) }
             }
+            showSubmissionResult(result, R.string.thank_you_report_review)
         }
     }
 
@@ -791,6 +795,7 @@ class PlaceDetailsViewModel @Inject constructor(
                 analyticsHelper.logReportPhoto(reason)
                 _uiState.update { it.copy(reportedPhotoUrls = it.reportedPhotoUrls + photoUrl) }
             }
+            showSubmissionResult(result, R.string.thank_you_report_photo)
         }
     }
 
@@ -799,6 +804,7 @@ class PlaceDetailsViewModel @Inject constructor(
     private enum class PlacePhotoUploadResult {
         ADDED,
         DUPLICATE,
+        LIMIT_REACHED,
         FAILED
     }
 
@@ -808,6 +814,10 @@ class PlaceDetailsViewModel @Inject constructor(
 
     fun consumeDeletionError() {
         _uiState.update { it.copy(deletionError = null) }
+    }
+
+    fun consumeSubmissionMessage() {
+        _uiState.update { it.copy(submissionMessage = null) }
     }
 
     fun consumePlacePhotoError() {
@@ -842,10 +852,12 @@ class PlaceDetailsViewModel @Inject constructor(
                         isUploadingPlacePhoto = false,
                         placePhotoDuplicateEvent = it.placePhotoDuplicateEvent ||
                             PlacePhotoUploadResult.DUPLICATE in results,
-                        placePhotoError = if (PlacePhotoUploadResult.FAILED in results) {
-                            UiText.StringResource(R.string.error_save_photo)
-                        } else {
-                            it.placePhotoError
+                        placePhotoError = when {
+                            PlacePhotoUploadResult.LIMIT_REACHED in results ->
+                                UiText.StringResource(R.string.error_daily_limit)
+                            PlacePhotoUploadResult.FAILED in results ->
+                                UiText.StringResource(R.string.error_save_photo)
+                            else -> it.placePhotoError
                         }
                     )
                 }
@@ -900,6 +912,9 @@ class PlaceDetailsViewModel @Inject constructor(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: RepositoryException.DailyLimitReached) {
+            Timber.d(e, "Daily photo limit reached")
+            PlacePhotoUploadResult.LIMIT_REACHED
         } catch (e: Exception) {
             Timber.e(e, "Could not upload place photo")
             PlacePhotoUploadResult.FAILED
@@ -1035,13 +1050,14 @@ class PlaceDetailsViewModel @Inject constructor(
         }
         if (changes.isEmpty()) return
         viewModelScope.launch {
-            placeRepository.submitChangeRequest(
+            val result = placeRepository.submitChangeRequest(
                 placeId = place.id,
                 requesterId = user.id,
                 changes = changes,
                 type = "EDIT",
                 comment = comment.trim()
             )
+            showSubmissionResult(result, R.string.thank_you_suggest_edit)
         }
     }
 
@@ -1054,17 +1070,30 @@ class PlaceDetailsViewModel @Inject constructor(
         )
         if (!address.isNullOrBlank()) changes["address"] = address
         viewModelScope.launch {
-            placeRepository.submitChangeRequest(
+            val result = placeRepository.submitChangeRequest(
                 placeId = place.id,
                 requesterId = user.id,
                 changes = changes,
                 type = "LOCATION"
             )
+            showSubmissionResult(result, R.string.thank_you_location_correction)
         }
     }
 
-    private fun photoUploadError(failed: Boolean): UiText? =
-        if (failed) UiText.StringResource(R.string.error_review_photo_skipped) else null
+    private fun photoUploadError(error: Exception?): UiText? = when (error) {
+        null -> null
+        is RepositoryException.DailyLimitReached -> UiText.StringResource(R.string.error_review_photo_limit)
+        else -> UiText.StringResource(R.string.error_review_photo_skipped)
+    }
+
+    /** Dziękujemy dopiero, gdy serwer przyjął zgłoszenie. */
+    private fun showSubmissionResult(result: OpResult<*>, thanksRes: Int) {
+        val message = when (result) {
+            is OpResult.Success -> UiText.StringResource(thanksRes)
+            is OpResult.Failure -> result.error.toPlacesErrorMessage(UiText.StringResource(R.string.error_unknown))
+        }
+        _uiState.update { it.copy(submissionMessage = message) }
+    }
 
     private fun mapReviewError(e: Throwable): UiText = when (e) {
         is TimeoutException ->

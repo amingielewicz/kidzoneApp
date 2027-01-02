@@ -55,6 +55,8 @@
     <string name="error_server_temporary">Nie udało się połączyć z serwerem. Spróbuj ponownie za chwilę.</string>
     <string name="error_permission_denied">Nie masz uprawnień do tych danych. Zaloguj się ponownie.</string>
     <string name="error_config_update">Dane wymagają aktualizacji konfiguracji. Spróbuj ponownie później.</string>
+    <string name="error_daily_limit">Osiągnięto dzienny limit. Spróbuj ponownie jutro.</string>
+    <string name="error_review_photo_limit">Opinia zapisana bez części zdjęć, bo osiągnięto dzienny limit zdjęć.</string>
     <string name="error_quota_exceeded">Usługa jest chwilowo przeciążona. Spróbuj ponownie za moment.</string>
     <string name="error_upload_failed">Nie udało się wgrać zdjęcia. Spróbuj ponownie.</string>
     <string name="error_storage_permission">Nie masz uprawnień do tego pliku. Zaloguj się ponownie.</string>

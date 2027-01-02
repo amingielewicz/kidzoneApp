@@ -1,6 +1,8 @@
 import type {Firestore} from "firebase-admin/firestore";
 import {beforeEach, describe, expect, it} from "vitest";
-import {authEmailQuotas, clientIp, farewellQuotas, reserveEmail} from "./emailLimits";
+import {
+  ADMIN_EMAIL_QUOTAS, ADMIN_LIMIT_NOTICE_QUOTAS, authEmailQuotas, clientIp, contactQuotas, farewellQuotas, reserveEmail,
+} from "./emailLimits";
 
 /** Minimalna baza w pamięci: tylko to, czego używa `reserveEmail`. */
 function memoryDb(): Firestore {
@@ -37,6 +39,19 @@ describe("emailLimits", () => {
     }
     expect(results.filter(Boolean)).toHaveLength(30);
     expect(results[30]).toBe(false);
+  });
+
+  it("stops admin notifications at fifty a day and announces it once", async () => {
+    for (let i = 0; i < 50; i++) expect(await reserveEmail(db, ADMIN_EMAIL_QUOTAS)).toBe(true);
+    expect(await reserveEmail(db, ADMIN_EMAIL_QUOTAS)).toBe(false);
+    expect(await reserveEmail(db, ADMIN_LIMIT_NOTICE_QUOTAS)).toBe(true);
+    expect(await reserveEmail(db, ADMIN_LIMIT_NOTICE_QUOTAS)).toBe(false);
+  });
+
+  it("allows five contact messages a day per account", async () => {
+    for (let i = 0; i < 5; i++) expect(await reserveEmail(db, contactQuotas("u1"))).toBe(true);
+    expect(await reserveEmail(db, contactQuotas("u1"))).toBe(false);
+    expect(await reserveEmail(db, contactQuotas("u2"))).toBe(true);
   });
 
   it("allows three address changes a day per account, whatever the address and IP", async () => {

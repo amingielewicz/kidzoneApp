@@ -21,8 +21,10 @@ import {
   ref,
   uploadBytes,
 } from 'firebase/storage';
+import { nextCounter } from './dailyCounter.js';
 
-const PROJECT_ID = 'kidzone-storage-rules-test';
+// Reguły Storage czytają Firestore z projektu emulatora, więc nazwa musi być ta sama.
+const PROJECT_ID = process.env.GCLOUD_PROJECT ?? 'kidzone-rules-test';
 const BUCKET = `${PROJECT_ID}.appspot.com`;
 const OWNER_UID = 'owner-user';
 const OTHER_UID = 'other-user';
@@ -43,6 +45,7 @@ beforeAll(async () => {
 
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
+    firestore: { rules: readFileSync(resolve(__dirname, '../../firestore.rules'), 'utf-8') },
     storage: {
       rules,
       host: '127.0.0.1',
@@ -57,6 +60,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await testEnv.clearStorage();
+  await testEnv.clearFirestore();
 });
 
 function authedStorage(uid: string, claims?: Record<string, unknown>) {
@@ -74,12 +78,20 @@ async function seedImage(path: string, contentType = 'image/webp') {
   });
 }
 
+/** Wpisuje plik do dziennego licznika, jak aplikacja tuż przed wysłaniem. */
+async function reserve(uid: string, path: string) {
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const counter = await nextCounter(db, uid, path.startsWith('avatars/') ? 'avatars' : 'photos', path);
+  await counter.ref.set(counter.data);
+}
+
 async function uploadImage(
   uid: string,
   path: string,
   bytes: Uint8Array = IMAGE_BYTES,
   contentType = 'image/webp',
 ) {
+  await reserve(uid, path);
   const storage = authedStorage(uid);
   return uploadBytes(ref(storage, path), bytes, { contentType });
 }
@@ -148,9 +160,10 @@ describe('Review photos storage rules', () => {
   });
 
   it('allows only approved image formats for review photos', async () => {
-    await assertSucceeds(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/jpeg'));
-    await assertSucceeds(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/png'));
-    await assertSucceeds(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/webp'));
+    for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+      await assertSucceeds(uploadImage(OWNER_UID, path, IMAGE_BYTES, type));
+      await deleteObject(ref(authedStorage(OWNER_UID), path));
+    }
 
     await assertFails(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/svg+xml'));
   });
@@ -225,5 +238,40 @@ describe('Avatar storage rules', () => {
     await assertFails(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/svg+xml'));
     await assertFails(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/heic'));
     await assertFails(uploadImage(OWNER_UID, path, oversizedAvatar, 'image/jpeg'));
+  });
+});
+
+describe('Daily upload limits', () => {
+  const path = (name: string) => `places/${OWNER_UID}/place-1/photos/${name}.webp`;
+  const upload = (file: string, claims?: Record<string, unknown>) =>
+    uploadBytes(ref(authedStorage(OWNER_UID, claims), file), IMAGE_BYTES, { contentType: 'image/webp' });
+
+  async function seedCounter(kind: string, count: number, lastPath: string, lastAt = new Date()) {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`daily_limits/${OWNER_UID}_${kind}`).set({ kind, count, windowStartAt: lastAt, lastAt, lastPath });
+    });
+  }
+
+  it('accepts only the file counted a moment ago', async () => {
+    await assertFails(upload(path('photo-1')));
+    await reserve(OWNER_UID, path('photo-1'));
+    await assertFails(upload(path('photo-2')));
+    await assertSucceeds(upload(path('photo-1')));
+
+    await seedCounter('photos', 1, path('photo-3'), new Date(Date.now() - 6 * 60 * 1000));
+    await assertFails(upload(path('photo-3')));
+  });
+
+  it('stops at 60 photos and 10 avatars a day', async () => {
+    await seedCounter('photos', 59, path('photo-59'));
+    await assertSucceeds(uploadImage(OWNER_UID, path('photo-60')));
+    await assertFails(uploadImage(OWNER_UID, path('photo-61')));
+
+    await seedCounter('avatars', 10, `avatars/${OWNER_UID}/old-avatar.jpg`);
+    await assertFails(uploadImage(OWNER_UID, `avatars/${OWNER_UID}/avatar.jpg`));
+  });
+
+  it('does not apply to administrators', async () => {
+    await assertSucceeds(upload(path('photo-1'), { admin: true }));
   });
 });

@@ -99,7 +99,18 @@ Dokumenty są czytelne wyłącznie dla właściciela lub upoważnionego administ
 
 ## email_limits
 
-Liczniki e-maili logowania i pożegnalnych. Zapisuje je tylko Cloud Functions (reguły nie dają dostępu klientom), identyfikator to skrót adresu, IP, konta lub nazwy wspólnego limitu, a wpisy znikają po 24 godzinach.
+Liczniki e-maili logowania i pożegnalnych, powiadomień do administratora i wiadomości z formularza. Zapisuje je tylko Cloud Functions (reguły nie dają dostępu klientom), identyfikator to skrót adresu, IP, konta lub nazwy wspólnego limitu, a wpisy znikają po 24 godzinach.
+
+## daily_limits
+
+Dzienne liczniki konta: `daily_limits/{uid}_{rodzaj}` (`places`, `reviews`, `reports`, `changes`, `photos`, `avatars`). Zapisuje je aplikacja razem z nowym dokumentem lub tuż przed wysłaniem zdjęcia, a reguły dopuszczają tylko podbicie o jeden albo nowy licznik po 24 godzinach. Czyta je tylko właściciel, usuwa `dailyCleanup`. Opis: `docs/abuse-rate-limiting.md`.
+
+```text
+kind: string
+count: number
+windowStartAt, lastAt: timestamp (czas serwera)
+lastPath: string (dodany dokument lub plik)
+```
 
 ## appConfig i Remote Config
 
