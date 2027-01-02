@@ -25,7 +25,7 @@ import {anonymizeUserContent} from "./accountDeletion";
 import {amenityNames} from "./amenities";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmailQuotas, clientIp, farewellQuotas, reserveEmail} from "./emailLimits";
-import {authEmail, AuthEmailType, emailButton, EmailLanguage, wrapInTemplate} from "./emailTemplate";
+import {authEmail, AuthEmailType, emailButton, EmailLanguage, greetingName, wrapInTemplate} from "./emailTemplate";
 import {replyAttachments, replyEmail, replyLanguage, replyText} from "./messageReply";
 import {lastActivity} from "./userActivity";
 import {warningEmail, warningPush, warningReason} from "./userWarning";
@@ -294,7 +294,7 @@ export const sendAuthEmail = onCall(
     let link: string;
     let name: string;
     try {
-      name = (await admin.auth().getUserByEmail(accountEmail)).displayName || "";
+      name = greetingName(type, await admin.auth().getUserByEmail(accountEmail));
       if (type === "verify") {
         link = await admin.auth().generateEmailVerificationLink(accountEmail);
       } else if (type === "reset") {

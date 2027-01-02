@@ -141,8 +141,7 @@ export function authEmail(
 ): {subject: string; html: string; text: string} {
   const content = AUTH_TEXTS[language][type];
   const hello = language === "pl" ? "Cześć" : "Hi";
-  // Nowy adres może należeć do kogoś innego, więc nie dostaje tekstu wpisanego przez właściciela konta.
-  const greeting = name && type !== "change" ? `${hello}, ${name}!` : `${hello}!`;
+  const greeting = name ? `${hello}, ${name}!` : `${hello}!`;
   const url = withLanguage(link, language);
   const html = wrapInTemplate(content.title, `
         <p>${escapeHtml(greeting)}</p>
@@ -154,6 +153,14 @@ export function authEmail(
     html,
     text: `${greeting}\n\n${content.intro}\n\n${content.button}: ${url}\n\n${content.ignore}\n`,
   };
+}
+
+/**
+ * Nazwa do powitania albo "". Niepotwierdzony lub nowy adres może należeć do kogoś innego,
+ * więc nie dostaje tekstu wpisanego przez właściciela konta.
+ */
+export function greetingName(type: AuthEmailType, user: {displayName?: string; emailVerified: boolean}): string {
+  return type !== "change" && user.emailVerified ? user.displayName || "" : "";
 }
 
 /** Najwyżej `max` wysyłek w ciągu ostatnich `minutes` minut. */
