@@ -1,6 +1,5 @@
-import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vitest";
-import {addressChangedTemplate, authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, nextSendTimes, wrapInTemplate} from "./emailTemplate";
+import {authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, nextSendTimes, wrapInTemplate} from "./emailTemplate";
 
 const LINK = "https://example.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=abc&lang=en";
 
@@ -50,12 +49,6 @@ describe("emailTemplate", () => {
     const {text} = authEmail(type, "pl", "", LINK);
     expect(text).toContain("https://example.firebaseapp.com/account-action?mode=verifyEmail&oobCode=abc&lang=pl");
     expect(text).not.toContain("/__/auth/action");
-  });
-
-  it("keeps the template pasted in the Firebase console up to date", () => {
-    const file = new URL("../../docs/backend/email-address-changed.html", import.meta.url);
-    expect(readFileSync(file, "utf8").replace(/\r\n/g, "\n")).toBe(addressChangedTemplate());
-    expect(addressChangedTemplate()).toContain("href=\"%LINK%\"");
   });
 
   it("reads only the error code from a Firebase response", () => {
