@@ -25,7 +25,7 @@ import {anonymizeUserContent} from "./accountDeletion";
 import {amenityNames} from "./amenities";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmailQuotas, clientIp, farewellQuotas, reserveEmail} from "./emailLimits";
-import {authEmail, AuthEmailType, emailButton, EmailLanguage, greetingName, wrapInTemplate} from "./emailTemplate";
+import {authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, wrapInTemplate} from "./emailTemplate";
 import {replyAttachments, replyEmail, replyLanguage, replyText} from "./messageReply";
 import {lastActivity} from "./userActivity";
 import {warningEmail, warningPush, warningReason} from "./userWarning";
@@ -305,7 +305,14 @@ export const sendAuthEmail = onCall(
     } catch (err) {
       const code = (err as {code?: string}).code;
       if (type === "reset" && code === "auth/user-not-found") return {sent: true};
-      console.error(`sendAuthEmail: ${type} link failed`, code);
+      const reason = authErrorReason(err);
+      console.error(`sendAuthEmail: ${type} link failed`, reason);
+      if (reason.startsWith("TOO_MANY")) {
+        // Firebase nie tworzy linków dla tego samego konta jeden po drugim. Przy resecie odpowiedź
+        // jest taka jak zawsze, bo inna zdradzałaby, że konto istnieje.
+        if (type === "reset") return {sent: true};
+        throw new HttpsError("resource-exhausted", "Link został wysłany przed chwilą. Spróbuj później.");
+      }
       throw new HttpsError("internal", "Nie udało się przygotować wiadomości.");
     }
 

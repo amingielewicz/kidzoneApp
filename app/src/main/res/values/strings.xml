@@ -46,7 +46,7 @@
     <string name="email_same_as_current">Nowy adres e-mail musi być inny niż aktualny</string>
     <string name="error_username_taken">Ta nazwa użytkownika jest już zajęta. Wybierz inną.</string>
     <string name="error_weak_password">Hasło nie spełnia wymagań bezpieczeństwa</string>
-    <string name="error_email_not_verified">Potwierdź swój adres e-mail. Sprawdź skrzynkę pocztową.</string>
+    <string name="error_email_not_verified">Potwierdź swój adres e-mail. Link jest w Twojej skrzynce, sprawdź też spam.</string>
     <string name="error_network">Błąd połączenia z serwerem. Spróbuj ponownie.</string>
     <string name="error_unknown">Wystąpił nieoczekiwany błąd. Spróbuj ponownie.</string>
     <string name="error_no_internet">Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.</string>
@@ -79,6 +79,7 @@
     <string name="password_reset_sent">Wysłaliśmy link do zresetowania hasła na %1$s. Jeśli logowałeś/aś się przez Google, użyj przycisku „Zaloguj się przez Google” poniżej.</string>
     <string name="verification_email_sent">Link weryfikacyjny wysłany ponownie. Sprawdź skrzynkę.</string>
     <string name="verification_email_error">Nie udało się wysłać linku weryfikacyjnego</string>
+    <string name="verification_email_too_soon">Link wysłaliśmy przed chwilą. Spróbuj ponownie za kilka minut.</string>
     <string name="resend_verification_cooldown">Wyślij ponownie za %1$ds</string>
     <string name="mandatory_tos_title">Zasady korzystania z kidZone</string>
     <string name="mandatory_tos_message">Przed przejściem do aplikacji prosimy o zapoznanie się i zaakceptowanie Regulaminu oraz Polityki prywatności.</string>
@@ -665,7 +666,7 @@
     <string name="send_link">Wyślij link</string>
     <string name="profile_update_failed">Nie udało się zapisać profilu</string>
     <string name="password_changed">Hasło zostało zmienione</string>
-    <string name="change_email_verification_sent">Link weryfikacyjny wysłany na: %1$s. Kliknij w niego, aby potwierdzić zmianę.</string>
+    <string name="change_email_verification_sent">Link wysłany na: %1$s. Kliknij go, a potem zaloguj się w aplikacji nowym adresem.</string>
     <string name="account_action_failed">Nie udało się wykonać akcji</string>
     <string name="delete_account_failed">Nie udało się usunąć konta</string>
     <string name="error_delete_account_google_unsupported">Usuwanie konta jest dostępne tylko dla logowania e-mail/hasło. W przypadku logowania przez Google, usuń konto w ustawieniach konta Google lub skontaktuj się z nami.</string>

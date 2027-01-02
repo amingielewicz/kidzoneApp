@@ -14,6 +14,12 @@ object PasswordPolicy {
     const val MIN_LENGTH = 8
 
     /**
+     * Tylko te znaki Firebase Auth uznaje za specjalne, więc np. `+` i `=` się nie liczą.
+     * Ta sama lista jest w `public/assets/password-rules.js`.
+     */
+    private const val SPECIAL_CHARACTERS = "^$*.[]{}()?\"!@#%&/\\,><':;|_~`-"
+
+    /**
      * Pojedyncza zasada walidacji hasła. Używana przez UI do pokazania
      * checklisty wymagań ze stanem spełnione/niespełnione.
      *
@@ -37,7 +43,7 @@ object PasswordPolicy {
         Rule(LabelKey.Lowercase) { pwd -> pwd.any { it.isLowerCase() } },
         Rule(LabelKey.Uppercase) { pwd -> pwd.any { it.isUpperCase() } },
         Rule(LabelKey.SpecialCharacter) { pwd ->
-            pwd.any { ch -> !ch.isLetterOrDigit() && !ch.isWhitespace() }
+            pwd.any { it in SPECIAL_CHARACTERS }
         }
     )
 

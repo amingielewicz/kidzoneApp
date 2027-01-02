@@ -61,6 +61,14 @@ class PasswordPolicyTest {
         }
 
         @Test
+        fun `characters that Firebase does not count as special are rejected`() {
+            assertTrue(PasswordPolicy.isValid("Abcdefg-"))
+            assertTrue(PasswordPolicy.isValid("Abcdefg`"))
+            assertFalse(PasswordPolicy.isValid("Abcdefg+"))
+            assertFalse(PasswordPolicy.isValid("Abcdefg="))
+        }
+
+        @Test
         fun `whitespace does not count as special character`() {
             assertFalse(PasswordPolicy.isValid("Abcdefg 1"))
         }

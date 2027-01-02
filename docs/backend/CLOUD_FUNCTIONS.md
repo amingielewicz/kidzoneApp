@@ -45,6 +45,8 @@ Funkcja musi być odporna na ponowne wykonanie i nie może nadpisywać danych wp
 - Pożegnanie po usunięciu konta (`onPrivateProfileDeleted`): raz na konto i 3 na dobę na adres.
 - Limity są w `functions/src/emailLimits.ts`. IP to ostatni wpis `X-Forwarded-For`, bo tylko ten dopisuje Google. Liczniki są w `email_limits` pod skrótem SHA-256, a `dailyCleanup` usuwa je po 24 godzinach.
 - Reset hasła nie zdradza, czy konto istnieje.
+- Link resetu prowadzi na stronę `/reset-password` (`public/reset-password.html`) w domenie `firebaseapp.com`, bo tylko na niej działa klucz API strony. Wymagania hasła są w trzech miejscach i muszą być takie same: `PasswordPolicy.kt`, `public/assets/password-rules.js` i zasady haseł w konsoli Firebase (Authentication → Settings → Password policy).
+- Firebase nie tworzy linków dla tego samego konta jeden po drugim (`TOO_MANY_ATTEMPTS_TRY_LATER`). Funkcja zwraca wtedy `resource-exhausted`, a przy resecie zwykłą odpowiedź.
 - Gdy funkcja zawiedzie, aplikacja (`AuthEmailSender`) i panel wysyłają standardowy e-mail Firebase. Nie robią tego po wyczerpaniu limitu.
 - Błędne hasła: aplikacja (`LoginAttemptLimiter`) dopuszcza 5 na 15 minut na adres, a próby z pominięciem aplikacji ogranicza Firebase Auth.
 - Poczta wychodzi z konta Gmail, które ma dzienny limit wysyłki.

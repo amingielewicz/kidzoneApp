@@ -17,6 +17,9 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
+- Nowe hasło z linku w e-mailu ustawia się na stronie kidZone z tymi samymi wymaganiami co w aplikacji.
+- Za znak specjalny w haśle nie są już uznawane m.in. „+” i „=”, bo nie uznaje ich Firebase.
+- Przy niepotwierdzonym adresie aplikacja podpowiada sprawdzenie spamu, a przy zbyt szybkiej ponownej wysyłce linku prosi o odczekanie kilku minut.
 - Mapa ma tryb nocny, gdy telefon jest w trybie ciemnym.
 - Ekrany startu, logowania, rejestracji i powitania mają ciemne tło w trybie ciemnym.
 - Aplikacja zbiera dane o używaniu i szybkości działania tylko za zgodą; decyzję można zmienić w Profilu. Pytanie pojawia się przy otwarciu aplikacji, najwcześniej dzień po akceptacji Regulaminu.
@@ -32,6 +35,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Po potwierdzeniu nowego adresu e-mail aplikacja przechodzi do logowania, zamiast pokazywać w Profilu brak uprawnień.
 - Zmiana adresu e-mail w Profilu działa; wcześniej zawsze kończyła się błędem „Nieprawidłowy e-mail lub hasło”.
 - Wzmocniono zabezpieczenia wysyłki e-maili przy zmianie adresu i usuwaniu konta.
 - Przy słabym zasięgu miejsca, opinie i zgłoszenia nie zapisują się po czasie mimo komunikatu o błędzie, a ponowna próba nie tworzy duplikatu i nie gubi zdjęć.

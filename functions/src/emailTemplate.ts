@@ -125,9 +125,18 @@ const AUTH_TEXTS: Record<EmailLanguage, Record<AuthEmailType, AuthEmailText>> = 
   },
 };
 
-/** Ustawia język strony, na którą prowadzi link z Firebase Auth. */
-function withLanguage(link: string, language: EmailLanguage): string {
-  const url = new URL(link);
+/**
+ * Ustawia język strony, na którą prowadzi link z Firebase Auth. Nowe hasło ustawia się na stronie
+ * kidZone (`public/reset-password.html`), bo strona Firebase nie pokazuje naszych wymagań.
+ * Domena zostaje z linku: klucz API strony działa tylko na niej.
+ */
+function pageLink(link: string, type: AuthEmailType, language: EmailLanguage): string {
+  let url = new URL(link);
+  const code = url.searchParams.get("oobCode");
+  if (type === "reset" && code) {
+    url = new URL("/reset-password", url.origin);
+    url.searchParams.set("oobCode", code);
+  }
   url.searchParams.set("lang", language);
   return url.toString();
 }
@@ -142,7 +151,7 @@ export function authEmail(
   const content = AUTH_TEXTS[language][type];
   const hello = language === "pl" ? "Cześć" : "Hi";
   const greeting = name ? `${hello}, ${name}!` : `${hello}!`;
-  const url = withLanguage(link, language);
+  const url = pageLink(link, type, language);
   const html = wrapInTemplate(content.title, `
         <p>${escapeHtml(greeting)}</p>
         <p>${content.intro}</p>
@@ -161,6 +170,12 @@ export function authEmail(
  */
 export function greetingName(type: AuthEmailType, user: {displayName?: string; emailVerified: boolean}): string {
   return type !== "change" && user.emailVerified ? user.displayName || "" : "";
+}
+
+/** Kod błędu Firebase Auth, np. `TOO_MANY_ATTEMPTS_TRY_LATER`; bez reszty odpowiedzi, bo może zawierać adres. */
+export function authErrorReason(err: unknown): string {
+  const {code, message} = (err ?? {}) as {code?: string; message?: string};
+  return message?.match(/\b[A-Z]+(?:_[A-Z]+)+\b/)?.[0] ?? code ?? "unknown";
 }
 
 /** Najwyżej `max` wysyłek w ciągu ostatnich `minutes` minut. */
