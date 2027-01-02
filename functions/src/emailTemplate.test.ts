@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, wrapInTemplate} from "./emailTemplate";
+import {authEmail, AuthEmailType, emailButton, EmailLanguage, greetingName, nextSendTimes, wrapInTemplate} from "./emailTemplate";
 
 const LINK = "https://example.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=abc&lang=en";
 
@@ -36,10 +36,13 @@ describe("emailTemplate", () => {
     expect(authEmail("verify", "pl", "", LINK).html).toContain("Cześć!");
   });
 
-  it("does not put the account name in the email to a new address", () => {
-    const {subject, html, text} = authEmail("change", "pl", "Podejrzany tekst", LINK);
-    expect(subject + html + text).not.toContain("Podejrzany tekst");
-    expect(text).toContain("Cześć!");
+  it("uses the account name only for a confirmed address", () => {
+    const user = {displayName: "Ala", emailVerified: true};
+    expect(greetingName("reset", user)).toBe("Ala");
+    expect(greetingName("change", user)).toBe("");
+    expect(greetingName("verify", {...user, emailVerified: false})).toBe("");
+    expect(greetingName("reset", {...user, emailVerified: false})).toBe("");
+    expect(greetingName("reset", {emailVerified: true})).toBe("");
   });
 
   it("limits sends within an hour", () => {
