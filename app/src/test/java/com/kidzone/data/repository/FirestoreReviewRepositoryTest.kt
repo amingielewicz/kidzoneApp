@@ -61,7 +61,7 @@ class FirestoreReviewRepositoryTest {
         every { firestore.collection(FirestoreCollections.REVIEWS) } returns reviewsCollection
         every { firestore.collection(FirestoreCollections.REVIEW_REPORTS) } returns reviewReportsCollection
 
-        repository = FirestoreReviewRepository(firestore, reviewDao)
+        repository = FirestoreReviewRepository(firestore, reviewDao, mockk(relaxed = true))
     }
 
     // =========================================================================

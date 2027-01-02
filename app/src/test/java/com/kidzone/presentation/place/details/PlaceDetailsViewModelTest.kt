@@ -3,6 +3,7 @@ package com.kidzone.presentation.place.details
 import androidx.lifecycle.SavedStateHandle
 import com.kidzone.R
 import com.kidzone.analytics.AnalyticsHelper
+import com.kidzone.analytics.PlaceReportReason
 import com.kidzone.domain.model.Review
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.PlaceRepository
@@ -17,6 +18,7 @@ import com.kidzone.testutil.TestFixtures
 import com.kidzone.utils.OpResult
 import com.kidzone.utils.PhotoHasher
 import com.kidzone.utils.PhotoUploader
+import com.kidzone.utils.RepositoryException
 import com.kidzone.utils.UiText
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -210,6 +212,50 @@ class PlaceDetailsViewModelTest {
 
             val error = viewModel.uiState.value.placePhotoError as UiText.StringResource
             assertEquals(R.string.error_review_photo_skipped, error.resId)
+        }
+
+        @Test
+        fun `review saved without a photo over the daily limit explains why`() = runTest {
+            every { authRepository.currentUser } returns MutableStateFlow(TestFixtures.user(id = "reviewer"))
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
+            coEvery { imageCompressor.compressToWebp(any()) } returns byteArrayOf(1)
+            every { photoHasher.computeHash(any()) } returns "hash"
+            coEvery { photoUploader.uploadReviewPhoto(any(), any(), any()) } throws
+                RepositoryException.DailyLimitReached(R.string.error_daily_limit)
+            coEvery { reviewRepository.addReview(any()) } answers { OpResult.success(firstArg()) }
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            viewModel.submitReview(rating = 4, comment = "ok", photoUris = listOf(mockk()))
+            advanceUntilIdle()
+
+            val error = viewModel.uiState.value.placePhotoError as UiText.StringResource
+            assertEquals(R.string.error_review_photo_limit, error.resId)
+        }
+
+        @Test
+        fun `thanks for a report only after the server accepted it`() = runTest {
+            every { authRepository.currentUser } returns MutableStateFlow(TestFixtures.user(id = "reporter"))
+            coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
+            coEvery { placeRepository.reportPlace(any(), any(), any(), any()) } returnsMany listOf(
+                OpResult.failure(RepositoryException.DailyLimitReached(R.string.error_daily_limit)),
+                OpResult.success(Unit)
+            )
+            viewModel = createViewModel()
+            backgroundScope.launch { viewModel.currentUser.collect {} }
+            advanceUntilIdle()
+
+            fun message() = (viewModel.uiState.value.submissionMessage as UiText.StringResource).resId
+            viewModel.reportPlace(PlaceReportReason.OTHER)
+            advanceUntilIdle()
+            assertEquals(R.string.error_daily_limit, message())
+            assertEquals(false, viewModel.uiState.value.isPlaceReported)
+
+            viewModel.reportPlace(PlaceReportReason.OTHER)
+            advanceUntilIdle()
+            assertEquals(R.string.thank_you_report, message())
+            viewModel.consumeSubmissionMessage()
+            assertEquals(null, viewModel.uiState.value.submissionMessage)
         }
 
         @Test

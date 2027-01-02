@@ -24,7 +24,10 @@ import {
 import {anonymizeUserContent} from "./accountDeletion";
 import {amenityNames} from "./amenities";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
-import {authEmailQuotas, clientIp, farewellQuotas, reserveEmail} from "./emailLimits";
+import {
+  ADMIN_EMAIL_QUOTAS, ADMIN_EMAILS_PER_DAY, ADMIN_LIMIT_NOTICE_QUOTAS, authEmailQuotas, clientIp, contactQuotas, farewellQuotas,
+  reserveEmail,
+} from "./emailLimits";
 import {authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, wrapInTemplate} from "./emailTemplate";
 import {replyAttachments, replyEmail, replyLanguage, replyText} from "./messageReply";
 import {lastActivity} from "./userActivity";
@@ -141,6 +144,38 @@ const adminEmail = defineSecret("ADMIN_EMAIL");
 
 // --- Helpers ---
 
+/**
+ * Powiadomienie do administratora. Po wyczerpaniu dziennego limitu wysyła o tym jeden e-mail, a kolejne
+ * powiadomienia pomija; zgłoszenia i wiadomości są dalej w panelu. `false` = pominięte.
+ */
+async function sendAdminEmail(subject: string, html: string): Promise<boolean> {
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
+  });
+  const send = (title: string, body: string) => transporter.sendMail({
+    from: `kidZone <${gmailEmail.value()}>`,
+    to: adminEmail.value(),
+    subject: title,
+    html: body,
+  });
+
+  if (await reserveEmail(db, ADMIN_EMAIL_QUOTAS)) {
+    await send(subject, html);
+    return true;
+  }
+  console.warn("Admin email skipped: daily limit reached");
+  if (await reserveEmail(db, ADMIN_LIMIT_NOTICE_QUOTAS)) {
+    await send("[kidZone] Osiągnięto dzienny limit powiadomień", wrapInTemplate("Osiągnięto dzienny limit powiadomień", `
+      <p>W ciągu ostatnich 24 godzin wysłaliśmy do Ciebie ${ADMIN_EMAILS_PER_DAY} powiadomień, czyli tyle, ile wynosi limit.</p>
+      <p>Kolejne nie przyjdą e-mailem, dopóki limit się nie zwolni. Nowe zgłoszenia, propozycje zmian i wiadomości
+        sprawdzaj w panelu.</p>
+      ${emailButton("https://kidzone-admin-panel.web.app/", "Otwórz panel admina")}
+    `));
+  }
+  return false;
+}
+
 /** Przycisk do panelu i mały link do Firebase Console w e-mailach do administratora. */
 function adminButtons(firestoreUrl: string, panelUrl = "https://kidzone-admin-panel.web.app/"): string {
   return emailButton(panelUrl, "Otwórz panel admina") +
@@ -191,7 +226,7 @@ async function getReviewInfo(reviewId: string): Promise<ReviewInfo> {
  * ⚡ Wyzwalacz (Trigger): Callable Function (onCall).
  * 📥 Wejście: { subject: string, message: string }.
  * ✅ Efekty uboczne: Zapis do kolekcji `contact_messages` (wyzwala onContactMessage).
- * 🛡️ Bezpieczeństwo: Wymaga uwierzytelnienia. Walidacja długości tekstu.
+ * 🛡️ Bezpieczeństwo: Wymaga uwierzytelnienia. Walidacja długości tekstu. Dzienny limit na konto (bez administratorów).
  */
 export const submitContactMessage = onCall(
   async (request) => {
@@ -212,6 +247,9 @@ export const submitContactMessage = onCall(
     }
 
     const authToken = (request.auth?.token || {}) as Record<string, unknown>;
+    if (authToken.admin !== true && !await reserveEmail(db, contactQuotas(uid))) {
+      throw new HttpsError("resource-exhausted", "Osiągnięto dzienny limit wiadomości.");
+    }
     const docRef = await db.collection("contact_messages").add({
       reporterId: uid,
       reporterName: String(authToken.name || ""),
@@ -339,23 +377,13 @@ export const onContactMessage = onDocumentCreated(
     `);
 
     try {
-      const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-      });
-
-      await transporter.sendMail({
-        from: `kidZone <${gmailEmail.value()}>`,
-        to: adminEmail.value(),
-        subject: `[kidZone] Kontakt: ${subject}`,
-        html,
-      });
+      const sent = await sendAdminEmail(`[kidZone] Kontakt: ${subject}`, html);
 
       await event.data?.ref.update({
-        emailStatus: "sent",
-        emailedAtMillis: Date.now(),
+        emailStatus: sent ? "sent" : "skipped",
+        ...(sent && {emailedAtMillis: Date.now()}),
       });
-      console.log(`Contact email sent for ${messageId}`);
+      if (sent) console.log(`Contact email sent for ${messageId}`);
     } catch (err) {
       await event.data?.ref.update({
         emailStatus: "failed",
@@ -415,19 +443,9 @@ export const onPlaceReport = onDocumentCreated(
       ${adminButtons(firestoreUrl)}
     `);
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-    });
-
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: adminEmail.value(),
-      subject: `[kidZone] Zgłoszenie: ${placeInfo}`,
-      html,
-    });
-
-    console.log(`Email sent for report ${event.params.reportId}`);
+    if (await sendAdminEmail(`[kidZone] Zgłoszenie: ${placeInfo}`, html)) {
+      console.log(`Email sent for report ${event.params.reportId}`);
+    }
   }
 );
 
@@ -491,19 +509,9 @@ export const onPlaceChangeRequest = onDocumentCreated(
       ${adminButtons(firestoreUrl)}
     `);
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-    });
-
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: adminEmail.value(),
-      subject: `[kidZone] ${typeLabel}: ${placeInfo}`,
-      html,
-    });
-
-    console.log(`Email sent for change request ${event.params.requestId}`);
+    if (await sendAdminEmail(`[kidZone] ${typeLabel}: ${placeInfo}`, html)) {
+      console.log(`Email sent for change request ${event.params.requestId}`);
+    }
   }
 );
 
@@ -566,11 +574,6 @@ export const onUserCreated = onDocumentCreated(
     const userEmail = data.email || (await getUserContact(event.params.userId)).email;
     if (!userEmail) return;
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-    });
-
     // Powiadomienie do admina
     const adminHtml = wrapInTemplate("Nowa rejestracja", `
       <table>
@@ -579,14 +582,9 @@ export const onUserCreated = onDocumentCreated(
       </table>
     `);
 
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: adminEmail.value(),
-      subject: `[kidZone] Nowy użytkownik: ${userName}`,
-      html: adminHtml,
-    });
-
-    console.log(`Registration email sent for ${event.params.userId}`);
+    if (await sendAdminEmail(`[kidZone] Nowy użytkownik: ${userName}`, adminHtml)) {
+      console.log(`Registration email sent for ${event.params.userId}`);
+    }
   }
 );
 
@@ -635,19 +633,9 @@ export const onReviewReport = onDocumentCreated(
       ${adminButtons(firestoreUrl)}
     `);
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-    });
-
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: adminEmail.value(),
-      subject: `[kidZone] Zgłoszenie opinii: ${reviewInfo.authorName} @ ${placeInfo}`,
-      html,
-    });
-
-    console.log(`Email sent for review report ${event.params.reportId}`);
+    if (await sendAdminEmail(`[kidZone] Zgłoszenie opinii: ${reviewInfo.authorName} @ ${placeInfo}`, html)) {
+      console.log(`Email sent for review report ${event.params.reportId}`);
+    }
   }
 );
 
@@ -693,19 +681,9 @@ export const onPhotoReport = onDocumentCreated(
       ${adminButtons(firestoreUrl, panelUrl)}
     `);
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-    });
-
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: adminEmail.value(),
-      subject: "[kidZone] Zgłoszenie zdjęcia",
-      html,
-    });
-
-    console.log(`Email sent for photo report ${reportId}`);
+    if (await sendAdminEmail("[kidZone] Zgłoszenie zdjęcia", html)) {
+      console.log(`Email sent for photo report ${reportId}`);
+    }
   }
 );
 
@@ -739,19 +717,9 @@ export const onUserReport = onDocumentCreated(
       ${adminButtons(firestoreUrl, "https://kidzone-admin-panel.web.app/reports?tab=3")}
     `);
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-    });
-
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: adminEmail.value(),
-      subject: "[kidZone] Zgłoszenie użytkownika",
-      html,
-    });
-
-    console.log(`Email sent for user report ${reportId}`);
+    if (await sendAdminEmail("[kidZone] Zgłoszenie użytkownika", html)) {
+      console.log(`Email sent for user report ${reportId}`);
+    }
   }
 );
 
@@ -771,11 +739,6 @@ export const onUserDeleted = onDocumentDeleted(
     const userName = data.name || "Użytkownik";
     const userEmail = data.email;
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {user: gmailEmail.value(), pass: gmailPassword.value()},
-    });
-
     // Powiadomienie do admina
     const adminHtml = wrapInTemplate("Użytkownik usunął konto", `
       <table>
@@ -784,14 +747,9 @@ export const onUserDeleted = onDocumentDeleted(
       </table>
     `);
 
-    await transporter.sendMail({
-      from: `kidZone <${gmailEmail.value()}>`,
-      to: adminEmail.value(),
-      subject: `[kidZone] Konto usunięte: ${userName}`,
-      html: adminHtml,
-    });
-
-    console.log(`Account deletion email sent for ${event.params.userId}`);
+    if (await sendAdminEmail(`[kidZone] Konto usunięte: ${userName}`, adminHtml)) {
+      console.log(`Account deletion email sent for ${event.params.userId}`);
+    }
   }
 );
 
@@ -2343,66 +2301,6 @@ export const adminUserActivity = onRequest({cors: true}, async (req, res) => {
   }
 });
 
-// --- HTTP Endpoint: Rate limit check ---
-export const checkRateLimit = onRequest(
-  {cors: true},
-  async (req, res) => {
-    const authHeader = req.headers.authorization || "";
-    if (!authHeader.startsWith("Bearer ")) {
-      res.status(401).json({allowed: false, reason: "Unauthorized"});
-      return;
-    }
-    const idToken = authHeader.split("Bearer ")[1];
-
-    try {
-      const decoded = await admin.auth().verifyIdToken(idToken);
-      const uid = decoded.uid;
-      const action = req.query.action as string;
-
-      if (!action) {
-        res.status(400).json({allowed: false, reason: "Missing action parameter"});
-        return;
-      }
-
-      const limits: Record<string, {maxPerHour: number; collection: string; userField: string}> = {
-        addPlace: {maxPerHour: 10, collection: "places", userField: "ownerUserId"},
-        addReview: {maxPerHour: 20, collection: "reviews", userField: "userId"},
-        reportPlace: {maxPerHour: 10, collection: "place_reports", userField: "reporterId"},
-        reportReview: {maxPerHour: 10, collection: "review_reports", userField: "reporterId"},
-        reportPhoto: {maxPerHour: 10, collection: "photo_reports", userField: "reporterId"},
-        reportUser: {maxPerHour: 10, collection: "user_reports", userField: "reporterId"},
-      };
-
-      const config = limits[action];
-      if (!config) {
-        res.status(200).json({allowed: true});
-        return;
-      }
-
-      const oneHourAgo = Date.now() - 60 * 60 * 1000;
-      const recentDocs = await db.collection(config.collection)
-        .where(config.userField, "==", uid)
-        .where("createdAtMillis", ">", oneHourAgo)
-        .limit(config.maxPerHour + 1)
-        .get();
-
-      if (recentDocs.size >= config.maxPerHour) {
-        res.status(429).json({
-          allowed: false,
-          reason: `Przekroczono limit ${config.maxPerHour} akcji na godzinę.`,
-          retryAfterMinutes: 60,
-        });
-      } else {
-        res.status(200).json({allowed: true, remaining: config.maxPerHour - recentDocs.size});
-      }
-    } catch (err) {
-      console.error("checkRateLimit error:", err);
-      res.status(200).json({allowed: true}); // fail-open
-    }
-  }
-);
-
-
 // =============================================================================
 // FB2 — Daily Cleanup Scheduler
 // =============================================================================
@@ -2416,7 +2314,7 @@ export const checkRateLimit = onRequest(
  * - Usuwanie wygasłych blokad użytkowników (bans).
  * - Usuwanie osieroconych zdjęć z Firebase Storage.
  * - Czyszczenie starych, odrzuconych raportów (>90 dni).
- * - Czyszczenie liczników e-maili logowania (>24 h).
+ * - Czyszczenie liczników e-maili i dziennych limitów (>24 h).
  *
  * ✅ Gwarancje: Idempotentność (bezpieczne do wielokrotnego uruchomienia).
  */
@@ -2546,6 +2444,19 @@ export const dailyCleanup = onSchedule(
       await batch.commit();
     } catch (err) {
       console.error("dailyCleanup: email limits error:", err);
+    }
+
+    // ─── 5. Liczniki dziennych limitów (>24 h) ─────────────────
+    try {
+      const staleCounters = await db.collection("daily_limits")
+        .where("windowStartAt", "<", new Date(Date.now() - 24 * 60 * 60 * 1000))
+        .limit(500)
+        .get();
+      const batch = db.batch();
+      staleCounters.docs.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    } catch (err) {
+      console.error("dailyCleanup: daily limits error:", err);
     }
 
     console.log("dailyCleanup: completed", results);

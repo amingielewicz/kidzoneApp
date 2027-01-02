@@ -33,6 +33,10 @@ Użytkownik nie może samodzielnie ustawić między innymi:
 - liczników moderacyjnych,
 - danych innego użytkownika.
 
+## Dzienne limity
+
+Nowe miejsca, opinie, zgłoszenia i propozycje zmian przechodzą tylko razem z licznikiem `daily_limits/{uid}_{rodzaj}` podbitym w tym samym zapisie. Administratorzy są z tego zwolnieni. Liczby i działanie: `docs/abuse-rate-limiting.md`. Wiadomości kontaktowych klient nie zapisuje wcale, robi to funkcja.
+
 ## Miejsca
 
 - publiczny odczyt tylko dla dozwolonych statusów,

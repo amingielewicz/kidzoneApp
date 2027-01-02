@@ -17,6 +17,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
+- Dzienne limity na konto: 10 miejsc, 30 opinii, 20 zgłoszeń, 20 propozycji zmian, 60 zdjęć, 10 zmian avatara i 5 wiadomości. Nie dotyczą administratorów.
 - Linki z e-maili o koncie (potwierdzenie adresu, zmiana adresu, nowe hasło) otwierają stronę kidZone po polsku lub angielsku; nowe hasło ma tam te same wymagania co w aplikacji.
 - Za znak specjalny w haśle nie są już uznawane m.in. „+” i „=”, bo nie uznaje ich Firebase.
 - Przy niepotwierdzonym adresie aplikacja podpowiada sprawdzenie spamu, a przy zbyt szybkiej ponownej wysyłce linku prosi o odczekanie kilku minut.
@@ -35,6 +36,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Podziękowanie za zgłoszenie lub propozycję zmiany pojawia się dopiero po przyjęciu przez serwer; przy niepowodzeniu widać przyczynę.
 - Powiadomienia e-mail trafiają na aktualny adres od razu po jego zmianie lub przywróceniu, a nie dopiero po ponownym zalogowaniu.
 - Po potwierdzeniu nowego adresu e-mail aplikacja przechodzi do logowania, zamiast pokazywać w Profilu brak uprawnień.
 - Zmiana adresu e-mail w Profilu działa; wcześniej zawsze kończyła się błędem „Nieprawidłowy e-mail lub hasło”.

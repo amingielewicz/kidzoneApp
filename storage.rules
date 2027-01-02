@@ -38,15 +38,28 @@ service firebase.storage {
       return name.size() >= 10 && name.size() <= 128;
     }
 
+    // Aplikacja najpierw wpisuje ścieżkę pliku do dziennego licznika konta, a dopiero potem go wysyła.
+    // Limitów pilnuje `daily_limits` w firestore.rules.
+    function isWithinDailyLimit(kind, path) {
+      return isAdmin()
+        || isReserved(firestore.get(/databases/(default)/documents/daily_limits/$(request.auth.uid + '_' + kind)).data, path);
+    }
+
+    function isReserved(counter, path) {
+      return counter.lastPath == path
+        && request.time < counter.lastAt + duration.value(5, 'm');
+    }
+
     // Zdjęcia miejsc.
     // Nowy format właścicielski:
     // places/{ownerUserId}/{placeId}/photos/{fileName}
     match /places/{ownerUserId}/{placeId}/photos/{fileName} {
       allow read: if true;
 
-      allow create, update: if isOwner(ownerUserId)
+      allow create: if isOwner(ownerUserId)
         && isImageUnder(10 * 1024 * 1024)
-        && isValidFileName(fileName);
+        && isValidFileName(fileName)
+        && isWithinDailyLimit('photos', 'places/' + ownerUserId + '/' + placeId + '/photos/' + fileName);
 
       allow delete: if isOwner(ownerUserId) || isAdmin();
     }
@@ -64,9 +77,10 @@ service firebase.storage {
     match /reviews/{ownerUserId}/{reviewId}/photos/{fileName} {
       allow read: if true;
 
-      allow create, update: if isOwner(ownerUserId)
+      allow create: if isOwner(ownerUserId)
         && isImageUnder(10 * 1024 * 1024)
-        && isValidFileName(fileName);
+        && isValidFileName(fileName)
+        && isWithinDailyLimit('photos', 'reviews/' + ownerUserId + '/' + reviewId + '/photos/' + fileName);
 
       allow delete: if isOwner(ownerUserId) || isAdmin();
     }
@@ -84,7 +98,8 @@ service firebase.storage {
 
       allow create, update: if isOwner(userId)
         && isImageUnder(5 * 1024 * 1024)
-        && isValidFileName(fileName);
+        && isValidFileName(fileName)
+        && isWithinDailyLimit('avatars', 'avatars/' + userId + '/' + fileName);
 
       allow delete: if isOwner(userId) || isAdmin();
     }

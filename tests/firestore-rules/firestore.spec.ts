@@ -6,6 +6,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { createCounted } from './dailyCounter.js';
 import { describe, it, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 const PROJECT_ID = 'kidzone-rules-test-spec';
@@ -84,7 +85,7 @@ describe('Mandatory TOS Flow', () => {
     });
     const db = authedDb('user1');
     await assertSucceeds(
-      db.doc('places/p1').set({
+      createCounted(db, 'user1', 'places', 'places/p1', {
         name: 'Place 1',
         ownerUserId: 'user1',
         averageRating: 0,

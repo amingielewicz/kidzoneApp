@@ -4,6 +4,7 @@ package com.kidzone.presentation.profile
 
 import android.net.Uri
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kidzone.R
@@ -413,11 +414,15 @@ class ProfileViewModel @Inject constructor(
                         ) 
                     } 
                 }
-                .onFailure { 
+                .onFailure { error ->
+                    val isLimitReached = (error as? FirebaseFunctionsException)?.code ==
+                        FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED
                     _uiState.update { state ->
                         state.copy(
-                            isAccountActionInProgress = false, 
-                            accountActionError = UiText.StringResource(R.string.contact_support_send_failed)
+                            isAccountActionInProgress = false,
+                            accountActionError = UiText.StringResource(
+                                if (isLimitReached) R.string.error_daily_limit else R.string.contact_support_send_failed
+                            )
                         ) 
                     } 
                 }

@@ -53,6 +53,8 @@ Funkcja musi być odporna na ponowne wykonanie i nie może nadpisywać danych wp
 - Błędne hasła: aplikacja (`LoginAttemptLimiter`) dopuszcza 5 na 15 minut na adres, a próby z pominięciem aplikacji ogranicza Firebase Auth.
 - Poczta wychodzi z konta Gmail, które ma dzienny limit wysyłki.
 
+Powiadomienia do administratora (zgłoszenia, propozycje zmian, wiadomości, nowe i usunięte konta) wysyła `sendAdminEmail`: najwyżej 50 w ciągu 24 godzin. Po wyczerpaniu limitu przychodzi jeden e-mail z tą informacją, a kolejne zgłoszenia i wiadomości są tylko w panelu.
+
 Pozostałe e-maile do użytkowników idą na adres z Firebase Auth (`userContact.ts`). Kopia w `private/profile` odświeża się dopiero przy logowaniu, więc służy tylko jako zapas.
 
 ### User deleted

@@ -2,13 +2,13 @@
 
 Powiązane issue: #281
 
-Ostatnia aktualizacja: 2026-07-13
+Ostatnia aktualizacja: 2027-01-02
 
 ## Cel
 
 Strategia ograniczania spamu, automatyzacji, nadużyć i niekontrolowanych kosztów w kidZone.
 
-Firestore Rules i Storage Rules chronią integralność danych, ale nie zastępują rate limitingu, detekcji anomalii ani moderacji.
+Firestore Rules i Storage Rules chronią integralność danych, i pilnują dziennych limitów, ale nie zastępują detekcji anomalii ani moderacji.
 
 ## Obszary ryzyka
 
@@ -21,22 +21,34 @@ Firestore Rules i Storage Rules chronią integralność danych, ale nie zastępu
 - nadużycia deep linków i powiadomień,
 - kosztowne zapytania mapy, listy i rankingu.
 
-## Limity startowe
+## Dzienne limity
 
-Wartości są punktem wyjścia i wymagają walidacji po testach beta.
+Na konto, na 24 godziny od pierwszej rzeczy danego rodzaju. Nie obowiązują administratorów (claim `admin`).
 
-| Obszar | Limit startowy | Główna egzekucja |
+| Co | Limit | Gdzie pilnowane |
 | --- | ---: | --- |
-| nowe miejsca | 10 dziennie | backend / Cloud Functions |
-| opinie | 30 dziennie | backend / Cloud Functions |
-| zgłoszenia | 50 dziennie | backend / Cloud Functions |
-| propozycje zmian | 30 dziennie | backend / Cloud Functions |
-| zdjęcia miejsc i opinii | 40 dziennie | backend + Storage Rules |
-| zmiana avatara | 10 dziennie | backend + Storage Rules |
-| zdjęcie miejsca/opinii | poniżej 10 MB | Storage Rules |
-| avatar | poniżej 5 MB | Storage Rules |
+| nowe miejsca | 10 | Firestore Rules |
+| opinie | 30 | Firestore Rules |
+| zgłoszenia miejsc, opinii, zdjęć i użytkowników razem | 20 | Firestore Rules |
+| propozycje zmian | 20 | Firestore Rules |
+| zdjęcia miejsc i opinii razem | 60 | Storage Rules z licznikiem w Firestore |
+| zmiany avatara | 10 | Storage Rules z licznikiem w Firestore |
+| wiadomości z formularza | 5 | funkcja `submitContactMessage` |
+| powiadomienia e-mail do administratora | 50 łącznie | `sendAdminEmail` w funkcjach |
 
-Limity mogą być ostrzejsze dla nowych kont, niezweryfikowanych klientów lub wykrytych anomalii, ale nie powinny blokować normalnego użycia bez czytelnego komunikatu.
+Rozmiar zdjęcia miejsca i opinii: poniżej 10 MB, avatara: poniżej 5 MB (Storage Rules).
+
+Jak to działa:
+
+- Licznik to dokument `daily_limits/{uid}_{rodzaj}`. Aplikacja (`DailyLimits.kt`) podbija go w tej samej transakcji, w której dodaje dokument, i wpisuje w nim ścieżkę tego dokumentu. Reguły sprawdzają jedno i drugie, więc nowy dokument bez licznika nie przejdzie.
+- Przed wysłaniem zdjęcia aplikacja wpisuje do licznika ścieżkę pliku. Storage przyjmuje tylko ten plik i tylko przez 5 minut.
+- Po przekroczeniu limitu użytkownik widzi „Osiągnięto dzienny limit. Spróbuj ponownie jutro.”
+- `dailyCleanup` usuwa liczniki starsze niż 24 godziny.
+- Liczby są w `firestore.rules` i `DailyLimits.kt`; zgodności pilnuje `DailyLimitsTest`. Podniesienie limitu wymaga najpierw wdrożenia reguł, a obniżenie najpierw nowej aplikacji.
+- Koszt dodania: jeden dodatkowy zapis i około dwa odczyty.
+- Storage Rules czytają Firestore, więc konto usługi Storage potrzebuje roli `Firebase Rules Firestore Service Agent` (Firebase CLI pyta o nią przy wdrożeniu reguł).
+
+Limity są na konto, więc nie chronią przed zakładaniem wielu kont. Do tego służy App Check.
 
 ## Co egzekwują Rules
 
@@ -61,7 +73,6 @@ Storage Rules:
 
 ## Czego Rules nie rozwiązują
 
-- limitów dziennych i godzinowych,
 - reputacji konta,
 - wykrywania botów,
 - deduplikacji rozproszonych eventów,
@@ -152,8 +163,7 @@ firebase emulators:exec --only firestore,storage "npm --prefix tests/firestore-r
 
 ## Otwarte decyzje
 
-- sposób przechowywania liczników rate limit,
-- limity dla nowych i zaufanych kont,
+- osobne limity dla nowych i zaufanych kont,
 - model reputacji,
 - moderacja zdjęć,
 - panel anomalii dla administratora,
@@ -161,7 +171,7 @@ firebase emulators:exec --only firestore,storage "npm --prefix tests/firestore-r
 
 ## Checklista
 
-- [ ] limity są egzekwowane po stronie zaufanej,
+- [x] limity są egzekwowane po stronie zaufanej,
 - [ ] Rules chronią ownership i pola,
 - [ ] retry jest idempotentne,
 - [ ] App Check ma kontrolowany rollout,

@@ -42,14 +42,12 @@ fun Throwable.toPlacesErrorMessage(fallback: UiText): UiText {
 
 fun Throwable.toUploadErrorMessage(fallback: UiText = UiText.StringResource(R.string.error_upload_failed)): UiText {
     val storageError = findCause<StorageException>()
-    if (storageError != null) {
-        return storageError.toStorageMessage(fallback)
-    }
 
-    return if (hasCause<IOException>()) {
-        UiText.StringResource(R.string.error_no_internet)
-    } else {
-        fallback
+    return when {
+        this is RepositoryException -> UiText.StringResource(messageRes)
+        storageError != null -> storageError.toStorageMessage(fallback)
+        hasCause<IOException>() -> UiText.StringResource(R.string.error_no_internet)
+        else -> fallback
     }
 }
 

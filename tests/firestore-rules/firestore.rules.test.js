@@ -7,6 +7,7 @@ import {
 import { setLogLevel } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createCounted, nextCounter } from './dailyCounter.js';
 
 let testEnv;
 
@@ -167,7 +168,7 @@ describe('places rules', () => {
     });
 
     await assertSucceeds(
-      db.doc('places/place-1').set({
+      createCounted(db, OWNER_UID, 'places', 'places/place-1', {
         name: 'Playground',
         ownerUserId: OWNER_UID,
         averageRating: 0,
@@ -214,7 +215,7 @@ describe('place reports and change requests rules', () => {
     'accepts place report reason %s sent by the app',
     async (reason) => {
       const db = authedDb(OWNER_UID);
-      await assertSucceeds(db.doc('place_reports/r1').set(report(reason)));
+      await assertSucceeds(createCounted(db, OWNER_UID, 'reports', 'place_reports/r1', report(reason)));
     }
   );
 
@@ -226,17 +227,13 @@ describe('place reports and change requests rules', () => {
   it('accepts EDIT and LOCATION change requests', async () => {
     const db = authedDb(OWNER_UID);
     await assertSucceeds(
-      db.doc('place_change_requests/c1').set(changeRequest('EDIT', { name: 'New' }))
+      createCounted(db, OWNER_UID, 'changes', 'place_change_requests/c1', changeRequest('EDIT', { name: 'New' }))
     );
     await assertSucceeds(
-      db
-        .doc('place_change_requests/c2')
-        .set(changeRequest('LOCATION', { latitude: 52.2, longitude: 21, address: 'Warszawa' }))
+      createCounted(db, OWNER_UID, 'changes', 'place_change_requests/c2', changeRequest('LOCATION', { latitude: 52.2, longitude: 21, address: 'Warszawa' }))
     );
     await assertSucceeds(
-      db
-        .doc('place_change_requests/c3')
-        .set(changeRequest('LOCATION', { latitude: 52.2, longitude: 21 }))
+      createCounted(db, OWNER_UID, 'changes', 'place_change_requests/c3', changeRequest('LOCATION', { latitude: 52.2, longitude: 21 }))
     );
   });
 
@@ -279,7 +276,7 @@ describe('user reports rules', () => {
   it('allows a signed-in user to report another user', async () => {
     const db = authedDb(OWNER_UID);
     for (const reason of ['HARASSMENT', 'SPAM', 'IMPERSONATION', 'INAPPROPRIATE_PROFILE', 'OTHER']) {
-      await assertSucceeds(db.doc(`user_reports/${reason}`).set(report({ reason })));
+      await assertSucceeds(createCounted(db, OWNER_UID, 'reports', `user_reports/${reason}`, report({ reason })));
     }
   });
 
@@ -333,7 +330,7 @@ describe('reviews rules', () => {
     });
 
     await assertSucceeds(
-      db.doc('reviews/review-1').set({
+      createCounted(db, OWNER_UID, 'reviews', 'reviews/review-1', {
         userId: OWNER_UID,
         placeId: 'place-1',
         rating: 5,
@@ -538,5 +535,89 @@ describe('photos on legacy places', () => {
 
   it('does not let another user remove a photo', async () => {
     await assertFails(authedDb(OTHER_UID).doc('places/p1').update({ photoUrls: [] }));
+  });
+});
+
+describe('daily limits', () => {
+  const place = {
+    name: 'Park',
+    ownerUserId: OWNER_UID,
+    averageRating: 0,
+    reviewsCount: 0,
+    photoUrls: [],
+    photoHashes: {},
+  };
+  const counterPath = `daily_limits/${OWNER_UID}_places`;
+  const hoursAgo = (hours) => new Date(Date.now() - hours * 60 * 60 * 1000);
+  const usedUp = (windowStartAt) => ({ kind: 'places', count: 10, windowStartAt, lastAt: windowStartAt, lastPath: 'places/old' });
+
+  beforeEach(async () => {
+    await seed(`users/${OWNER_UID}`, { role: 'user', tosAcceptedAtMillis: TEST_TS });
+  });
+
+  it('stops the eleventh place of the day', async () => {
+    const db = authedDb(OWNER_UID);
+    for (let i = 1; i <= 10; i++) await assertSucceeds(createCounted(db, OWNER_UID, 'places', `places/p${i}`, place));
+    await assertFails(createCounted(db, OWNER_UID, 'places', 'places/p11', place));
+    await assertSucceeds(createCounted(db, OWNER_UID, 'reports', 'place_reports/r1', {
+      placeId: 'p1', reporterId: OWNER_UID, reason: 'OTHER', comment: '', status: 'pending', createdAtMillis: TEST_TS,
+    }));
+  });
+
+  it('starts again after 24 hours, not earlier', async () => {
+    const db = authedDb(OWNER_UID);
+    const fresh = async () => {
+      const { ref, data } = await nextCounter(authedDb(OTHER_UID), OTHER_UID, 'places', 'places/new');
+      const batch = db.batch();
+      batch.set(db.doc(counterPath), data);
+      batch.set(db.doc('places/new'), place);
+      expect(ref.id).toBe(`${OTHER_UID}_places`);
+      return batch.commit();
+    };
+    await seed(counterPath, usedUp(hoursAgo(23)));
+    await assertFails(fresh());
+    await seed(counterPath, usedUp(hoursAgo(25)));
+    await assertSucceeds(fresh());
+  });
+
+  it('does not accept a new document without its own count', async () => {
+    const db = authedDb(OWNER_UID);
+    await assertFails(db.doc('places/p1').set(place));
+
+    await assertSucceeds(createCounted(db, OWNER_UID, 'places', 'places/p1', place));
+    await assertSucceeds(db.doc('places/p1').delete());
+    await assertFails(db.doc('places/p1').set(place));
+
+    const { ref, data } = await nextCounter(db, OWNER_UID, 'places', 'places/p2');
+    const batch = db.batch();
+    batch.set(ref, data);
+    batch.set(db.doc('places/p2'), place);
+    batch.set(db.doc('places/p3'), place);
+    await assertFails(batch.commit());
+  });
+
+  it('does not let anyone reset or read a foreign counter', async () => {
+    await seed(counterPath, usedUp(hoursAgo(1)));
+    const own = authedDb(OWNER_UID).doc(counterPath);
+    await assertSucceeds(own.get());
+    await assertFails(own.delete());
+    await assertFails(own.update({ count: 0 }));
+    await assertFails(own.set((await nextCounter(authedDb(OTHER_UID), OTHER_UID, 'places', 'places/x')).data));
+    await assertFails(authedDb(OTHER_UID).doc(counterPath).get());
+    await assertFails(publicDb().doc(counterPath).get());
+    await assertFails(createCounted(authedDb(OWNER_UID), OWNER_UID, 'unknown', 'places/x', place));
+  });
+
+  it('does not apply to administrators', async () => {
+    await seed(`users/${ADMIN_UID}`, { tosAcceptedAtMillis: TEST_TS });
+    const db = authedDb(ADMIN_UID, { admin: true });
+    for (let i = 1; i <= 11; i++) await assertSucceeds(db.doc(`places/a${i}`).set({ ...place, ownerUserId: ADMIN_UID }));
+  });
+
+  it('accepts contact messages only from the function', async () => {
+    await assertFails(authedDb(OWNER_UID).doc('contact_messages/m1').set({
+      reporterId: OWNER_UID, subject: 'Temat', message: 'Wiadomość testowa', status: 'new',
+      emailStatus: 'pending', emailRequested: true, createdAtMillis: TEST_TS,
+    }));
   });
 });

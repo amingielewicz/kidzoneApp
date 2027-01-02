@@ -100,6 +100,7 @@ class FirebaseAuthRepository @Inject constructor(
     private val authEmailSender: AuthEmailSender,
     private val loginAttemptLimiter: LoginAttemptLimiter,
     private val imageCompressor: ImageCompressorPort,
+    private val dailyLimits: DailyLimits,
     @ApplicationContext private val appContext: Context,
     @ApplicationScope private val externalScope: kotlinx.coroutines.CoroutineScope
 ) : AuthRepository {
@@ -524,11 +525,12 @@ class FirebaseAuthRepository @Inject constructor(
         // Minus: stary URL z download tokenem przestaje działać dla
         // userów, którzy mieli go zacache'owanego (Coil to zauważa, bo URL
         // ma świeży `?alt=media&token=...`).
-        val storageRef = firebaseStorage.reference
-            .child("avatars/${firebaseUser.uid}/avatar.jpg")
+        val path = "avatars/${firebaseUser.uid}/avatar.jpg"
+        val storageRef = firebaseStorage.reference.child(path)
 
         val avatar = withContext(Dispatchers.IO) { imageCompressor.compressAvatarToWebp(localUri) }
             ?: error("Avatar could not be decoded")
+        dailyLimits.reserveUpload(DailyLimit.AVATARS, path)
         // Nazwa zostaje „avatar.jpg”, bo tej ścieżki używa też usuwanie konta; o formacie mówi MIME.
         storageRef.putBytes(avatar, StorageMetadata.Builder().setContentType("image/webp").build()).await()
         val downloadUrl = storageRef.downloadUrl.await().toString()

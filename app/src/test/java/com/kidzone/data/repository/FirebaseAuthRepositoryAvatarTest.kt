@@ -9,6 +9,8 @@ import com.google.firebase.storage.StorageReference
 import com.google.firebase.storage.UploadTask
 import com.kidzone.domain.service.ImageCompressorPort
 import com.kidzone.utils.OpResult
+import com.kidzone.utils.RepositoryException
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -26,6 +28,7 @@ class FirebaseAuthRepositoryAvatarTest {
     private val original = mockk<Uri>()
     private val compressor = mockk<ImageCompressorPort>()
     private val avatarRef = mockk<StorageReference>()
+    private val dailyLimits = mockk<DailyLimits>(relaxed = true)
 
     private val repository = FirebaseAuthRepository(
         firebaseAuth = mockk { every { currentUser } returns mockk { every { uid } returns "uid" } },
@@ -37,6 +40,7 @@ class FirebaseAuthRepositoryAvatarTest {
         authEmailSender = mockk(),
         loginAttemptLimiter = mockk(),
         imageCompressor = compressor,
+        dailyLimits = dailyLimits,
         appContext = mockk(),
         externalScope = CoroutineScope(Job())
     )
@@ -60,6 +64,18 @@ class FirebaseAuthRepositoryAvatarTest {
         assertEquals("https://avatar", (result as OpResult.Success).data)
         assertEquals("image/webp", metadata.captured.contentType)
         verify(exactly = 0) { avatarRef.putFile(any()) }
+    }
+
+    @Test
+    fun `avatar over the daily limit is not uploaded`() = runTest {
+        every { compressor.compressAvatarToWebp(original) } returns byteArrayOf(1)
+        coEvery { dailyLimits.reserveUpload(DailyLimit.AVATARS, "avatars/uid/avatar.jpg") } throws
+            RepositoryException.DailyLimitReached(0)
+
+        val result = repository.uploadAvatar(original)
+
+        assertTrue((result as OpResult.Failure).error is RepositoryException.DailyLimitReached)
+        verify(exactly = 0) { avatarRef.putBytes(any(), any()) }
     }
 
     @Test

@@ -39,10 +39,10 @@ class FirestoreUserReportRepositoryTest {
         every { query.whereEqualTo("reportedUserId", "other") } returns query
         every { query.get() } returns Tasks.forResult(previousReports)
         every { firestore.collection(FirestoreCollections.USERS) } returns mockk(relaxed = true)
-        every { reports.document() } returns mockk<DocumentReference>()
+        every { reports.document() } returns mockk<DocumentReference> { every { path } returns "user_reports/r1" }
         transaction = firestore.runsTransactions()
         every { transaction.set(any(), capture(saved)) } returns transaction
-        repository = FirestoreUserReportRepository(firestore)
+        repository = FirestoreUserReportRepository(firestore, mockk(relaxed = true))
     }
 
     private fun previousReportWithStatus(status: String) {

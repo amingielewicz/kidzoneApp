@@ -348,6 +348,13 @@ fun PlaceDetailsScreen(
         }
     }
 
+    LaunchedEffect(state.submissionMessage) {
+        state.submissionMessage?.let { message ->
+            snackbarHostState.showSnackbar(message.asString(context))
+            viewModel.consumeSubmissionMessage()
+        }
+    }
+
     LaunchedEffect(state.deletionError) {
         state.deletionError?.let { message ->
             snackbarHostState.showSnackbar(message.asString(context))
@@ -601,7 +608,6 @@ fun PlaceDetailsScreen(
         )
     }
 
-    val thankYouReport = stringResource(R.string.thank_you_report)
     if (showReportDialog) {
         ReportPlaceDialog(
             isOffline = isOffline,
@@ -618,10 +624,6 @@ fun PlaceDetailsScreen(
                 )
 
                 showReportDialog = false
-
-                scope.launch {
-                    snackbarHostState.showSnackbar(thankYouReport)
-                }
             },
             onDismiss = { showReportDialog = false }
         )
@@ -630,15 +632,11 @@ fun PlaceDetailsScreen(
     if (showSuggestEditSheet) {
         val currentPlace = (state.screenState as? ScreenState.Content)?.data
         if (currentPlace != null) {
-            val thankYouSuggestEdit = stringResource(R.string.thank_you_suggest_edit)
             SuggestEditSheet(
                 place = currentPlace,
                 onSubmit = { name, description, category, amenities, comment ->
                     viewModel.submitSuggestedEdit(name, description, category, amenities, comment)
                     showSuggestEditSheet = false
-                    scope.launch {
-                        snackbarHostState.showSnackbar(thankYouSuggestEdit)
-                    }
                 },
                 onDismiss = { showSuggestEditSheet = false }
             )
@@ -648,15 +646,11 @@ fun PlaceDetailsScreen(
     if (showLocationCorrectionDialog) {
         val currentPlace = (state.screenState as? ScreenState.Content)?.data
         if (currentPlace != null) {
-            val thankYouLocationCorrection = stringResource(R.string.thank_you_location_correction)
             LocationCorrectionDialog(
                 isOffline = isOffline,
                 onSubmit = { lat, lng, address ->
                     viewModel.submitLocationCorrection(lat, lng, address)
                     showLocationCorrectionDialog = false
-                    scope.launch {
-                        snackbarHostState.showSnackbar(thankYouLocationCorrection)
-                    }
                 },
                 onDismiss = { showLocationCorrectionDialog = false }
             )
@@ -686,7 +680,6 @@ fun PlaceDetailsScreen(
     ReportUserDialog(user = userToReport, onDismiss = { userToReport = null })
 
     if (showReportReviewDialog && reviewToReport != null) {
-        val thankYouReportReview = stringResource(R.string.thank_you_report_review)
         ReportReviewDialog(
             authorName = reviewToReport!!.authorName,
             isOffline = isOffline,
@@ -704,9 +697,6 @@ fun PlaceDetailsScreen(
                 )
                 showReportReviewDialog = false
                 reviewToReport = null
-                scope.launch {
-                    snackbarHostState.showSnackbar(thankYouReportReview)
-                }
             },
             onDismiss = {
                 showReportReviewDialog = false
@@ -771,7 +761,6 @@ fun PlaceDetailsScreen(
     }
 
     if (showReportPhotoDialog && photoUrlToReport != null) {
-        val thankYouReportPhoto = stringResource(R.string.thank_you_report_photo)
 
         ReportPhotoDialog(
             isOffline = isOffline,
@@ -790,10 +779,6 @@ fun PlaceDetailsScreen(
 
                 showReportPhotoDialog = false
                 photoUrlToReport = null
-
-                scope.launch {
-                    snackbarHostState.showSnackbar(thankYouReportPhoto)
-                }
             },
             onDismiss = {
                 showReportPhotoDialog = false

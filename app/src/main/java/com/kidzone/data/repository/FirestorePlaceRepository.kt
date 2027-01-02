@@ -45,7 +45,8 @@ class FirestorePlaceRepository @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val placeDao: PlaceDao,
     private val syncManager: SyncManager,
-    private val performanceTraces: PerformanceTraces
+    private val performanceTraces: PerformanceTraces,
+    private val dailyLimits: DailyLimits
 ) : PlaceRepository {
 
     companion object {
@@ -328,6 +329,7 @@ class FirestorePlaceRepository @Inject constructor(
                 val placeWithId = place.copy(id = placeId)
 
                 val reference = placesCollection().document(placeId)
+                val counter = dailyLimits.counter(DailyLimit.PLACES)
                 firestore.writeOnServer(reference) { transaction, current ->
                     // Poprzednia próba mogła dotrzeć mimo błędu; pól chronionych przez reguły nie zmieniamy.
                     val earlier = current.toObject(PlaceDto::class.java)?.toDomain()
@@ -340,6 +342,7 @@ class FirestorePlaceRepository @Inject constructor(
                             reviewsCount = earlier.reviewsCount
                         )
                     }
+                    if (earlier == null) counter.count(transaction, reference.path)
                     transaction.set(reference, PlaceDto.fromDomain(toSave))
                 }
                 mapPlacesLoader.invalidate()
@@ -393,9 +396,12 @@ class FirestorePlaceRepository @Inject constructor(
             throw RepositoryException.AlreadyReported(R.string.error_already_reported_place)
         }
 
+        val counter = dailyLimits.counter(DailyLimit.REPORTS)
         firestore.writeOnServer(userDocument(reporterId)) { transaction, _ ->
+            val report = firestore.collection(FirestoreCollections.PLACE_REPORTS).document()
+            counter.count(transaction, report.path)
             transaction.set(
-                firestore.collection(FirestoreCollections.PLACE_REPORTS).document(),
+                report,
                 mapOf(
                     "placeId" to placeId,
                     "reporterId" to reporterId,
@@ -456,9 +462,12 @@ class FirestorePlaceRepository @Inject constructor(
                 )
             }
 
+            val counter = dailyLimits.counter(DailyLimit.CHANGES)
             firestore.writeOnServer(userDocument(requesterId)) { transaction, _ ->
+                val request = firestore.collection(FirestoreCollections.PLACE_CHANGE_REQUESTS).document()
+                counter.count(transaction, request.path)
                 transaction.set(
-                    firestore.collection(FirestoreCollections.PLACE_CHANGE_REQUESTS).document(),
+                    request,
                     mapOf(
                         "placeId" to placeId,
                         "requesterId" to requesterId,
@@ -506,9 +515,12 @@ class FirestorePlaceRepository @Inject constructor(
             throw RepositoryException.AlreadyReported(R.string.error_already_reported_photo)
         }
 
+        val counter = dailyLimits.counter(DailyLimit.REPORTS)
         firestore.writeOnServer(userDocument(reporterId)) { transaction, _ ->
+            val report = firestore.collection(FirestoreCollections.PHOTO_REPORTS).document()
+            counter.count(transaction, report.path)
             transaction.set(
-                firestore.collection(FirestoreCollections.PHOTO_REPORTS).document(),
+                report,
                 mapOf(
                     "photoUrl" to photoUrl,
                     "reporterId" to reporterId,
