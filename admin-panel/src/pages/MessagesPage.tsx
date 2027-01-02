@@ -217,6 +217,7 @@ export default function MessagesPage() {
 
       {detail && (
         <MessageDialog
+          toast={toast}
           message={detail}
           name={names[detail.reporterId]}
           onClose={() => setDetail(null)}
@@ -224,7 +225,7 @@ export default function MessagesPage() {
           onReply={(draft) => sendReply(detail, draft)}
         />
       )}
-      {toast}
+      {!detail && toast}
     </>
   );
 }

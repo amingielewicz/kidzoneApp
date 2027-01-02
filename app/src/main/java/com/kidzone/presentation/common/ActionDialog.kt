@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +35,7 @@ import com.kidzone.R
  * ✅ Gwarancje:
  * - Wykorzystanie motywu Material Design 3.
  * - Prawidłowe zachowanie na różnych szerokościach ekranu ([ACTION_DIALOG_MAX_WIDTH]).
+ * - Przy dużej czcionce treść się przewija, a przyciski pozostają widoczne.
  */
 @Composable
 fun KidZoneActionDialog(
@@ -62,17 +65,24 @@ fun KidZoneActionDialog(
                     .padding(ACTION_DIALOG_PADDING),
                 verticalArrangement = Arrangement.spacedBy(ACTION_DIALOG_SECTION_SPACING)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                content()
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(ACTION_DIALOG_SECTION_SPACING)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    content()
+                }
                 confirmButton()
                 Row(
                     modifier = Modifier.fillMaxWidth(),

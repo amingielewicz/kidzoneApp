@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import {
   Alert,
   Box,
@@ -27,10 +27,11 @@ interface MessageDialogProps {
   onStatus: (status: MessageStatus) => void;
   /** Odrzucona obietnica zostawia wpisaną odpowiedź w formularzu. */
   onReply: (draft: ReplyDraft) => Promise<void>;
+  toast: ReactNode;
 }
 
 export function MessageDialog(props: MessageDialogProps) {
-  const { message, name, onClose, onStatus, onReply } = props;
+  const { message, name, onClose, onStatus, onReply, toast } = props;
   const [draft, setDraft] = useState<ReplyDraft>({ text: '', language: 'pl', files: [] });
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -143,6 +144,7 @@ export function MessageDialog(props: MessageDialogProps) {
           Zamknij
         </Button>
       </DialogActions>
+      {toast}
     </Dialog>
   );
 }

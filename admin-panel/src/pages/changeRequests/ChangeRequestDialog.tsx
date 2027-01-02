@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { ReactNode, useCallback } from 'react';
 import {
   Alert,
   Box,
@@ -34,13 +34,14 @@ interface ChangeRequestDialogProps {
   onApprove: () => void;
   onDismiss: () => void;
   onRestore: () => void;
+  toast: ReactNode;
 }
 
 const mapUrl = (latitude: unknown, longitude: unknown) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
 
 export function ChangeRequestDialog(props: ChangeRequestDialogProps) {
-  const { request, onClose, onApprove, onDismiss, onRestore } = props;
+  const { request, onClose, onApprove, onDismiss, onRestore, toast } = props;
   const { placeId, requesterId } = request;
   // Zawsze z bazy, bo porównujemy z tym, co jest w miejscu teraz.
   const place = useAsync(
@@ -134,6 +135,7 @@ export function ChangeRequestDialog(props: ChangeRequestDialogProps) {
           Zamknij
         </Button>
       </DialogActions>
+      {toast}
     </Dialog>
   );
 }

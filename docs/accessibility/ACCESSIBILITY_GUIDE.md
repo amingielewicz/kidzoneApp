@@ -41,6 +41,9 @@ Standard dostępności kidZone dla interfejsu Android. Docelowo aplikacja powinn
 - snackbar, błąd i ważny status są ogłaszane,
 - fokus nie przeskakuje bez powodu,
 - po otwarciu dialogu lub bottom sheeta fokus trafia do niego,
+- treść dialogu ma `verticalScroll`, a przyciski są poza przewijanym obszarem,
+- w panelu komunikat przy otwartym oknie (`toast` z `useToast`) jest renderowany wewnątrz `Dialog`, bo MUI ukrywa resztę strony przed czytnikiem,
+- w panelu wybór pliku otwiera zwykły `Button`, a nie `label`,
 - po zamknięciu fokus wraca do logicznego miejsca,
 - sukces nie jest komunikowany wyłącznie kolorem lub ikoną.
 

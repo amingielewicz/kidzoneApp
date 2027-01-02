@@ -3,6 +3,8 @@ package com.kidzone.presentation.common
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.AlertDialog
@@ -45,7 +47,8 @@ fun AnalyticsConsentDialog(onAnswer: (granted: Boolean) -> Unit) {
         text = {
             Text(
                 text = stringResource(R.string.analytics_consent_message),
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.verticalScroll(rememberScrollState())
             )
         },
         confirmButton = {

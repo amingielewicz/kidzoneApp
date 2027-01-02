@@ -7,11 +7,14 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
@@ -83,7 +86,10 @@ fun NotificationSoftPromptDialog(
             Text(stringResource(R.string.notification_permission_title))
         },
         text = {
-            Text(stringResource(reason.messageRes))
+            Text(
+                text = stringResource(reason.messageRes),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            )
         },
         dismissButton = {
             TextButton(

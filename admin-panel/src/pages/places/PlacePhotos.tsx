@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { doc, getDoc, runTransaction } from 'firebase/firestore';
@@ -45,6 +45,7 @@ async function uploadPhoto(placeId: string, file: File): Promise<string[]> {
 
 export function PlacePhotos({ place, editing, onChanged, onError, ask }: PlacePhotosProps) {
   const [uploading, setUploading] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const photos = place.photoUrls || [];
 
   async function add(file: File) {
@@ -88,14 +89,17 @@ export function PlacePhotos({ place, editing, onChanged, onError, ask }: PlacePh
     <>
       <Box display="flex" alignItems="center" gap={2} mb={2}>
         {editing && (
-          <Button
-            component="label"
-            variant="outlined"
-            loading={uploading}
-            disabled={photos.length >= MAX_PLACE_PHOTOS}
-          >
-            Dodaj zdjęcie
+          <>
+            <Button
+              variant="outlined"
+              loading={uploading}
+              disabled={photos.length >= MAX_PLACE_PHOTOS}
+              onClick={() => input.current?.click()}
+            >
+              Dodaj zdjęcie
+            </Button>
             <input
+              ref={input}
               type="file"
               hidden
               accept="image/jpeg,image/png,image/webp"
@@ -105,7 +109,7 @@ export function PlacePhotos({ place, editing, onChanged, onError, ask }: PlacePh
                 e.target.value = '';
               }}
             />
-          </Button>
+          </>
         )}
         <Typography variant="body2" color="text.secondary">
           {photos.length} z {MAX_PLACE_PHOTOS}

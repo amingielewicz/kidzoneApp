@@ -1,5 +1,7 @@
 package com.kidzone.presentation.common
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.AlertDialog
@@ -9,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.kidzone.R
 
@@ -32,7 +35,12 @@ fun EnableLocationDialog(
             )
         },
         title = { Text(stringResource(R.string.gps_disabled_title)) },
-        text = { Text(stringResource(R.string.error_location_service_disabled)) },
+        text = {
+            Text(
+                text = stringResource(R.string.error_location_service_disabled),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            )
+        },
         confirmButton = {
             Button(onClick = onConfirm) {
                 Text(stringResource(R.string.home_enable_location))

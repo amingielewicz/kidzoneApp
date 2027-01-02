@@ -1066,7 +1066,8 @@ private fun DuplicateWarningDialog(
                     candidate.distanceMeters,
                     candidate.name,
                     stringResource(candidate.category.labelRes)
-                )
+                ),
+                modifier = Modifier.verticalScroll(rememberScrollState())
             )
         },
         confirmButton = { Button(onClick = onConfirm) { Text(stringResource(R.string.duplicate_warning_confirm)) } },
