@@ -51,6 +51,16 @@ sealed class AuthException(
     class AccountBanned(
         @androidx.annotation.StringRes resId: Int = R.string.error_account_banned,
         banArgs: Array<out Any> = emptyArray(),
-        val banReasonRes: Int = R.string.ban_reason_other
+        val banReason: UiText = UiText.StringResource(R.string.ban_reason_other)
     ) : AuthException(resId, banArgs)
+}
+
+/** Panel zapisuje powód wpisany przez administratora; dawne kody i domyślny tekst panelu tłumaczymy. */
+fun banReasonText(reason: String?): UiText = when (reason?.trim()?.uppercase()) {
+    null, "", "OTHER" -> UiText.StringResource(R.string.ban_reason_other)
+    "SPAM" -> UiText.StringResource(R.string.ban_reason_spam)
+    "ABUSE" -> UiText.StringResource(R.string.ban_reason_abuse)
+    "FRAUD" -> UiText.StringResource(R.string.ban_reason_fraud)
+    "TERMS_VIOLATION", "NARUSZENIE REGULAMINU" -> UiText.StringResource(R.string.ban_reason_terms_violation)
+    else -> UiText.DynamicString(reason.trim())
 }

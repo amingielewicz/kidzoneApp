@@ -163,7 +163,7 @@ class LoginViewModel @Inject constructor(
                                 val banError = result.error as AuthException.AccountBanned
                                 UiText.StringResource(
                                     R.string.ban_reason_prefix,
-                                    UiText.StringResource(banError.banReasonRes)
+                                    banError.banReason
                                 )
                             } else {
                                 null
@@ -209,7 +209,7 @@ class LoginViewModel @Inject constructor(
                                 val banError = result.error as AuthException.AccountBanned
                                 UiText.StringResource(
                                     R.string.ban_reason_prefix,
-                                    UiText.StringResource(banError.banReasonRes)
+                                    banError.banReason
                                 )
                             } else {
                                 null

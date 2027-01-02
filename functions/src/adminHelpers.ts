@@ -95,6 +95,18 @@ export function farewellRecipient(profile: Record<string, unknown> | undefined):
   return typeof profile.email === "string" ? profile.email.trim() : "";
 }
 
+/** Koniec blokady w polskim czasie; serwer działa w UTC. */
+export function banEndText(bannedUntilMillis: number): string {
+  return new Date(bannedUntilMillis).toLocaleDateString("pl-PL", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Warsaw",
+  });
+}
+
 /** Sprawdza warunek do `attempts` razy, z przerwą `delayMs` między próbami. */
 export async function waitUntil(
   condition: () => Promise<boolean>,

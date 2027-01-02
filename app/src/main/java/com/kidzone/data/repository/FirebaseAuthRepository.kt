@@ -37,6 +37,8 @@ import com.kidzone.utils.AppConfig
 import com.kidzone.utils.AuthException
 import com.kidzone.utils.DateUtils
 import com.kidzone.utils.OpResult
+import com.kidzone.utils.UiText
+import com.kidzone.utils.banReasonText
 import com.kidzone.widget.NearbyPlacesWidget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -1069,9 +1071,7 @@ class FirebaseAuthRepository @Inject constructor(
 
             val isBanned = bannedUntil == -1L || bannedUntil > System.currentTimeMillis()
             if (isBanned) {
-                val reasonCode = snap.getString("banReason") ?: "OTHER"
-                val reasonRes = mapBanReasonCode(reasonCode)
-                val banException = createBanException(bannedUntil, reasonRes)
+                val banException = createBanException(bannedUntil, banReasonText(snap.getString("banReason")))
 
                 signOutAndClearLocalSessionState()
                 throw banException
@@ -1087,19 +1087,11 @@ class FirebaseAuthRepository @Inject constructor(
         }
     }
 
-    private fun mapBanReasonCode(code: String): Int = when (code.uppercase()) {
-        "SPAM" -> R.string.ban_reason_spam
-        "ABUSE" -> R.string.ban_reason_abuse
-        "FRAUD" -> R.string.ban_reason_fraud
-        "TERMS_VIOLATION" -> R.string.ban_reason_terms_violation
-        else -> R.string.ban_reason_other
-    }
-
-    private fun createBanException(bannedUntil: Long, reasonRes: Int): AuthException.AccountBanned {
+    private fun createBanException(bannedUntil: Long, reason: UiText): AuthException.AccountBanned {
         return if (bannedUntil == -1L) {
             AuthException.AccountBanned(
                 resId = R.string.ban_permanent,
-                banReasonRes = reasonRes
+                banReason = reason
             )
         } else {
             val date = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
@@ -1107,7 +1099,7 @@ class FirebaseAuthRepository @Inject constructor(
             AuthException.AccountBanned(
                 resId = R.string.ban_temporary,
                 banArgs = arrayOf(date),
-                banReasonRes = reasonRes
+                banReason = reason
             )
         }
     }
