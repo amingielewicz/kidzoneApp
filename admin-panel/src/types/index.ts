@@ -170,7 +170,18 @@ export interface ContactMessage {
   emailStatus?: 'pending' | 'sent' | 'failed';
   createdAtMillis: number;
   resolvedAtMillis?: number | null;
-  replies?: Array<{ text: string; sentAtMillis: number }>;
+  replies?: MessageReply[];
+}
+
+export type ReplyLanguage = 'pl' | 'en';
+
+export interface MessageReply {
+  text: string;
+  sentAtMillis: number;
+  /** Brak w odpowiedziach sprzed wyboru języka. */
+  language?: ReplyLanguage;
+  /** Same nazwy; pliki są tylko w wysłanym e-mailu. */
+  attachments?: string[];
 }
 
 export interface PlaceChangeRequest {

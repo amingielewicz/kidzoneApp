@@ -32,6 +32,7 @@ import { db } from '../services/firebase';
 import { userNames } from '../services/lookups';
 import { ContactMessage, MessageStatus } from '../types';
 import { compareValues, formatDateTime, SortDir } from '../utils/format';
+import { readBase64, ReplyDraft } from '../utils/messages';
 import { MessageDialog } from './messages/MessageDialog';
 import { MessageStatusChip } from './messages/MessageStatusChip';
 
@@ -66,10 +67,15 @@ export default function MessagesPage() {
     }
   }
 
-  async function sendReply(message: ContactMessage, text: string) {
+  async function sendReply(message: ContactMessage, { text, language, files }: ReplyDraft) {
+    const attachments = await Promise.all(
+      files.map(async (file) => ({ name: file.name, data: await readBase64(file) })),
+    );
     const response = await postFunction('adminReplyMessage', {
       messageId: message.id,
       reply: text,
+      language,
+      attachments,
     });
     const { saved, sentAtMillis } = (await response.json()) as {
       saved: boolean;
@@ -82,7 +88,10 @@ export default function MessagesPage() {
     }
     list.patch(message.id, {
       status: 'done',
-      replies: [...(message.replies ?? []), { text, sentAtMillis }],
+      replies: [
+        ...(message.replies ?? []),
+        { text, sentAtMillis, language, attachments: files.map((f) => f.name) },
+      ],
     });
     showSuccess('Odpowiedź wysłana. Wiadomość oznaczona jako załatwiona.');
     void refreshPending();
@@ -212,7 +221,7 @@ export default function MessagesPage() {
           name={names[detail.reporterId]}
           onClose={() => setDetail(null)}
           onStatus={(next) => void changeStatus(detail, next)}
-          onReply={(text) => sendReply(detail, text)}
+          onReply={(draft) => sendReply(detail, draft)}
         />
       )}
       {toast}

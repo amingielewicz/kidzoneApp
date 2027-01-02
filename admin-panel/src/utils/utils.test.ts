@@ -3,7 +3,7 @@ import amenitySource from '../../../app/src/main/java/com/kidzone/domain/model/A
 import { AMENITY_LABELS, normalizeAmenities } from './amenities';
 import { parseLatitude, parseLongitude } from './coordinates';
 import { deleteAndVerify } from './deletion';
-import { replyUrl } from './messages';
+import { ATTACHMENTS_MAX_BYTES, attachmentsError, replyUrl } from './messages';
 import { buildPlaceUpdates, isAllowedChange } from './placeChanges';
 import { isRecentlyActive } from './format';
 import { addPhotoFields, md5Base64ToHex } from './placePhotos';
@@ -121,6 +121,24 @@ describe('replyUrl', () => {
 
   it('is empty without an address', () => {
     expect(replyUrl({ ...message, reporterEmail: '' })).toBe('');
+  });
+});
+
+describe('attachmentsError', () => {
+  const file = (name: string, size = 1) => ({ name, size });
+
+  it('accepts photos and documents', () => {
+    expect(attachmentsError([])).toBe('');
+    expect(attachmentsError([file('Zrzut.PNG'), file('umowa.pdf')])).toBe('');
+  });
+
+  it('explains what is wrong', () => {
+    expect(attachmentsError([file('a.exe')])).toContain('a.exe');
+    expect(attachmentsError([file('a.png', 0)])).toContain('pusty');
+    expect(attachmentsError(Array(6).fill(file('a.png')))).toContain('5 plików');
+    const half = ATTACHMENTS_MAX_BYTES / 2;
+    expect(attachmentsError([file('a.png', half), file('b.png', half)])).toBe('');
+    expect(attachmentsError([file('a.png', half), file('b.png', half + 1)])).toContain('10 MB');
   });
 });
 

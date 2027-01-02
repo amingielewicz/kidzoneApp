@@ -220,7 +220,8 @@ status: "new" | "done"
 emailStatus: "pending" | "sent" | "failed"
 createdAtMillis: number
 resolvedAtMillis: number | null (ustawia panel)
-replies: [{text: string, sentAtMillis: number}] (zapisuje adminReplyMessage)
+replies: [{text: string, sentAtMillis: number, language: "pl" | "en", attachments?: string[]}]
+  (zapisuje adminReplyMessage; attachments to same nazwy plików)
 ```
 
 ---

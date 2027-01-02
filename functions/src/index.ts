@@ -25,7 +25,7 @@ import {
 import {anonymizeUserContent} from "./accountDeletion";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, SendLimit, wrapInTemplate} from "./emailTemplate";
-import {replyEmail, replyText} from "./messageReply";
+import {replyAttachments, replyEmail, replyLanguage, replyText} from "./messageReply";
 import {lastActivity} from "./userActivity";
 import {warningEmail, warningPush, warningReason} from "./userWarning";
 
@@ -2320,13 +2320,16 @@ export const adminWarnUser = onRequest(
 /**
  * 🎯 Cel: Odpowiedź e-mailem na wiadomość z formularza kontaktowego.
  * ⚡ Wyzwalacz (Trigger): HTTP Endpoint (onRequest), tylko POST, żeby treść nie trafiła do logów adresów.
- * 📥 Wejście (JSON): `messageId`, `reply` (do 2000 znaków).
- * ✅ Efekty uboczne: Odpowiedź w polu `replies`, status `done`, wpis `REPLY_MESSAGE` bez treści w audit_logs.
+ * 📥 Wejście (JSON): `messageId`, `reply` (do 2000 znaków), `language` (`pl` lub `en`),
+ *    `attachments` (`[{name, data}]` w base64, do 5 plików i 10 MB).
+ * ✅ Efekty uboczne: Odpowiedź i nazwy załączników (bez plików) w polu `replies`,
+ *    status `done`, wpis `REPLY_MESSAGE` bez treści w audit_logs.
  *    `{saved: false}` oznacza, że e-mail wyszedł, ale zapis się nie udał; nie należy wysyłać ponownie.
  * 🛡️ Bezpieczeństwo: Tylko administrator. Adres pochodzi z konta, a nie z wiadomości, bo tam mógłby być cudzy.
  */
 export const adminReplyMessage = onRequest(
-  {secrets: [gmailEmail, gmailPassword], cors: true},
+  // Załączniki są w pamięci kilka razy: w żądaniu, po odkodowaniu i w gotowym e-mailu.
+  {secrets: [gmailEmail, gmailPassword], cors: true, memory: "512MiB"},
   async (req, res) => {
     const adminUid = await verifyAdminRequest(req, res);
     if (!adminUid) return;
@@ -2339,6 +2342,12 @@ export const adminReplyMessage = onRequest(
     const reply = replyText(req.body?.reply);
     if (!messageId || messageId.includes("/") || !reply) {
       res.status(400).json({error: "Wymagane pola: messageId i reply (do 2000 znaków)."});
+      return;
+    }
+    const language = replyLanguage(req.body?.language);
+    const attachments = replyAttachments(req.body?.attachments);
+    if (!attachments) {
+      res.status(400).json({error: "Nieprawidłowe załączniki (do 5 plików i 10 MB, zdjęcia i dokumenty)."});
       return;
     }
 
@@ -2369,14 +2378,21 @@ export const adminReplyMessage = onRequest(
           account.displayName || String(message.reporterName || ""),
           {subject: String(message.subject || ""), message: String(message.message || "")},
           reply,
+          language,
         ),
+        attachments,
       });
 
       let saved = true;
       const now = Date.now();
       try {
         await ref.update({
-          replies: FieldValue.arrayUnion({text: reply, sentAtMillis: now}),
+          replies: FieldValue.arrayUnion({
+            text: reply,
+            sentAtMillis: now,
+            language,
+            ...(attachments.length > 0 && {attachments: attachments.map(({filename}) => filename)}),
+          }),
           status: "done",
           resolvedAtMillis: now,
         });
