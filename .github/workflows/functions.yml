@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'functions/**'
+      - 'app/src/main/java/com/kidzone/domain/model/Amenity.kt'
   pull_request:
     branches: [main]
     paths:
       - 'functions/**'
+      - 'app/src/main/java/com/kidzone/domain/model/Amenity.kt'
 
 concurrency:
   group: functions-${{ github.ref }}
