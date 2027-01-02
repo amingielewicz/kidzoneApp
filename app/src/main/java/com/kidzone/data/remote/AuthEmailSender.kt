@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
+import com.kidzone.logging.logFailure
 import com.kidzone.utils.AuthException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
@@ -56,7 +57,7 @@ class AuthEmailSender @Inject constructor(
         if ((e as? FirebaseFunctionsException)?.code == FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED) {
             throw AuthException.TooManyAttempts
         }
-        Timber.w(e, "Branded auth email failed: %s", type)
+        logFailure("sendAuthEmail", e)
         false
     }
 

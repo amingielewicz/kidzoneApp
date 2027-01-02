@@ -11,7 +11,8 @@ import timber.log.Timber
  *
  * 🛡️ Bezpieczeństwo i Prywatność:
  * - Automatycznie usuwa wzorce e-maili i długich tokenów z treści logów.
- * - Celowo nie wysyła pełnych obiektów [Throwable], aby uniknąć wycieku danych z komunikatów systemowych.
+ * - Celowo nie wysyła obiektów [Throwable], aby uniknąć wycieku danych z komunikatów systemowych.
+ *   Wyjątkiem jest [OperationFailure], który zawiera tylko nazwę operacji, kod i stos.
  *
  * ✅ Gwarancje:
  * - Nie generuje wyjścia do standardowego Logcata (bezpieczne dla buildów produkcyjnych).
@@ -26,6 +27,10 @@ class CrashlyticsTree(
 
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         if (!isLoggable(tag, priority)) return
+        if (t is OperationFailure) {
+            crashlyticsSink.recordException(t)
+            return
+        }
 
         // Timber dokleja stack trace do message przed wywolaniem Tree.log().
         // Przy obecnym kontrakcie komunikaty aplikacji sa jednoliniowe, wiec dla logow
@@ -36,7 +41,7 @@ class CrashlyticsTree(
             crashlyticsSink.log("${priorityLabel(priority)}/${tag.orEmpty()}: $redactedMessage")
         }
 
-        // Deliberately do not forward `t` to FirebaseCrashlytics.recordException().
+        // Deliberately do not forward any other `t` to FirebaseCrashlytics.recordException().
         // Exception messages and nested causes may contain tokens, e-mail addresses,
         // request URLs, identifiers or server responses that bypass breadcrumb redaction.
     }
@@ -61,6 +66,8 @@ class CrashlyticsTree(
 
 interface CrashlyticsSink {
     fun log(message: String)
+
+    fun recordException(failure: OperationFailure)
 }
 
 private class FirebaseCrashlyticsSink : CrashlyticsSink {
@@ -68,5 +75,9 @@ private class FirebaseCrashlyticsSink : CrashlyticsSink {
 
     override fun log(message: String) {
         crashlytics.log(message)
+    }
+
+    override fun recordException(failure: OperationFailure) {
+        crashlytics.recordException(failure)
     }
 }

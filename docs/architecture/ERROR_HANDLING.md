@@ -105,7 +105,7 @@ Nie logujemy:
 - URI zdjęć,
 - pełnych payloadów użytkownika.
 
-Do logów i Crashlytics trafia bezpieczny kontekst: funkcja, operacja, wersja, typ błędu i status retry.
+Nieudane operacje zgłasza `logFailure` (szczegóły: `OBSERVABILITY.md`). Do logów i Crashlytics trafia bezpieczny kontekst: funkcja, operacja, wersja, typ błędu i status retry.
 
 ## Checklista
 

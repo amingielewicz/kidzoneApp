@@ -22,6 +22,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Serwer sprawdza długość i rodzaj danych oraz przyjmuje tylko zdjęcia wysłane przez aplikację. Nazwa użytkownika, imię i nazwisko mają do 50 znaków.
 - Usuwanie zdjęć i kont w panelu jest pewniejsze, a odebranie roli administratora od razu wyłącza operacje w panelu.
 - Adresy e-mail znikają z dziennika działań administratora po 90 dniach.
+- Aplikacja zgłasza do Crashlytics nieoczekiwane błędy zapisu i odczytu (nazwa operacji i kod, bez danych użytkownika).
 - Dzienne limity na konto: 10 miejsc, 30 opinii, 20 zgłoszeń, 20 propozycji zmian, 60 zdjęć, 10 zmian avatara i 5 wiadomości. Nie dotyczą administratorów.
 - Linki z e-maili o koncie (potwierdzenie adresu, zmiana adresu, nowe hasło) otwierają stronę kidZone po polsku lub angielsku; nowe hasło ma tam te same wymagania co w aplikacji.
 - Za znak specjalny w haśle nie są już uznawane m.in. „+” i „=”, bo nie uznaje ich Firebase.
