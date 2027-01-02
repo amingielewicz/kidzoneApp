@@ -1,5 +1,6 @@
+import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vitest";
-import {authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, nextSendTimes, wrapInTemplate} from "./emailTemplate";
+import {addressChangedTemplate, authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, nextSendTimes, wrapInTemplate} from "./emailTemplate";
 
 const LINK = "https://example.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=abc&lang=en";
 
@@ -45,10 +46,16 @@ describe("emailTemplate", () => {
     expect(greetingName("reset", {emailVerified: true})).toBe("");
   });
 
-  it("sends people to the kidZone page to set a new password", () => {
-    const {text} = authEmail("reset", "en", "", LINK);
-    expect(text).toContain("https://example.firebaseapp.com/reset-password?oobCode=abc&lang=en");
-    expect(authEmail("verify", "pl", "", LINK).text).toContain("/__/auth/action?mode=verifyEmail");
+  it.each<AuthEmailType>(["verify", "reset", "change"])("sends people to the kidZone page (%s)", (type) => {
+    const {text} = authEmail(type, "pl", "", LINK);
+    expect(text).toContain("https://example.firebaseapp.com/account-action?mode=verifyEmail&oobCode=abc&lang=pl");
+    expect(text).not.toContain("/__/auth/action");
+  });
+
+  it("keeps the template pasted in the Firebase console up to date", () => {
+    const file = new URL("../../docs/backend/email-address-changed.html", import.meta.url);
+    expect(readFileSync(file, "utf8").replace(/\r\n/g, "\n")).toBe(addressChangedTemplate());
+    expect(addressChangedTemplate()).toContain("href=\"%LINK%\"");
   });
 
   it("reads only the error code from a Firebase response", () => {

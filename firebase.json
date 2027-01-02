@@ -67,8 +67,8 @@
           "destination": "/account-deletion.html"
         },
         {
-          "source": "/reset-password",
-          "destination": "/reset-password.html"
+          "source": "/account-action",
+          "destination": "/account-action.html"
         },
         {
           "source": "/place/**",
