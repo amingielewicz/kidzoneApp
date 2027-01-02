@@ -53,6 +53,8 @@ Funkcja musi być odporna na ponowne wykonanie i nie może nadpisywać danych wp
 - Błędne hasła: aplikacja (`LoginAttemptLimiter`) dopuszcza 5 na 15 minut na adres, a próby z pominięciem aplikacji ogranicza Firebase Auth.
 - Poczta wychodzi z konta Gmail, które ma dzienny limit wysyłki.
 
+Pozostałe e-maile do użytkowników idą na adres z Firebase Auth (`userContact.ts`). Kopia w `private/profile` odświeża się dopiero przy logowaniu, więc służy tylko jako zapas.
+
 ### User deleted
 
 Odpowiedzialność:

@@ -35,6 +35,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Powiadomienia e-mail trafiają na aktualny adres od razu po jego zmianie lub przywróceniu, a nie dopiero po ponownym zalogowaniu.
 - Po potwierdzeniu nowego adresu e-mail aplikacja przechodzi do logowania, zamiast pokazywać w Profilu brak uprawnień.
 - Zmiana adresu e-mail w Profilu działa; wcześniej zawsze kończyła się błędem „Nieprawidłowy e-mail lub hasło”.
 - Wzmocniono zabezpieczenia wysyłki e-maili przy zmianie adresu i usuwaniu konta.

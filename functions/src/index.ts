@@ -28,6 +28,7 @@ import {authEmailQuotas, clientIp, farewellQuotas, reserveEmail} from "./emailLi
 import {authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, wrapInTemplate} from "./emailTemplate";
 import {replyAttachments, replyEmail, replyLanguage, replyText} from "./messageReply";
 import {lastActivity} from "./userActivity";
+import {loadUserContact} from "./userContact";
 import {warningEmail, warningPush, warningReason} from "./userWarning";
 
 admin.initializeApp();
@@ -156,32 +157,7 @@ async function getPlaceName(placeId: string): Promise<string> {
   }
 }
 
-type UserContact = {
-  exists: boolean;
-  name: string;
-  email: string;
-  emailEnabled: boolean;
-};
-
-/**
- * Dane kontaktowe użytkownika. Email i zgoda na maile są w `users/{uid}/private/profile`
- * (reguły zabraniają ich w publicznym dokumencie); pola z `users/{uid}` to fallback dla starych kont.
- */
-async function getUserContact(userId: string): Promise<UserContact> {
-  const userRef = db.collection("users").doc(userId);
-  const [userDoc, privateDoc] = await Promise.all([
-    userRef.get(),
-    userRef.collection("private").doc("profile").get(),
-  ]);
-  const userData = userDoc.data();
-  const privateData = privateDoc.data();
-  return {
-    exists: userDoc.exists,
-    name: userData?.name || "",
-    email: privateData?.email || userData?.email || "",
-    emailEnabled: (privateData?.emailNotificationsEnabled ?? userData?.emailNotificationsEnabled) !== false,
-  };
-}
+const getUserContact = (userId: string) => loadUserContact(db, admin.auth(), userId);
 
 async function getUserInfo(userId: string): Promise<string> {
   try {
@@ -1852,13 +1828,7 @@ export const onUserBanned = onDocumentUpdated(
 
     const userId = event.params.userId;
     const userName = afterData.name || "Użytkowniku";
-    const privateProfileDoc = await db.collection("users")
-      .doc(userId)
-      .collection("private")
-      .doc("profile")
-      .get();
-    const privateProfile = privateProfileDoc.data() || {};
-    const userEmail = privateProfile.email || afterData.email || "";
+    const {email: userEmail, emailEnabled} = await getUserContact(userId);
     const banReason = afterData.banReason || "Naruszenie regulaminu";
     const fcmTokens = await getFcmTokens(userId, afterData);
 
@@ -1902,9 +1872,6 @@ export const onUserBanned = onDocumentUpdated(
     // --- Email ---
     if (userEmail) {
       // Check email opt-in (user can opt out of notification emails)
-      const emailEnabled = privateProfile.emailNotificationsEnabled ??
-        afterData.emailNotificationsEnabled ??
-        true;
       if (!emailEnabled) {
         console.log(`Ban email skipped for ${userId} - opted out of email notifications`);
         return;
