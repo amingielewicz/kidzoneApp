@@ -327,10 +327,11 @@ export default function PlacesPage() {
               Zamknij
             </Button>
           </DialogActions>
+          {toast}
         </Dialog>
       )}
       {actionDialog}
-      {toast}
+      {!detail && toast}
     </>
   );
 }

@@ -42,9 +42,10 @@ interface ReportDialogProps {
   report: AnyReport;
   onClose: () => void;
   onStatus: (status: ReportStatus) => void;
+  toast: ReactNode;
 }
 
-export function ReportDialog({ kind, report, onClose, onStatus }: ReportDialogProps) {
+export function ReportDialog({ kind, report, onClose, onStatus, toast }: ReportDialogProps) {
   const review = useLookup(reviews, [report.reviewId ?? ''])[report.reviewId ?? ''];
   const placeId = report.placeId ?? review?.placeId ?? '';
   const place = useLookup(placeNames, [placeId])[placeId];
@@ -135,6 +136,7 @@ export function ReportDialog({ kind, report, onClose, onStatus }: ReportDialogPr
           Zamknij
         </Button>
       </DialogActions>
+      {toast}
     </Dialog>
   );
 }

@@ -327,6 +327,7 @@ export default function ReportsPage() {
 
       {detail && (
         <ReportDialog
+          toast={toast}
           kind={kind}
           report={detail}
           onClose={() => setDetail(null)}
@@ -334,7 +335,7 @@ export default function ReportsPage() {
         />
       )}
       {actionDialog}
-      {toast}
+      {!detail && toast}
     </>
   );
 }

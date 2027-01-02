@@ -240,6 +240,7 @@ export default function ChangeRequestsPage() {
 
       {detail && (
         <ChangeRequestDialog
+          toast={toast}
           request={detail}
           onClose={() => setDetail(null)}
           onApprove={() => askApprove(detail)}
@@ -252,7 +253,7 @@ export default function ChangeRequestsPage() {
         />
       )}
       {actionDialog}
-      {toast}
+      {!detail && toast}
     </>
   );
 }
