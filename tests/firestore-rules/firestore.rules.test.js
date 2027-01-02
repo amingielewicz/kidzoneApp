@@ -8,6 +8,7 @@ import { setLogLevel } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createCounted, nextCounter } from './dailyCounter.js';
+import { newPlace, newReview, photoUrl, TEST_TS } from './fixtures.js';
 
 let testEnv;
 
@@ -16,16 +17,13 @@ const OWNER_UID = 'owner-user';
 const OTHER_UID = 'other-user';
 const ADMIN_UID = 'admin-user';
 
-// Constant timestamp for stable tests
-const TEST_TS = 1700000000000;
-
 vi.setConfig({
   testTimeout: 30_000,
   hookTimeout: 30_000,
 });
 
 function authedDb(uid, claims = {}) {
-  return testEnv.authenticatedContext(uid, claims).firestore();
+  return testEnv.authenticatedContext(uid, { email_verified: true, ...claims }).firestore();
 }
 
 function publicDb() {
@@ -151,14 +149,7 @@ describe('places rules', () => {
     // 1. Without TOS -> Fail
     const db = authedDb(OWNER_UID);
     await assertFails(
-      db.doc('places/place-1').set({
-        name: 'Playground',
-        ownerUserId: OWNER_UID,
-        averageRating: 0,
-        reviewsCount: 0,
-        photoUrls: [],
-        photoHashes: {},
-      })
+      db.doc('places/place-1').set(newPlace('place-1', OWNER_UID))
     );
 
     // 2. With TOS -> Succeed
@@ -168,14 +159,7 @@ describe('places rules', () => {
     });
 
     await assertSucceeds(
-      createCounted(db, OWNER_UID, 'places', 'places/place-1', {
-        name: 'Playground',
-        ownerUserId: OWNER_UID,
-        averageRating: 0,
-        reviewsCount: 0,
-        photoUrls: [],
-        photoHashes: {},
-      })
+      createCounted(db, OWNER_UID, 'places', 'places/place-1', newPlace('place-1', OWNER_UID))
     );
   });
 });
@@ -315,28 +299,17 @@ describe('reviews rules', () => {
 
     // 1. Without TOS -> Fail
     await assertFails(
-      db.doc('reviews/review-1').set({
-        userId: OWNER_UID,
-        placeId: 'place-1',
-        rating: 5,
-        photoUrls: [],
-        photoHashes: {},
-      })
+      db.doc(`reviews/place-1_${OWNER_UID}`).set(newReview('place-1', OWNER_UID))
     );
 
     // 2. With TOS -> Succeed
     await seed(`users/${OWNER_UID}`, {
+      name: 'Owner',
       tosAcceptedAtMillis: TEST_TS
     });
 
     await assertSucceeds(
-      createCounted(db, OWNER_UID, 'reviews', 'reviews/review-1', {
-        userId: OWNER_UID,
-        placeId: 'place-1',
-        rating: 5,
-        photoUrls: [],
-        photoHashes: {},
-      })
+      createCounted(db, OWNER_UID, 'reviews', `reviews/place-1_${OWNER_UID}`, newReview('place-1', OWNER_UID))
     );
   });
 });
@@ -420,7 +393,8 @@ describe('account deletion rules', () => {
 
 describe('photos on legacy places', () => {
   const A = 'https://example.com/a';
-  const B = 'https://example.com/b';
+  const B = photoUrl('places', OTHER_UID);
+  const OWN = photoUrl('places', OWNER_UID);
   // Zdjęcie sprzed wprowadzenia hashy: `photoHashes` jest puste.
   const legacy = {
     ownerUserId: OWNER_UID,
@@ -441,7 +415,11 @@ describe('photos on legacy places', () => {
     const added = { photoUrls: [A, B], photoHashes: { [B]: 'hash' }, photoUploadedBy: { [B]: OTHER_UID } };
     await assertSucceeds(authedDb(OTHER_UID).doc('places/p1').update(added));
     await seed('places/p1', legacy);
-    await assertSucceeds(authedDb(OWNER_UID).doc('places/p1').update(added));
+    await assertSucceeds(
+      authedDb(OWNER_UID).doc('places/p1').update({
+        photoUrls: [A, OWN], photoHashes: { [OWN]: 'hash' }, photoUploadedBy: { [OWN]: OWNER_UID },
+      })
+    );
   });
 
   it('requires a hash also when an admin adds a photo', async () => {
@@ -459,9 +437,9 @@ describe('photos on legacy places', () => {
 
   it('still rejects new photos without a hash and more than five photos', async () => {
     const db = authedDb(OWNER_UID);
-    await assertFails(db.doc('places/p1').update({ photoUrls: [A, B] }));
+    await assertFails(db.doc('places/p1').update({ photoUrls: [A, OWN] }));
     await assertFails(db.doc('places/p1').update({ photoHashes: { 'https://example.com/x': 'h' } }));
-    const more = [1, 2, 3, 4, 5].map((n) => `https://example.com/${n}`);
+    const more = [1, 2, 3, 4, 5].map((n) => photoUrl('places', OWNER_UID, `photo-${n}`));
     await assertFails(
       db.doc('places/p1').update({
         photoUrls: [A, ...more],
@@ -472,18 +450,19 @@ describe('photos on legacy places', () => {
 
   it('lets another user add the first and the next photo', async () => {
     const db = authedDb(OTHER_UID);
+    const next = photoUrl('places', OTHER_UID, 'photo-2');
     const { photoUrls, photoHashes, ...withoutPhotos } = legacy;
     await seed('places/p1', withoutPhotos);
     await assertSucceeds(
       db.doc('places/p1').update({
-        photoUrls: [A], photoHashes: { [A]: 'a' }, photoUploadedBy: { [A]: OTHER_UID },
+        photoUrls: [B], photoHashes: { [B]: 'b' }, photoUploadedBy: { [B]: OTHER_UID },
       })
     );
     await assertSucceeds(
       db.doc('places/p1').update({
-        photoUrls: [A, B],
-        photoHashes: { [A]: 'a', [B]: 'b' },
-        photoUploadedBy: { [A]: OTHER_UID, [B]: OTHER_UID },
+        photoUrls: [B, next],
+        photoHashes: { [B]: 'b', [next]: 'n' },
+        photoUploadedBy: { [B]: OTHER_UID, [next]: OTHER_UID },
       })
     );
     await assertFails(db.doc('places/p1').update({ name: 'Cudza zmiana' }));
@@ -539,14 +518,7 @@ describe('photos on legacy places', () => {
 });
 
 describe('daily limits', () => {
-  const place = {
-    name: 'Park',
-    ownerUserId: OWNER_UID,
-    averageRating: 0,
-    reviewsCount: 0,
-    photoUrls: [],
-    photoHashes: {},
-  };
+  const place = (id) => newPlace(id, OWNER_UID);
   const counterPath = `daily_limits/${OWNER_UID}_places`;
   const hoursAgo = (hours) => new Date(Date.now() - hours * 60 * 60 * 1000);
   const usedUp = (windowStartAt) => ({ kind: 'places', count: 10, windowStartAt, lastAt: windowStartAt, lastPath: 'places/old' });
@@ -557,8 +529,8 @@ describe('daily limits', () => {
 
   it('stops the eleventh place of the day', async () => {
     const db = authedDb(OWNER_UID);
-    for (let i = 1; i <= 10; i++) await assertSucceeds(createCounted(db, OWNER_UID, 'places', `places/p${i}`, place));
-    await assertFails(createCounted(db, OWNER_UID, 'places', 'places/p11', place));
+    for (let i = 1; i <= 10; i++) await assertSucceeds(createCounted(db, OWNER_UID, 'places', `places/p${i}`, place(`p${i}`)));
+    await assertFails(createCounted(db, OWNER_UID, 'places', 'places/p11', place('p11')));
     await assertSucceeds(createCounted(db, OWNER_UID, 'reports', 'place_reports/r1', {
       placeId: 'p1', reporterId: OWNER_UID, reason: 'OTHER', comment: '', status: 'pending', createdAtMillis: TEST_TS,
     }));
@@ -570,7 +542,7 @@ describe('daily limits', () => {
       const { ref, data } = await nextCounter(authedDb(OTHER_UID), OTHER_UID, 'places', 'places/new');
       const batch = db.batch();
       batch.set(db.doc(counterPath), data);
-      batch.set(db.doc('places/new'), place);
+      batch.set(db.doc('places/new'), place('new'));
       expect(ref.id).toBe(`${OTHER_UID}_places`);
       return batch.commit();
     };
@@ -582,17 +554,17 @@ describe('daily limits', () => {
 
   it('does not accept a new document without its own count', async () => {
     const db = authedDb(OWNER_UID);
-    await assertFails(db.doc('places/p1').set(place));
+    await assertFails(db.doc('places/p1').set(place('p1')));
 
-    await assertSucceeds(createCounted(db, OWNER_UID, 'places', 'places/p1', place));
+    await assertSucceeds(createCounted(db, OWNER_UID, 'places', 'places/p1', place('p1')));
     await assertSucceeds(db.doc('places/p1').delete());
-    await assertFails(db.doc('places/p1').set(place));
+    await assertFails(db.doc('places/p1').set(place('p1')));
 
     const { ref, data } = await nextCounter(db, OWNER_UID, 'places', 'places/p2');
     const batch = db.batch();
     batch.set(ref, data);
-    batch.set(db.doc('places/p2'), place);
-    batch.set(db.doc('places/p3'), place);
+    batch.set(db.doc('places/p2'), place('p2'));
+    batch.set(db.doc('places/p3'), place('p3'));
     await assertFails(batch.commit());
   });
 
@@ -605,13 +577,13 @@ describe('daily limits', () => {
     await assertFails(own.set((await nextCounter(authedDb(OTHER_UID), OTHER_UID, 'places', 'places/x')).data));
     await assertFails(authedDb(OTHER_UID).doc(counterPath).get());
     await assertFails(publicDb().doc(counterPath).get());
-    await assertFails(createCounted(authedDb(OWNER_UID), OWNER_UID, 'unknown', 'places/x', place));
+    await assertFails(createCounted(authedDb(OWNER_UID), OWNER_UID, 'unknown', 'places/x', place('x')));
   });
 
   it('does not apply to administrators', async () => {
     await seed(`users/${ADMIN_UID}`, { tosAcceptedAtMillis: TEST_TS });
     const db = authedDb(ADMIN_UID, { admin: true });
-    for (let i = 1; i <= 11; i++) await assertSucceeds(db.doc(`places/a${i}`).set({ ...place, ownerUserId: ADMIN_UID }));
+    for (let i = 1; i <= 11; i++) await assertSucceeds(db.doc(`places/a${i}`).set(newPlace(`a${i}`, ADMIN_UID)));
   });
 
   it('accepts contact messages only from the function', async () => {

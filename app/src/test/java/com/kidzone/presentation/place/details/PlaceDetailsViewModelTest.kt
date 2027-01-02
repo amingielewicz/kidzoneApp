@@ -178,22 +178,21 @@ class PlaceDetailsViewModelTest {
         }
 
         @Test
-        fun `second attempt to add a review keeps its id`() = runTest {
+        fun `a person has one review id per place`() = runTest {
             val saved = mutableListOf<Review>()
             every { authRepository.currentUser } returns MutableStateFlow(TestFixtures.user(id = "reviewer"))
             coEvery { placeRepository.getPlace(placeId) } returns OpResult.success(TestFixtures.place(id = placeId))
             coEvery { reviewRepository.addReview(capture(saved)) } returns OpResult.failure(Exception("timeout"))
             viewModel = createViewModel()
             advanceUntilIdle()
-            viewModel.openAddReviewSheet()
 
             repeat(2) {
+                viewModel.openAddReviewSheet()
                 viewModel.submitReview(rating = 4, comment = "ok")
                 advanceUntilIdle()
             }
 
-            assertEquals(2, saved.size)
-            assertEquals(saved[0].id, saved[1].id)
+            assertEquals(List(2) { "${placeId}_reviewer" }, saved.map { it.id })
         }
 
         @Test

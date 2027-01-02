@@ -71,6 +71,22 @@ export function safePhotoUrl(url: unknown): string {
 }
 
 /**
+ * Ścieżka zdjęcia miejsca lub opinii w naszym bucketcie. Pusta dla każdego innego adresu, bo `photoUrl`
+ * pochodzi od użytkownika, a funkcja kasuje plik z pełnymi uprawnieniami.
+ */
+export function photoStoragePath(photoUrl: unknown, bucketName: string): string {
+  try {
+    const url = new URL(String(photoUrl));
+    const [, bucket, file] = /^\/v0\/b\/([^/]+)\/o\/([^/]+)$/.exec(url.pathname) ?? [];
+    if (url.origin !== "https://firebasestorage.googleapis.com" || bucket !== bucketName) return "";
+    const path = decodeURIComponent(file);
+    return /^(places|reviews)\/./.test(path) ? path : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Adres do pożegnalnego maila z usuniętego `private/profile`. Pusty, gdy brak adresu
  * lub konto usunął administrator (wtedy wychodzi osobny email z powodem).
  */
@@ -117,11 +133,11 @@ export function removePhotoFields(data: Record<string, unknown>, photoUrl: strin
 }
 
 /**
- * Zgłoszenie można też rozwiązać bez usuwania zdjęcia. Wtedy zdjęcie jest nadal używane,
- * więc sprzątanie nie może skasować jego pliku. Pole `action` ustawia `adminDeletePhoto`.
+ * Plik, którego `adminDeletePhoto` nie zdołała skasować. Zgłoszenie można też rozwiązać bez usuwania
+ * zdjęcia; wtedy zdjęcie jest nadal używane i sprzątanie nie może go ruszyć.
  */
-export function wasPhotoDeletedByAdmin(report: Record<string, unknown>): boolean {
-  return report.status === "resolved" && report.action === "deleted";
+export function leftoverPhotoPath(report: Record<string, unknown>): string {
+  return report.action === "deleted" && typeof report.leftoverFile === "string" ? report.leftoverFile : "";
 }
 
 export function mapReason(reason: string): string {

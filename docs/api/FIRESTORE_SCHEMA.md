@@ -147,7 +147,7 @@ Zasady:
 - `userId` odpowiada zalogowanemu użytkownikowi,
 - pola moderacyjne są chronione,
 - zapis aktualizuje agregaty miejsca po stronie zaufanej,
-- duplikaty opinii dla tego samego użytkownika i miejsca są kontrolowane,
+- identyfikator to `{placeId}_{userId}`, więc użytkownik ma jedną opinię o miejscu (starsze opinie mają losowe identyfikatory),
 - po account deletion opinia jest usuwana albo anonimizowana zgodnie z polityką.
 
 ## reports

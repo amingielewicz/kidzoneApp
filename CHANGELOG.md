@@ -17,6 +17,11 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
+- Każdy może mieć jedną opinię o danym miejscu: można ją edytować albo usunąć i napisać nową.
+- Dodawanie treści i zdjęć wymaga potwierdzonego adresu e-mail, a zablokowane konto nie zmieni nazwy ani avatara.
+- Serwer sprawdza długość i rodzaj danych oraz przyjmuje tylko zdjęcia wysłane przez aplikację. Nazwa użytkownika, imię i nazwisko mają do 50 znaków.
+- Usuwanie zdjęć i kont w panelu jest pewniejsze, a odebranie roli administratora od razu wyłącza operacje w panelu.
+- Adresy e-mail znikają z dziennika działań administratora po 90 dniach.
 - Dzienne limity na konto: 10 miejsc, 30 opinii, 20 zgłoszeń, 20 propozycji zmian, 60 zdjęć, 10 zmian avatara i 5 wiadomości. Nie dotyczą administratorów.
 - Linki z e-maili o koncie (potwierdzenie adresu, zmiana adresu, nowe hasło) otwierają stronę kidZone po polsku lub angielsku; nowe hasło ma tam te same wymagania co w aplikacji.
 - Za znak specjalny w haśle nie są już uznawane m.in. „+” i „=”, bo nie uznaje ich Firebase.

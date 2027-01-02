@@ -6,11 +6,13 @@ on:
     paths:
       - 'functions/**'
       - 'app/src/main/java/com/kidzone/domain/model/Amenity.kt'
+      - 'public/assets/password-rules.js'
   pull_request:
     branches: [main]
     paths:
       - 'functions/**'
       - 'app/src/main/java/com/kidzone/domain/model/Amenity.kt'
+      - 'public/assets/password-rules.js'
 
 concurrency:
   group: functions-${{ github.ref }}
@@ -41,6 +43,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Test
+        run: npm test
 
       - name: TypeScript compile
         run: npx tsc --noEmit

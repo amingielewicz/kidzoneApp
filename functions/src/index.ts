@@ -14,15 +14,17 @@ import {
   mapReason,
   mapReviewReason,
   isFirstTermsAcceptance,
+  leftoverPhotoPath,
   mapUserReason,
+  photoStoragePath,
   removePhotoFields,
   renderAdminResponse,
   safePhotoUrl,
   waitUntil,
-  wasPhotoDeletedByAdmin,
 } from "./adminHelpers";
 import {anonymizeUserContent} from "./accountDeletion";
 import {amenityNames} from "./amenities";
+import {forgetAuditEmails} from "./auditLog";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {
   ADMIN_EMAIL_QUOTAS, ADMIN_EMAILS_PER_DAY, ADMIN_LIMIT_NOTICE_QUOTAS, authEmailQuotas, clientIp, contactQuotas, farewellQuotas,
@@ -106,7 +108,8 @@ async function verifyAdminRequest(
     return null;
   }
   try {
-    const decoded = await admin.auth().verifyIdToken(idToken);
+    // `true`: po odebraniu roli wydany wcześniej token przestaje działać od razu.
+    const decoded = await admin.auth().verifyIdToken(idToken, true);
     const uid = decoded.uid;
 
     // Claim ustawia tylko onAdminRoleChanged na podstawie `user_roles`
@@ -1161,21 +1164,11 @@ export const adminDeletePhoto = onRequest(
         return;
       }
 
-      // 1. Usuń zdjęcie z Firebase Storage
-      if (photoUrl) {
-        try {
-          const filePath = decodeStoragePath(photoUrl);
-          if (filePath) {
-            const bucket = admin.storage().bucket();
-            await bucket.file(filePath).delete();
-          }
-        } catch (storageErr) {
-          console.warn(`Could not delete photo from storage: ${storageErr}`);
-        }
-      }
-
-      // 2. Usuń URL z dokumentów reviews/places które go zawierają + znajdź uploaderaa
+      // 1. Znajdź reviews/places ze zdjęciem i jego autora, potem usuń plik i URL. Plik kasujemy tylko wtedy,
+      // gdy zdjęcie jest gdzieś wyświetlane, bo adres w zgłoszeniu podaje użytkownik.
       let uploaderUserId = "";
+      let isDisplayed = false;
+      let leftoverFile = "";
       if (photoUrl) {
         // Szukaj w reviews
         const reviewsSnap = await db.collection("reviews")
@@ -1199,14 +1192,17 @@ export const adminDeletePhoto = onRequest(
           }
         });
 
+        isDisplayed = !reviewsSnap.empty || !placesSnap.empty;
+        if (isDisplayed) leftoverFile = await deletePhotoFile(photoUrl);
         await batch.commit();
       }
 
-      // 3. Oznacz zgłoszenie jako resolved
+      // 2. Oznacz zgłoszenie jako resolved
       await db.collection("photo_reports").doc(reportId).update({
         status: "resolved",
         resolvedAtMillis: Date.now(),
         action: "deleted",
+        ...(leftoverFile && {leftoverFile}),
       });
 
       // Log audit
@@ -1216,7 +1212,7 @@ export const adminDeletePhoto = onRequest(
         reason,
       });
 
-      // 4. Wyślij email do osoby, która uploadowała zdjęcie
+      // 3. Wyślij email do osoby, która uploadowała zdjęcie
       let emailSent = false;
       if (uploaderUserId) {
         const uploader = await getUserContact(uploaderUserId);
@@ -1255,7 +1251,9 @@ export const adminDeletePhoto = onRequest(
 
       res.status(200).send(renderAdminResponse(
         "Zdjęcie usunięte",
-        `Zdjęcie zostało usunięte z Storage oraz ze wszystkich opinii i miejsc, które je zawierały. ${emailSent ? "Email z powiadomieniem wysłany do autora." : ""}`
+        `${isDisplayed
+          ? "Zdjęcie zostało usunięte ze wszystkich opinii i miejsc, które je zawierały."
+          : "Tego zdjęcia nie było już w żadnej opinii ani miejscu."} ${emailSent ? "Email z powiadomieniem wysłany do autora." : ""}`
       ));
     } catch (err) {
       console.error("adminDeletePhoto error:", err);
@@ -1308,17 +1306,19 @@ export const adminDismissPhotoReport = onRequest(
 );
 
 /**
- * Dekoduje Firebase Storage download URL na ścieżkę pliku w bucket-cie.
- * Format URL: https://firebasestorage.googleapis.com/v0/b/{bucket}/o/{path}?...
+ * Kasuje plik zdjęcia miejsca lub opinii; adres spoza naszego bucketu pomija.
+ * Zwraca ścieżkę pliku, którego nie udało się skasować, albo pusty tekst.
  */
-function decodeStoragePath(downloadUrl: string): string {
+async function deletePhotoFile(photoUrl: string): Promise<string> {
+  const bucket = admin.storage().bucket();
+  const path = photoStoragePath(photoUrl, bucket.name);
+  if (!path) return "";
   try {
-    const url = new URL(downloadUrl);
-    const pathSegment = url.pathname.split("/o/")[1];
-    if (!pathSegment) return "";
-    return decodeURIComponent(pathSegment);
-  } catch {
+    await bucket.file(path).delete({ignoreNotFound: true});
     return "";
+  } catch (err) {
+    console.warn("Could not delete photo from storage:", (err as {code?: unknown}).code);
+    return path;
   }
 }
 
@@ -1898,11 +1898,8 @@ export const adminDeleteUser = onRequest(
       // Przed usunięciem dokumentu: po błędzie administrator nadal widzi konto i może ponowić próbę.
       const anonymized = await anonymizeUserContent(db, userId);
 
-      try {
-        await admin.storage().bucket().deleteFiles({prefix: `avatars/${userId}/`});
-      } catch (storageErr) {
-        console.warn(`Could not delete avatar of ${userId}: ${storageErr}`);
-      }
+      // Błąd przerywa usuwanie, bo bez profilu nikt już nie znalazłby pozostawionego avatara.
+      await admin.storage().bucket().deleteFiles({prefix: `avatars/${userId}/`});
 
       // Znacznik dla onPrivateProfileDeleted: użytkownik dostaje niżej email z powodem, bez pożegnalnego.
       await db.collection("users").doc(userId).collection("private").doc("profile")
@@ -1984,23 +1981,20 @@ export const adminDeletePhotoFromPlace = onRequest(
       }
 
       const placeData = placeDoc.data();
-      const placeName = placeData?.name || "Nieznane miejsce";
+      if (!placeData?.photoUrls?.includes(photoUrl)) {
+        res.status(404).send(renderAdminResponse("Nie znaleziono", "Tego zdjęcia nie ma już w tym miejscu."));
+        return;
+      }
+
+      const placeName = placeData.name || "Nieznane miejsce";
       const photoUploadedBy: Record<string, string> = placeData?.photoUploadedBy || {};
       const uploaderId = photoUploadedBy[photoUrl] || "";
 
       // Usuń URL z photoUrls oraz powiązany hash i autora
-      await db.collection("places").doc(placeId).update(removePhotoFields(placeData || {}, photoUrl));
+      await db.collection("places").doc(placeId).update(removePhotoFields(placeData, photoUrl));
 
       // Usuń plik z Storage
-      try {
-        const filePath = decodeStoragePath(photoUrl);
-        if (filePath) {
-          const bucket = admin.storage().bucket();
-          await bucket.file(filePath).delete();
-        }
-      } catch (storageErr) {
-        console.warn(`Could not delete photo from storage: ${storageErr}`);
-      }
+      await deletePhotoFile(photoUrl);
 
       // Log audit
       await logAudit(adminUid, "DELETE_PHOTO_FROM_PLACE", {
@@ -2373,23 +2367,11 @@ export const dailyCleanup = onSchedule(
         .get();
 
       for (const doc of resolvedPhotoReports.docs) {
-        const data = doc.data();
-        const photoUrl = data.photoUrl;
-        if (photoUrl && wasPhotoDeletedByAdmin(data)) {
+        const path = leftoverPhotoPath(doc.data());
+        if (path) {
           try {
-            const bucket = admin.storage().bucket();
-            // Extract path from download URL
-            const urlPath = decodeURIComponent(
-              photoUrl.split("/o/")[1]?.split("?")[0] || ""
-            );
-            if (urlPath) {
-              const file = bucket.file(urlPath);
-              const [exists] = await file.exists();
-              if (exists) {
-                await file.delete();
-                results.orphanedPhotosDeleted++;
-              }
-            }
+            await admin.storage().bucket().file(path).delete({ignoreNotFound: true});
+            results.orphanedPhotosDeleted++;
           } catch (photoErr) {
             // Best-effort — don't fail the whole job for one photo
             console.warn(`dailyCleanup: failed to delete photo from report ${doc.id}:`, photoErr);
@@ -2457,6 +2439,14 @@ export const dailyCleanup = onSchedule(
       await batch.commit();
     } catch (err) {
       console.error("dailyCleanup: daily limits error:", err);
+    }
+
+    // ─── 6. Adresy e-mail w dzienniku działań administratora (>90 dni) ───
+    try {
+      const forgotten = await forgetAuditEmails(db, Date.now());
+      if (forgotten > 0) console.log(`dailyCleanup: removed ${forgotten} e-mail addresses from audit logs`);
+    } catch (err) {
+      console.error("dailyCleanup: audit logs error:", err);
     }
 
     console.log("dailyCleanup: completed", results);

@@ -38,6 +38,7 @@ import com.kidzone.domain.model.PlaceCategory
 import com.kidzone.presentation.common.AmenitiesFlowGrid
 import com.kidzone.presentation.common.RequiredFieldLabel
 import com.kidzone.presentation.common.style
+import com.kidzone.presentation.place.add.PLACE_DESCRIPTION_MAX_LENGTH
 import com.kidzone.presentation.place.add.PLACE_NAME_MAX_LENGTH
 import com.kidzone.ui.theme.readableOnSurface
 
@@ -114,7 +115,7 @@ fun SuggestEditSheet(
 
             OutlinedTextField(
                 value = description,
-                onValueChange = { description = it },
+                onValueChange = { description = it.take(PLACE_DESCRIPTION_MAX_LENGTH) },
                 label = { Text(stringResource(R.string.place_description_label)) },
                 minLines = 2,
                 maxLines = 4,

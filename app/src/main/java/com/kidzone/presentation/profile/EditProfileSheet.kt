@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.kidzone.R
 import com.kidzone.presentation.common.OfflineAwareSubmitButton
+import com.kidzone.utils.AppConfig
 import com.kidzone.utils.UiText
 import kotlinx.coroutines.launch
 
@@ -144,7 +145,7 @@ fun EditProfileSheet(
 
             OutlinedTextField(
                 value = displayName,
-                onValueChange = { displayName = it },
+                onValueChange = { displayName = it.take(AppConfig.USER_NAME_MAX_LENGTH) },
                 label = { RequiredFieldLabel(stringResource(R.string.login_nick_label)) },
                 supportingText = {
                     if (displayName.isBlank()) {
@@ -163,7 +164,7 @@ fun EditProfileSheet(
 
             OutlinedTextField(
                 value = firstName,
-                onValueChange = { firstName = it },
+                onValueChange = { firstName = it.take(AppConfig.USER_NAME_MAX_LENGTH) },
                 label = { Text(stringResource(R.string.first_name)) },
                 singleLine = true,
                 enabled = !isSaving,
@@ -174,7 +175,7 @@ fun EditProfileSheet(
 
             OutlinedTextField(
                 value = lastName,
-                onValueChange = { lastName = it },
+                onValueChange = { lastName = it.take(AppConfig.USER_NAME_MAX_LENGTH) },
                 label = { Text(stringResource(R.string.last_name)) },
                 singleLine = true,
                 enabled = !isSaving,

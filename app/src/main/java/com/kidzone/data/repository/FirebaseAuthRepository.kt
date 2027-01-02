@@ -31,6 +31,7 @@ import com.kidzone.domain.model.User
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.SignInProvider
 import com.kidzone.domain.service.ImageCompressorPort
+import com.kidzone.utils.AppConfig
 import com.kidzone.utils.AuthException
 import com.kidzone.utils.DateUtils
 import com.kidzone.utils.OpResult
@@ -884,7 +885,7 @@ class FirebaseAuthRepository @Inject constructor(
             val snap = docRef.get().await()
             val now = System.currentTimeMillis()
             if (!snap.exists()) {
-                val displayName = firebaseUser.displayName.orEmpty()
+                val displayName = firebaseUser.displayName.orEmpty().take(AppConfig.USER_NAME_MAX_LENGTH)
                 val userDto = UserDto(
                     id = firebaseUser.uid,
                     name = displayName,

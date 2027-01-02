@@ -7,10 +7,10 @@ import {
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { createCounted } from './dailyCounter.js';
+import { newPlace, TEST_TS } from './fixtures.js';
 import { describe, it, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 const PROJECT_ID = 'kidzone-rules-test-spec';
-const TEST_TS = 1700000000000;
 
 let testEnv: RulesTestEnvironment;
 
@@ -40,7 +40,7 @@ beforeEach(async () => {
 });
 
 function authedDb(uid: string, claims?: Record<string, unknown>) {
-  return testEnv.authenticatedContext(uid, claims).firestore();
+  return testEnv.authenticatedContext(uid, { email_verified: true, ...claims }).firestore();
 }
 
 async function seed(path: string, data: Record<string, unknown>) {
@@ -66,14 +66,7 @@ describe('Mandatory TOS Flow', () => {
     await seed('users/user1', { name: 'User 1', role: 'user' });
     const db = authedDb('user1');
     await assertFails(
-      db.doc('places/p1').set({
-        name: 'Place 1',
-        ownerUserId: 'user1',
-        averageRating: 0,
-        reviewsCount: 0,
-        photoUrls: [],
-        photoHashes: {},
-      })
+      db.doc('places/p1').set(newPlace('p1', 'user1'))
     );
   });
 
@@ -85,15 +78,7 @@ describe('Mandatory TOS Flow', () => {
     });
     const db = authedDb('user1');
     await assertSucceeds(
-      createCounted(db, 'user1', 'places', 'places/p1', {
-        name: 'Place 1',
-        ownerUserId: 'user1',
-        averageRating: 0,
-        reviewsCount: 0,
-        photoUrls: [],
-        photoHashes: {},
-        createdAtMillis: TEST_TS
-      })
+      createCounted(db, 'user1', 'places', 'places/p1', newPlace('p1', 'user1'))
     );
   });
 });

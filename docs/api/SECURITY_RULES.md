@@ -1,6 +1,6 @@
 # Firestore Security Rules
 
-Ostatnia aktualizacja: 2026-07-13
+Ostatnia aktualizacja: 2027-01-02
 
 ## Cel
 
@@ -31,7 +31,22 @@ Użytkownik nie może samodzielnie ustawić między innymi:
 - `isBanned`,
 - pól rankingowych,
 - liczników moderacyjnych,
-- danych innego użytkownika.
+- danych innego użytkownika,
+- odznak za liczbę miejsc i opinii; aplikacja dopisuje tylko odznaki z rankingu.
+
+Dokumenty `users/{uid}`, `private/profile` i `private/messaging` przyjmują tylko znane pola. Nazwa, imię i nazwisko mają do 50 znaków (`AppConfig.USER_NAME_MAX_LENGTH`), a avatar to własny plik z magazynu aplikacji lub zdjęcie z konta Google.
+
+## Kto może dodawać treści
+
+Miejsca, opinie, zgłoszenia, propozycje zmian i pliki przyjmujemy od kont, które mają potwierdzony e-mail (`email_verified` w tokenie), nie są zablokowane i (poza plikami) zaakceptowały regulamin. Zablokowana osoba nie zmieni też nazwy ani avatara. Może zaakceptować regulamin, zmienić ustawienia powiadomień i napisać przez formularz kontaktowy.
+
+## Zdjęcia
+
+Adres nowego zdjęcia musi wskazywać plik z folderu jego autora w naszym buckecie. Nazwa bucketu jest wpisana w `areOwnPhotos` (`firestore.rules`), więc inny projekt Firebase wymaga zmiany tej funkcji. Reguły nie mają pętli, dlatego adresy są sprawdzane jako jeden połączony tekst.
+
+## Starsze treści
+
+Przy edycji sprawdzane są tylko zmienione pola i dodane zdjęcia. Dzięki temu miejsca i opinie sprzed tych zasad (dłuższe teksty, dawna kategoria, zdjęcia spoza magazynu) można dalej poprawiać.
 
 ## Dzienne limity
 
@@ -39,18 +54,21 @@ Nowe miejsca, opinie, zgłoszenia i propozycje zmian przechodzą tylko razem z l
 
 ## Miejsca
 
-- publiczny odczyt tylko dla dozwolonych statusów,
+- publiczny odczyt,
 - tworzenie przez zalogowanego użytkownika,
-- `createdBy` musi odpowiadać UID,
-- autor edytuje wyłącznie dozwolone pola,
-- status moderacji i pola agregowane są chronione,
+- `ownerUserId` musi odpowiadać UID, a pole `id` identyfikatorowi dokumentu,
+- nazwa do 50 znaków, opis i adres do 500, współrzędne jako liczby, kategoria z listy `PlaceCategory` (zgodność sprawdza `PlaceCategoryRulesTest`),
+- właściciel edytuje wyłącznie dozwolone pola,
+- pola agregowane, data dodania i autorzy istniejących zdjęć są chronieni,
 - usuwanie i moderacja zgodnie z rolą i polityką produktu.
 
 ## Opinie
 
 - tworzenie przez zalogowanego użytkownika,
-- `userId` odpowiada UID,
-- `rating` ma zakres 1–5,
+- `userId` odpowiada UID, a `authorName` nazwie z profilu,
+- identyfikator to `{placeId}_{uid}` (`Review.idFor`), więc każdy ma jedną opinię o miejscu; po usunięciu można napisać nową,
+- `rating` to liczba całkowita 1–5, komentarz ma do 500 znaków, a zdjęć jest najwyżej 3,
+- po zmianie nazwy w profilu starsze opinie zachowują poprzednią,
 - autor zarządza własną opinią,
 - pola moderacyjne i agregaty nie są edytowalne przez klienta,
 - reguły ograniczają niepożądane dodatkowe pola.

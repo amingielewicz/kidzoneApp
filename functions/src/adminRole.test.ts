@@ -13,24 +13,28 @@ function fakeAuth(error?: unknown) {
   const setCustomUserClaims = vi.fn(async () => {
     if (error) throw error;
   });
-  return {auth: {setCustomUserClaims} as unknown as Auth, setCustomUserClaims};
+  const revokeRefreshTokens = vi.fn(async () => undefined);
+  const auth = {setCustomUserClaims, revokeRefreshTokens} as unknown as Auth;
+  return {auth, setCustomUserClaims, revokeRefreshTokens};
 }
 
 describe("syncAdminClaim", () => {
   it("grants the claim from the non-public roles collection", async () => {
     const {db, collection, doc} = fakeDb({role: "admin"});
-    const {auth, setCustomUserClaims} = fakeAuth();
+    const {auth, setCustomUserClaims, revokeRefreshTokens} = fakeAuth();
     expect(await syncAdminClaim(db, auth, "u1")).toBe(true);
     expect(collection).toHaveBeenCalledWith("user_roles");
     expect(doc).toHaveBeenCalledWith("u1");
     expect(setCustomUserClaims).toHaveBeenCalledWith("u1", {admin: true});
+    expect(revokeRefreshTokens).not.toHaveBeenCalled();
   });
 
-  it("removes the claim when the role is missing or different", async () => {
+  it("removes the claim and ends sessions when the role is missing or different", async () => {
     for (const data of [undefined, {role: "user"}]) {
-      const {auth, setCustomUserClaims} = fakeAuth();
+      const {auth, setCustomUserClaims, revokeRefreshTokens} = fakeAuth();
       expect(await syncAdminClaim(fakeDb(data).db, auth, "u1")).toBe(false);
       expect(setCustomUserClaims).toHaveBeenCalledWith("u1", {admin: false});
+      expect(revokeRefreshTokens).toHaveBeenCalledWith("u1");
     }
   });
 

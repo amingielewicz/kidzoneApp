@@ -6,6 +6,7 @@ import com.kidzone.R
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.utils.AuthException
 import com.kidzone.utils.OpResult
+import com.kidzone.utils.AppConfig
 import com.kidzone.utils.PasswordPolicy
 import com.kidzone.utils.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -106,7 +107,7 @@ class RegisterViewModel @Inject constructor(
 
     /** Aktualizuje nazwę użytkownika i czyści poprzedni błąd. */
     fun onNameChange(value: String) {
-        _uiState.update { it.copy(name = value, errorMessage = null) }
+        _uiState.update { it.copy(name = value.take(AppConfig.USER_NAME_MAX_LENGTH), errorMessage = null) }
     }
 
     /** Aktualizuje adres e-mail i czyści poprzedni błąd. */

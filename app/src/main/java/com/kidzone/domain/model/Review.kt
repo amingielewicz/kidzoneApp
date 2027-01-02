@@ -27,4 +27,9 @@ data class Review(
     val photoHashes: Map<String, String> = emptyMap(),
     val createdAtMillis: Long = 0L,
     val updatedAtMillis: Long = 0L
-)
+) {
+    companion object {
+        /** Jedno id na osobę i miejsce; drugą opinię odrzucają `firestore.rules`. */
+        fun idFor(placeId: String, userId: String): String = "${placeId}_$userId"
+    }
+}
