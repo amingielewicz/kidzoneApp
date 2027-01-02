@@ -175,19 +175,6 @@ export function authErrorReason(err: unknown): string {
   return message?.match(/\b[A-Z]+(?:_[A-Z]+)+\b/)?.[0] ?? code ?? "unknown";
 }
 
-/**
- * E-mail na poprzedni adres po zmianie adresu konta. Wysyła go sam Firebase, więc treść wkleja się
- * w konsoli z pliku `docs/backend/email-address-changed.html`, a `%...%` uzupełnia Firebase.
- */
-export function addressChangedTemplate(): string {
-  const html = wrapInTemplate("Adres e-mail Twojego konta został zmieniony", `
-        <p>Cześć!</p>
-        <p>Adres logowania do kidZone zmieniono na <strong>%NEW_EMAIL%</strong>.</p>
-        <p>Jeśli to Twoja zmiana, nie musisz nic robić. Jeśli nie, przywróć poprzedni adres i ustaw nowe hasło.</p>
-        ${emailButton("%LINK%", "Przywróć poprzedni adres")}`);
-  return html.slice(html.indexOf("<table"), html.indexOf("</body>")).trim() + "\n";
-}
-
 /** Najwyżej `max` wysyłek w ciągu ostatnich `minutes` minut. */
 export interface SendLimit {
   max: number;
