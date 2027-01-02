@@ -223,7 +223,7 @@ class LoginViewModelTest {
                 OpResult.failure(
                     AuthException.AccountBanned(
                         resId = R.string.ban_permanent,
-                        banReasonRes = R.string.ban_reason_spam
+                        banReason = UiText.DynamicString("Spam w opiniach")
                     )
                 )
 
@@ -237,6 +237,8 @@ class LoginViewModelTest {
             assertEquals(R.string.ban_permanent, (state.banMessage as UiText.StringResource).resId)
             assertTrue(state.banReason is UiText.StringResource)
             assertEquals(R.string.ban_reason_prefix, (state.banReason as UiText.StringResource).resId)
+            val reason = (state.banReason as UiText.StringResource).args.single()
+            assertEquals(UiText.DynamicString("Spam w opiniach"), reason)
             assertNull(state.message) // Ban message should not be in the snackbar message
             assertFalse(state.isSignedIn)
         }
@@ -299,7 +301,7 @@ class LoginViewModelTest {
                 OpResult.failure(
                     AuthException.AccountBanned(
                         resId = R.string.ban_permanent,
-                        banReasonRes = R.string.ban_reason_abuse
+                        banReason = UiText.StringResource(R.string.ban_reason_abuse)
                     )
                 )
 

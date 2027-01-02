@@ -554,9 +554,11 @@
     <string name="ban_reason_prefix">Powód: %1$s</string>
     <string name="ban_reason_spam">Rozsyłanie spamu lub niechcianych treści</string>
     <string name="ban_reason_abuse">Naruszenie zasad społeczności lub nękanie</string>
-    <string name="ban_reason_fraud"> Podejrzana aktywność lub oszustwo</string>
+    <string name="ban_reason_fraud">Podejrzana aktywność lub oszustwo</string>
     <string name="ban_reason_terms_violation">Naruszenie regulaminu użytkowania</string>
     <string name="ban_reason_other">Inne naruszenia</string>
+    <string name="ban_contact">Napisz do nas</string>
+    <string name="no_mail_app">Nie znaleziono aplikacji pocztowej. Napisz na adres %1$s.</string>
     <string name="report_review_context">Zgłaszasz opinię użytkownika %1$s.</string>
     <string name="report_user_context">Zgłaszasz użytkownika %1$s. Zgłoszenie zobaczy tylko administrator.</string>
     <!-- Badges -->

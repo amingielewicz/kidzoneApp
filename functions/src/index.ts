@@ -7,6 +7,7 @@ import {FieldValue} from "firebase-admin/firestore";
 import * as nodemailer from "nodemailer";
 import {
   averageRating,
+  banEndText,
   escapeHtml,
   extractBearerToken,
   farewellRecipient,
@@ -1794,14 +1795,7 @@ export const onUserBanned = onDocumentUpdated(
     if (afterBanned === -1) {
       banInfo = "Twoje konto zostało zablokowane bezpowrotnie.";
     } else {
-      const date = new Date(afterBanned).toLocaleDateString("pl-PL", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-      banInfo = `Twoje konto zostało zablokowane do ${date}.`;
+      banInfo = `Twoje konto zostało zablokowane do ${banEndText(afterBanned)}.`;
     }
 
     // --- Push notification ---

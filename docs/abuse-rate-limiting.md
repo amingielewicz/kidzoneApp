@@ -46,7 +46,7 @@ Jak to działa:
 - `dailyCleanup` usuwa liczniki starsze niż 24 godziny.
 - Liczby są w `firestore.rules` i `DailyLimits.kt`; zgodności pilnuje `DailyLimitsTest`. Podniesienie limitu wymaga najpierw wdrożenia reguł, a obniżenie najpierw nowej aplikacji.
 - Koszt dodania: jeden dodatkowy zapis i około dwa odczyty.
-- Storage Rules czytają Firestore, więc konto usługi Storage potrzebuje roli `Firebase Rules Firestore Service Agent` (Firebase CLI pyta o nią przy wdrożeniu reguł).
+- Storage Rules czytają Firestore, więc konto usługi Storage potrzebuje roli `Firebase Rules Firestore Service Agent` (bez niej nikt nie wyśle zdjęcia; Firebase CLI pyta o nią tylko w terminalu i tylko przy zmienionym pliku reguł, a poza terminalem po cichu ją pomija, więc wdrażaj z `--interactive --force`).
 
 Limity są na konto, więc nie chronią przed zakładaniem wielu kont. Do tego służy App Check.
 

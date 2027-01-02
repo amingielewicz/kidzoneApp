@@ -73,6 +73,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.res.colorResource
 import com.kidzone.presentation.common.SystemStatusIcons
 import com.kidzone.R
+import com.kidzone.utils.AppConfig
 import com.kidzone.presentation.common.NetworkStatus
 import com.kidzone.presentation.common.rememberNetworkStatus
 import com.kidzone.utils.UiText
@@ -364,15 +365,17 @@ fun LoginScreen(
                             )
                         }
 
-                        // Szczegółowy powód blokady
-                        val banReason = state.banReason
-                        if (banMessage != null && banReason != null) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = banReason.asString(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(horizontal = 4.dp)
+                        if (banMessage != null) {
+                            BanDetails(
+                                reason = state.banReason?.asString(),
+                                onMailAppMissing = {
+                                    viewModel.showErrorMessage(
+                                        UiText.StringResource(
+                                            R.string.no_mail_app,
+                                            AppConfig.PRIVACY_CONTACT_EMAIL
+                                        )
+                                    )
+                                }
                             )
                         }
 

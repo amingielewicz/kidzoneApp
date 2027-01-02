@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vitest";
 import {
   averageRating,
+  banEndText,
   escapeHtml,
   extractBearerToken,
   farewellRecipient,
@@ -18,6 +19,11 @@ import {
 } from "./adminHelpers";
 
 describe("adminHelpers", () => {
+  it("shows the end of a ban in Polish time, in winter and in summer", () => {
+    expect(banEndText(Date.UTC(2027, 0, 9, 19, 30))).toMatch(/09\.01\.2027.*20:30/);
+    expect(banEndText(Date.UTC(2027, 6, 9, 22, 30))).toMatch(/10\.07\.2027.*00:30/);
+  });
+
   it("cleans up only files left by adminDeletePhoto", () => {
     const leftoverFile = "places/u/p/photos/a.webp";
     expect(leftoverPhotoPath({action: "deleted", leftoverFile})).toBe(leftoverFile);

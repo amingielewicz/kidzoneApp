@@ -553,6 +553,8 @@
     <string name="ban_reason_fraud">Suspicious activity or fraud</string>
     <string name="ban_reason_terms_violation">Violation of terms of service</string>
     <string name="ban_reason_other">Other violations</string>
+    <string name="ban_contact">Contact us</string>
+    <string name="no_mail_app">No e-mail app found. Write to us at %1$s.</string>
     <string name="report_review_context">You are reporting user %1$s’s review.</string>
     <string name="report_user_context">You are reporting user %1$s. Only the administrator will see this report.</string>
     <!-- Badges -->

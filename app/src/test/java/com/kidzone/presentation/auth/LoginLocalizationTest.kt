@@ -42,8 +42,7 @@ class LoginLocalizationTest {
     @Test
     fun `account ban exposes localized fallback resource`() {
         val error = AuthException.AccountBanned(
-            resId = R.string.error_account_banned,
-            banReasonRes = R.string.ban_reason_spam
+            resId = R.string.error_account_banned
         )
 
         assertEquals(R.string.error_account_banned, error.messageRes)
