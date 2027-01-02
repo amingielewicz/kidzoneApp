@@ -298,10 +298,11 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(isChangeEmailOpen = false, accountActionError = null) } 
         }
     }
-    fun changeEmail(password: String, newEmail: String) {
+    /** Kolejność argumentów jak w `ChangeEmailDialog.onConfirm`; ekran przekazuje tę metodę wprost. */
+    fun changeEmail(newEmail: String, currentPassword: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isAccountActionInProgress = true, accountActionError = null) }
-            val result = authRepository.changeEmail(password, newEmail)
+            val result = authRepository.changeEmail(currentPassword = currentPassword, newEmail = newEmail)
             _uiState.update { state ->
                 when (result) {
                     is OpResult.Success -> state.copy(

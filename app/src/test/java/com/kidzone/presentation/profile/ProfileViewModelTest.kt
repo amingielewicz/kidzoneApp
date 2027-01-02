@@ -88,6 +88,21 @@ class ProfileViewModelTest {
         return vm
     }
 
+    @Test
+    fun `change email passes the address and the password in the order used by the dialog`() = runTest {
+        coEvery { authRepository.changeEmail(any(), any()) } returns OpResult.success(Unit)
+        viewModel = createViewModel()
+        // ChangeEmailDialog wywołuje onConfirm(newEmail, currentPassword).
+        val onConfirm: (String, String) -> Unit = viewModel::changeEmail
+
+        onConfirm("new@example.com", "Secret!1")
+        runCurrent()
+
+        coVerify(exactly = 1) {
+            authRepository.changeEmail(currentPassword = "Secret!1", newEmail = "new@example.com")
+        }
+    }
+
     @Nested
     @DisplayName("Initialization & Loading")
     inner class Initialization {
