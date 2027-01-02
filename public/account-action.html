@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#FFF3E6">
   <link rel="icon" type="image/png" href="/assets/kidzone-logo.png">
   <title>kidZone</title>
-  <script type="module" src="/reset-password.js"></script>
+  <script type="module" src="/account-action.js"></script>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 24px 12px; background: #F3F6F9; color: #2B3640; font: 16px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; }
@@ -52,6 +52,7 @@
       <p id="message" role="status"></p>
       <form id="form" hidden novalidate>
         <p class="account" id="account"></p>
+        <div id="reset">
         <!-- Dzięki temu polu menedżer haseł zapisze nowe hasło przy właściwym koncie. -->
         <input id="email" type="email" name="username" autocomplete="username" hidden readonly>
         <label id="password-label" for="password"></label>
@@ -62,11 +63,12 @@
           </button>
         </div>
         <ul id="rules"></ul>
+        </div>
         <p class="error" id="error" role="alert" hidden></p>
         <button class="submit" id="submit" type="submit" disabled></button>
       </form>
       <button class="submit" id="retry" type="button" hidden></button>
-      <noscript>Włącz obsługę JavaScript, aby ustawić nowe hasło. / Enable JavaScript to set a new password.</noscript>
+      <noscript>Włącz obsługę JavaScript, aby dokończyć. / Enable JavaScript to continue.</noscript>
     </main>
   </div>
 </body>

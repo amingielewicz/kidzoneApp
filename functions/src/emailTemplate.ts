@@ -126,17 +126,14 @@ const AUTH_TEXTS: Record<EmailLanguage, Record<AuthEmailType, AuthEmailText>> = 
 };
 
 /**
- * Ustawia język strony, na którą prowadzi link z Firebase Auth. Nowe hasło ustawia się na stronie
- * kidZone (`public/reset-password.html`), bo strona Firebase nie pokazuje naszych wymagań.
- * Domena zostaje z linku: klucz API strony działa tylko na niej.
+ * Zamienia stronę Firebase na stronę kidZone (`public/account-action.html`), która jest po polsku
+ * i pokazuje nasze wymagania hasła. Domena zostaje z linku: klucz API strony działa tylko na niej.
  */
-function pageLink(link: string, type: AuthEmailType, language: EmailLanguage): string {
-  let url = new URL(link);
-  const code = url.searchParams.get("oobCode");
-  if (type === "reset" && code) {
-    url = new URL("/reset-password", url.origin);
-    url.searchParams.set("oobCode", code);
-  }
+function pageLink(link: string, language: EmailLanguage): string {
+  const source = new URL(link).searchParams;
+  const url = new URL("/account-action", link);
+  url.searchParams.set("mode", source.get("mode") ?? "");
+  url.searchParams.set("oobCode", source.get("oobCode") ?? "");
   url.searchParams.set("lang", language);
   return url.toString();
 }
@@ -151,7 +148,7 @@ export function authEmail(
   const content = AUTH_TEXTS[language][type];
   const hello = language === "pl" ? "Cześć" : "Hi";
   const greeting = name ? `${hello}, ${name}!` : `${hello}!`;
-  const url = pageLink(link, type, language);
+  const url = pageLink(link, language);
   const html = wrapInTemplate(content.title, `
         <p>${escapeHtml(greeting)}</p>
         <p>${content.intro}</p>
@@ -176,6 +173,19 @@ export function greetingName(type: AuthEmailType, user: {displayName?: string; e
 export function authErrorReason(err: unknown): string {
   const {code, message} = (err ?? {}) as {code?: string; message?: string};
   return message?.match(/\b[A-Z]+(?:_[A-Z]+)+\b/)?.[0] ?? code ?? "unknown";
+}
+
+/**
+ * E-mail na poprzedni adres po zmianie adresu konta. Wysyła go sam Firebase, więc treść wkleja się
+ * w konsoli z pliku `docs/backend/email-address-changed.html`, a `%...%` uzupełnia Firebase.
+ */
+export function addressChangedTemplate(): string {
+  const html = wrapInTemplate("Adres e-mail Twojego konta został zmieniony", `
+        <p>Cześć!</p>
+        <p>Adres logowania do kidZone zmieniono na <strong>%NEW_EMAIL%</strong>.</p>
+        <p>Jeśli to Twoja zmiana, nie musisz nic robić. Jeśli nie, przywróć poprzedni adres i ustaw nowe hasło.</p>
+        ${emailButton("%LINK%", "Przywróć poprzedni adres")}`);
+  return html.slice(html.indexOf("<table"), html.indexOf("</body>")).trim() + "\n";
 }
 
 /** Najwyżej `max` wysyłek w ciągu ostatnich `minutes` minut. */
