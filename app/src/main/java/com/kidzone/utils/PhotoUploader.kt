@@ -9,6 +9,8 @@ import com.google.firebase.storage.UploadTask
 import com.kidzone.analytics.PerformanceTraces
 import com.kidzone.data.repository.DailyLimit
 import com.kidzone.data.repository.DailyLimits
+import com.kidzone.logging.logFailure
+import com.kidzone.logging.loggingFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.tasks.await
@@ -61,7 +63,7 @@ class PhotoUploader @Inject constructor(
         val fileName = "${UUID.randomUUID()}.webp"
         val path = "places/$ownerUserId/$placeId/photos/$fileName"
         val ref = storage.reference.child(path)
-        dailyLimits.reserveUpload(DailyLimit.PHOTOS, path)
+        loggingFailure("uploadPlacePhoto") { dailyLimits.reserveUpload(DailyLimit.PHOTOS, path) }
 
         val trace = performanceTraces.startTrace(
             PerformanceTraces.PHOTO_UPLOAD
@@ -101,6 +103,7 @@ class PhotoUploader @Inject constructor(
                 error = e
             )
         } catch (e: Exception) {
+            logFailure("uploadPlacePhoto", e)
             cancelUploadAndRethrow(
                 uploadTask = uploadTask,
                 trace = trace,
@@ -127,7 +130,7 @@ class PhotoUploader @Inject constructor(
         val fileName = "${UUID.randomUUID()}.webp"
         val path = "reviews/$ownerUserId/$reviewId/photos/$fileName"
         val ref = storage.reference.child(path)
-        dailyLimits.reserveUpload(DailyLimit.PHOTOS, path)
+        loggingFailure("uploadReviewPhoto") { dailyLimits.reserveUpload(DailyLimit.PHOTOS, path) }
 
         val trace = performanceTraces.startTrace(
             PerformanceTraces.PHOTO_UPLOAD
@@ -167,6 +170,7 @@ class PhotoUploader @Inject constructor(
                 error = e
             )
         } catch (e: Exception) {
+            logFailure("uploadReviewPhoto", e)
             cancelUploadAndRethrow(
                 uploadTask = uploadTask,
                 trace = trace,
@@ -181,8 +185,7 @@ class PhotoUploader @Inject constructor(
     suspend fun deletePhoto(
         downloadUrl: String
     ) {
-        val ref = getStorageReference(downloadUrl)
-        ref.delete().await()
+        loggingFailure("deletePhoto") { getStorageReference(downloadUrl).delete().await() }
     }
 
     suspend fun downloadPhotoBytes(

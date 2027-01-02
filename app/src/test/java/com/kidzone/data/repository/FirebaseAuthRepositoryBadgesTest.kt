@@ -31,6 +31,7 @@ class FirebaseAuthRepositoryBadgesTest {
         loginAttemptLimiter = mockk(),
         imageCompressor = mockk(),
         dailyLimits = mockk(relaxed = true),
+        analytics = mockk(relaxed = true),
         appContext = mockk(),
         externalScope = CoroutineScope(Job())
     )

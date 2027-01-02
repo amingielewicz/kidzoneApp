@@ -41,6 +41,7 @@ class FirebaseAuthRepositoryAvatarTest {
         loginAttemptLimiter = mockk(),
         imageCompressor = compressor,
         dailyLimits = dailyLimits,
+        analytics = mockk(relaxed = true),
         appContext = mockk(),
         externalScope = CoroutineScope(Job())
     )

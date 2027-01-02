@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.glance.appwidget.updateAll
 import com.kidzone.R
+import com.kidzone.analytics.AnalyticsHelper
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.EmailAuthProvider
@@ -31,6 +32,7 @@ import com.kidzone.domain.model.User
 import com.kidzone.domain.repository.AuthRepository
 import com.kidzone.domain.repository.SignInProvider
 import com.kidzone.domain.service.ImageCompressorPort
+import com.kidzone.logging.logFailure
 import com.kidzone.utils.AppConfig
 import com.kidzone.utils.AuthException
 import com.kidzone.utils.DateUtils
@@ -54,6 +56,9 @@ import javax.inject.Singleton
 
 /** Ile najdłużej wylogowanie czeka na odpięcie tokenu powiadomień. */
 private const val TOKEN_REMOVAL_TIMEOUT_MS = 3_000L
+
+private const val METHOD_PASSWORD = "password"
+private const val METHOD_GOOGLE = "google"
 
 /**
  * 🎯 Odpowiedzialności:
@@ -102,6 +107,7 @@ class FirebaseAuthRepository @Inject constructor(
     private val loginAttemptLimiter: LoginAttemptLimiter,
     private val imageCompressor: ImageCompressorPort,
     private val dailyLimits: DailyLimits,
+    private val analytics: AnalyticsHelper,
     @ApplicationContext private val appContext: Context,
     @ApplicationScope private val externalScope: kotlinx.coroutines.CoroutineScope
 ) : AuthRepository {
@@ -201,7 +207,7 @@ class FirebaseAuthRepository @Inject constructor(
     }
 
     override suspend fun signInWithEmail(email: String, password: String): OpResult<User> =
-        runFirebase {
+        runFirebase("signInWithEmail") {
             val result = signInCountingFailures(email, password)
             val firebaseUser = result.user
                 ?: error("Sign-in succeeded, but Firebase did not return a user")
@@ -211,6 +217,7 @@ class FirebaseAuthRepository @Inject constructor(
             if (!firebaseUser.canUseAppSession()) {
                 // Wyślij ponownie link weryfikacyjny (na wypadek gdyby stary wygasł)
                 runCatching { authEmailSender.sendVerification(firebaseUser) }
+                    .onFailure { logFailure("sendVerification", it) }
                 // Wyloguj – nie pozwól na dostęp do apki
                 signOutAndClearLocalSessionState()
                 throw AuthException.EmailNotVerified
@@ -221,6 +228,7 @@ class FirebaseAuthRepository @Inject constructor(
             // Sprawdź blokadę konta
             checkBanStatus(firebaseUser.uid)
 
+            analytics.logLogin(METHOD_PASSWORD)
             firebaseUser.toDomain()
         }
 
@@ -228,7 +236,7 @@ class FirebaseAuthRepository @Inject constructor(
         name: String,
         email: String,
         password: String
-    ): OpResult<User> = runFirebase {
+    ): OpResult<User> = runFirebase("registerWithEmail") {
         val result = firebaseAuth.createUserWithEmailAndPassword(email, password).await()
         val firebaseUser = result.user
             ?: error("Registration succeeded, but Firebase did not return a user")
@@ -277,7 +285,9 @@ class FirebaseAuthRepository @Inject constructor(
             // Wyślij email weryfikacyjny – link do potwierdzenia konta.
             // Nie blokujemy rejestracji jeśli się nie uda (best-effort).
             runCatching { authEmailSender.sendVerification(firebaseUser) }
+                .onFailure { logFailure("sendVerification", it) }
 
+            analytics.logSignUp(METHOD_PASSWORD)
             userDto.toDomain(privateDto)
         } catch (e: Throwable) {
             // Awaria po createUser - sprzątamy konto Auth, by user mógł
@@ -290,7 +300,7 @@ class FirebaseAuthRepository @Inject constructor(
         }
     }
 
-    override suspend fun signInWithGoogle(idToken: String): OpResult<User> = runFirebase {
+    override suspend fun signInWithGoogle(idToken: String): OpResult<User> = runFirebase("signInWithGoogle") {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
         val result = firebaseAuth.signInWithCredential(credential).await()
         val firebaseUser = result.user
@@ -305,15 +315,23 @@ class FirebaseAuthRepository @Inject constructor(
         // Sprawdź blokadę konta
         checkBanStatus(firebaseUser.uid)
 
+        if (result.additionalUserInfo?.isNewUser == true) {
+            analytics.logSignUp(METHOD_GOOGLE)
+        } else {
+            analytics.logLogin(METHOD_GOOGLE)
+        }
         firebaseUser.toDomain()
     }
 
-    override suspend fun sendPasswordResetEmail(email: String): OpResult<Unit> = runFirebase {
+    override suspend fun sendPasswordResetEmail(email: String): OpResult<Unit> = runFirebase("sendPasswordResetEmail") {
         authEmailSender.sendPasswordReset(email)
         loginAttemptLimiter.clear(email)
     }
 
-    override suspend fun resendVerificationEmail(email: String, password: String): OpResult<Unit> = runFirebase {
+    override suspend fun resendVerificationEmail(
+        email: String,
+        password: String
+    ): OpResult<Unit> = runFirebase("resendVerificationEmail") {
         // Logujemy tymczasowo żeby mieć dostęp do FirebaseUser (wysyłka weryfikacji wymaga zalogowania)
         val result = signInCountingFailures(email, password)
         val user = result.user
@@ -378,7 +396,7 @@ class FirebaseAuthRepository @Inject constructor(
         }
     }
 
-    override suspend fun refreshUser(): OpResult<Unit> = runFirebase {
+    override suspend fun refreshUser(): OpResult<Unit> = runFirebase("refreshUser") {
         firebaseAuth.currentUser?.reload()?.await()
         Unit
     }
@@ -399,6 +417,7 @@ class FirebaseAuthRepository @Inject constructor(
             OpResult.failure(NoSuchElementException("No user with id=$userId"))
         }
     } catch (e: Exception) {
+        logFailure("getUserById", e)
         val cached = database.userDao().getById(userId)
         if (cached != null) {
             OpResult.success(cached.toDomain())
@@ -430,6 +449,7 @@ class FirebaseAuthRepository @Inject constructor(
         
         OpResult.success(users)
     } catch (e: Exception) {
+        logFailure("getTopUsers", e)
         val cached = database.userDao().getTopUsers(limit)
         if (cached.isNotEmpty()) {
             OpResult.success(cached.map { it.toDomain() })
@@ -513,6 +533,7 @@ class FirebaseAuthRepository @Inject constructor(
     } catch (e: AuthException) {
         OpResult.failure(e)
     } catch (e: Exception) {
+        logFailure("updateUserProfile", e)
         OpResult.failure(e)
     }
 
@@ -537,6 +558,7 @@ class FirebaseAuthRepository @Inject constructor(
         val downloadUrl = storageRef.downloadUrl.await().toString()
         OpResult.success(downloadUrl)
     } catch (e: Exception) {
+        logFailure("uploadAvatar", e)
         OpResult.failure(e)
     }
 
@@ -584,6 +606,7 @@ class FirebaseAuthRepository @Inject constructor(
     } catch (e: FirebaseAuthWeakPasswordException) {
         OpResult.failure(AuthException.WeakPassword)
     } catch (e: Exception) {
+        logFailure("changePassword", e)
         OpResult.failure(e)
     }
 
@@ -618,6 +641,7 @@ class FirebaseAuthRepository @Inject constructor(
     } catch (e: FirebaseAuthUserCollisionException) {
         OpResult.failure(AuthException.EmailAlreadyInUse)
     } catch (e: Exception) {
+        logFailure("changeEmail", e)
         OpResult.failure(e)
     }
 
@@ -641,7 +665,7 @@ class FirebaseAuthRepository @Inject constructor(
         // Niepoprawne hasło (reauth padł).
         OpResult.failure(AuthException.InvalidCredentials)
     } catch (e: Exception) {
-        Timber.e(e, "Account deletion failed")
+        logFailure("deleteAccount", e)
         OpResult.failure(e)
     }
 
@@ -659,7 +683,7 @@ class FirebaseAuthRepository @Inject constructor(
     } catch (e: FirebaseAuthInvalidCredentialsException) {
         OpResult.failure(AuthException.InvalidCredentials)
     } catch (e: Exception) {
-        Timber.e(e, "Account deletion (Google) failed")
+        logFailure("deleteAccountWithGoogle", e)
         OpResult.failure(e)
     }
 
@@ -717,7 +741,7 @@ class FirebaseAuthRepository @Inject constructor(
                 .child("avatars/$uid/avatar.jpg")
                 .delete()
                 .await()
-        }
+        }.onFailure { logFailure("deleteAvatar", it) }
 
         // 5) Konto Auth
         user.delete().await()
@@ -784,6 +808,7 @@ class FirebaseAuthRepository @Inject constructor(
             OpResult.success(Unit)
         }
     } catch (e: Exception) {
+        logFailure("recordBadgesEarned", e)
         OpResult.failure(e)
     }
 
@@ -807,6 +832,7 @@ class FirebaseAuthRepository @Inject constructor(
             
         OpResult.success(Unit)
     } catch (e: Exception) {
+        logFailure("acceptTos", e)
         OpResult.failure(e)
     }
 
@@ -857,7 +883,8 @@ class FirebaseAuthRepository @Inject constructor(
                 .get()
                 .await()
             snapshot.documents.any { it.id != excludeUid }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logFailure("isUsernameTaken", e)
             false
         }
     }
@@ -918,7 +945,8 @@ class FirebaseAuthRepository @Inject constructor(
                 }
                 ensurePrivateProfile(firebaseUser, snap)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logFailure("ensureUserDoc", e)
             // Świadomie tłumimy: brak doca w users to *nie* powód, by uniemożliwić
             // logowanie. Liczniki w rankingu zadziałają i tak (set+merge w
             // FirestorePlaceRepository / FirestoreReviewRepository tworzy
@@ -994,7 +1022,8 @@ class FirebaseAuthRepository @Inject constructor(
             )
             batch.update(docRef, "fcmTokens", com.google.firebase.firestore.FieldValue.delete())
             batch.commit().await()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logFailure("migrateLegacyFcmTokens", e)
             // Best-effort: nie blokujemy logowania przy błędzie migracji.
             // CF getFcmTokens() też ma fallback do legacy, więc push nadal działa.
         }
@@ -1089,12 +1118,13 @@ class FirebaseAuthRepository @Inject constructor(
      * w kazdej metodzie repo.
      */
     @Suppress("SwallowedException")
-    private inline fun <T> runFirebase(block: () -> T): OpResult<T> = try {
+    private inline fun <T> runFirebase(operation: String, block: () -> T): OpResult<T> = try {
         OpResult.success(block())
     } catch (e: AuthException) {
         // Domain error rzucony przez nas (np. UsernameAlreadyTaken z
         // registerWithEmail). Przepuszczamy bez wrapowania w Network,
         // żeby UI dostał typowany błąd.
+        logFailure(operation, e)
         OpResult.failure(e)
     } catch (e: FirebaseAuthInvalidUserException) {
         OpResult.failure(AuthException.UserNotFound)
@@ -1113,6 +1143,7 @@ class FirebaseAuthRepository @Inject constructor(
     } catch (e: FirebaseTooManyRequestsException) {
         OpResult.failure(AuthException.TooManyAttempts)
     } catch (e: Exception) {
+        logFailure(operation, e)
         OpResult.failure(AuthException.Network(e))
     }
 }

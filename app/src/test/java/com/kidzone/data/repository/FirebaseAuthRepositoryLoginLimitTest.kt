@@ -45,6 +45,7 @@ class FirebaseAuthRepositoryLoginLimitTest {
         loginAttemptLimiter = limiter,
         imageCompressor = mockk(),
         dailyLimits = mockk(relaxed = true),
+        analytics = mockk(relaxed = true),
         appContext = mockk(),
         externalScope = CoroutineScope(Job())
     )

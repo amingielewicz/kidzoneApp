@@ -8,6 +8,7 @@ import com.kidzone.data.remote.dto.ReviewDto
 import com.kidzone.domain.model.Review
 import com.kidzone.domain.repository.ReviewRepository
 import com.kidzone.R
+import com.kidzone.logging.logFailure
 import com.kidzone.sync.NetworkUtils
 import com.kidzone.utils.AppConfig
 import com.kidzone.utils.OpResult
@@ -112,6 +113,7 @@ class FirestoreReviewRepository @Inject constructor(
             OpResult.success(reviews)
         }
     } catch (e: Exception) {
+        logFailure("syncReviewsByUser", e)
         OpResult.failure(e)
     }
 
@@ -140,6 +142,7 @@ class FirestoreReviewRepository @Inject constructor(
         reviewDao.upsert(ReviewEntity.fromDomain(reviewWithId))
         OpResult.success(reviewWithId)
     } catch (e: Exception) {
+        logFailure("addReview", e)
         if (NetworkUtils.isNetworkError(e)) {
             offlineSyncDisabledFailure()
         } else {
@@ -163,6 +166,7 @@ class FirestoreReviewRepository @Inject constructor(
         reviewDao.upsert(ReviewEntity.fromDomain(updatedReview))
         OpResult.success(updatedReview)
     } catch (e: Exception) {
+        logFailure("updateReview", e)
         if (NetworkUtils.isNetworkError(e)) {
             offlineSyncDisabledFailure()
         } else {
@@ -206,6 +210,7 @@ class FirestoreReviewRepository @Inject constructor(
         }
         OpResult.success(Unit)
     } catch (e: Exception) {
+        logFailure("reportReviewAsSpam", e)
         OpResult.failure(e)
     }
 
@@ -215,7 +220,8 @@ class FirestoreReviewRepository @Inject constructor(
             .get()
             .await()
         snapshot.documents.mapNotNull { it.getString("reviewId") }.toSet()
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        logFailure("getReportedReviews", e)
         emptySet()
     }
 
@@ -230,6 +236,7 @@ class FirestoreReviewRepository @Inject constructor(
         reviewDao.deleteById(reviewId)
         OpResult.success(Unit)
     } catch (e: Exception) {
+        logFailure("deleteReview", e)
         if (NetworkUtils.isNetworkError(e)) {
             offlineSyncDisabledFailure()
         } else {

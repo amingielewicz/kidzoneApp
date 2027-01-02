@@ -4,6 +4,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.kidzone.R
 import com.kidzone.data.remote.FirestoreCollections
 import com.kidzone.domain.repository.UserReportRepository
+import com.kidzone.logging.logFailure
 import com.kidzone.utils.OpResult
 import com.kidzone.utils.RepositoryException
 import com.kidzone.utils.withFirestoreTimeout
@@ -65,6 +66,7 @@ class FirestoreUserReportRepository @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        logFailure("reportUser", e)
         OpResult.failure(e)
     }
 

@@ -13,6 +13,7 @@ import com.kidzone.domain.model.GeoBounds
 import com.kidzone.domain.model.Place
 import com.kidzone.domain.model.PlaceCategory
 import com.kidzone.domain.repository.PlaceRepository
+import com.kidzone.logging.logFailure
 import com.kidzone.sync.SyncManager
 import com.kidzone.utils.AppConfig
 import com.kidzone.utils.GeoHash
@@ -109,6 +110,7 @@ class FirestorePlaceRepository @Inject constructor(
             OpResult.success(places)
         }
     } catch (e: Exception) {
+        logFailure("syncPlacesByOwner", e)
         OpResult.failure(e)
     }
 
@@ -119,6 +121,7 @@ class FirestorePlaceRepository @Inject constructor(
                 val place = doc.toObject(PlaceDto::class.java)?.toDomain()
                 if (place != null) OpResult.success(place) else OpResult.failure(Exception("Not found"))
             } catch (e: Exception) {
+                logFailure("getPlace", e)
                 val cached = placeDao.getById(placeId)
                 if (cached != null) OpResult.success(cached.toDomain()) else OpResult.failure(e)
             }
@@ -138,6 +141,7 @@ class FirestorePlaceRepository @Inject constructor(
                 if (places.isNotEmpty()) placeDao.upsertAll(places.map(PlaceEntity::fromDomain))
                 OpResult.success(places)
             } catch (e: Exception) {
+                logFailure("getPlacesNear", e)
                 val cached = getCachedPlacesNear(latitude, longitude, radiusKm)
                 if (cached.isNotEmpty()) {
                     OpResult.success(cached)
@@ -179,6 +183,7 @@ class FirestorePlaceRepository @Inject constructor(
                 placeDao.upsertAll(places.map(PlaceEntity::fromDomain))
                 OpResult.success(places)
             } catch (e: Exception) {
+                logFailure("getTopPlaces", e)
                 val cached = placeDao.getTopPlaces(limit)
                 if (cached.isNotEmpty()) OpResult.success(cached.map { it.toDomain() }) else OpResult.failure(e)
             }
@@ -201,6 +206,7 @@ class FirestorePlaceRepository @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            logFailure("getPlacesInBounds", e)
             // Room zna tylko miejsca już oglądane, więc zastępuje serwer wyłącznie przy błędzie.
             val cached = getCachedPlacesInBounds(bounds, category, limit)
             if (cached.isNotEmpty()) OpResult.success(cached) else OpResult.failure(e)
@@ -243,6 +249,7 @@ class FirestorePlaceRepository @Inject constructor(
                 val snap = q.limit((pageSize + 1).toLong()).get().await()
                 processRemotePlaces(snap, pageSize, cursor, category, query)
             } catch (e: Exception) {
+                logFailure("getPlacesPage", e)
                 handleGetPlacesPageError(e, pageSize, category, query, cursor)
             }
         }
@@ -353,6 +360,7 @@ class FirestorePlaceRepository @Inject constructor(
 
                 OpResult.success(placeWithId)
             } catch (e: Exception) {
+                logFailure("addPlace", e)
                 OpResult.failure(e)
             }
         }
@@ -365,7 +373,10 @@ class FirestorePlaceRepository @Inject constructor(
         mapPlacesLoader.invalidate()
         placeDao.upsert(PlaceEntity.fromDomain(place))
         OpResult.success(place)
-    } catch (e: Exception) { OpResult.failure(e) }
+    } catch (e: Exception) {
+        logFailure("updatePlace", e)
+        OpResult.failure(e)
+    }
 
     override suspend fun deletePlace(id: String): OpResult<Unit> = try {
         val reference = placesCollection().document(id)
@@ -376,7 +387,10 @@ class FirestorePlaceRepository @Inject constructor(
         mapPlacesLoader.invalidate()
         placeDao.deleteById(id)
         OpResult.success(Unit)
-    } catch (e: Exception) { OpResult.failure(e) }
+    } catch (e: Exception) {
+        logFailure("deletePlace", e)
+        OpResult.failure(e)
+    }
 
     override suspend fun reportPlace(
         placeId: String,
@@ -414,6 +428,7 @@ class FirestorePlaceRepository @Inject constructor(
         }
         OpResult.success(Unit)
     } catch (e: Exception) {
+        logFailure("reportPlace", e)
         OpResult.failure(e)
     }
 
@@ -494,6 +509,7 @@ class FirestorePlaceRepository @Inject constructor(
             OpResult.success(Unit)
         }
     } catch (e: Exception) {
+        logFailure("submitChangeRequest", e)
         OpResult.failure(e)
     }
 
@@ -533,6 +549,7 @@ class FirestorePlaceRepository @Inject constructor(
         }
         OpResult.success(Unit)
     } catch (e: Exception) {
+        logFailure("reportPhoto", e)
         OpResult.failure(e)
     }
 
@@ -562,6 +579,7 @@ class FirestorePlaceRepository @Inject constructor(
         }
         OpResult.success(Unit)
     } catch (e: Exception) {
+        logFailure("addPhotoUrl", e)
         OpResult.failure(e)
     }
 
@@ -588,6 +606,7 @@ class FirestorePlaceRepository @Inject constructor(
         }
         OpResult.success(Unit)
     } catch (e: Exception) {
+        logFailure("removePhotoUrl", e)
         OpResult.failure(e)
     }
 
@@ -600,7 +619,8 @@ class FirestorePlaceRepository @Inject constructor(
             .await()
             .documents
             .isNotEmpty()
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        logFailure("hasUserReportedPlace", e)
         false
     }
 
@@ -612,7 +632,8 @@ class FirestorePlaceRepository @Inject constructor(
             .documents
             .mapNotNull { it.getString("photoUrl") }
             .toSet()
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        logFailure("getReportedPhotos", e)
         emptySet()
     }
 

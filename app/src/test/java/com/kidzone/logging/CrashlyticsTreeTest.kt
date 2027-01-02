@@ -51,6 +51,18 @@ class CrashlyticsTreeTest {
     }
 
     @Test
+    fun `reports an operation failure as a separate error`() {
+        val sink = RecordingCrashlyticsSink()
+
+        withPlantedTree(CrashlyticsTree(sink)) {
+            logFailure("addReview", IllegalStateException("request failed for adam@example.com"))
+        }
+
+        assertTrue(sink.messages.isEmpty())
+        assertEquals("addReview: java.lang.IllegalStateException", sink.failures.single().message)
+    }
+
+    @Test
     fun `redacts email and long token values`() {
         val sink = RecordingCrashlyticsSink()
         val tree = CrashlyticsTree(sink)
@@ -90,9 +102,14 @@ class CrashlyticsTreeTest {
 
     private class RecordingCrashlyticsSink : CrashlyticsSink {
         val messages = mutableListOf<String>()
+        val failures = mutableListOf<OperationFailure>()
 
         override fun log(message: String) {
             messages += message
+        }
+
+        override fun recordException(failure: OperationFailure) {
+            failures += failure
         }
     }
 }

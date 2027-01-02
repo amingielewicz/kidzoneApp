@@ -1,6 +1,6 @@
 # Observability
 
-Ostatnia aktualizacja: 2026-07-13
+Ostatnia aktualizacja: 2027-01-02
 
 ## Cel
 
@@ -65,6 +65,15 @@ Zasady:
 - user ID jest wyłączony albo pseudonimizowany zgodnie z decyzją prywatności,
 - powtarzalne błędy są grupowane i ograniczane.
 
+Nieudane operacje repozytoriów, wysyłki zdjęć i e-maili logowania zgłasza `logFailure("nazwaOperacji", e)` z `logging/OperationFailure.kt`:
+
+- nieoczekiwany błąd trafia do Crashlytics jako non-fatal `OperationFailure`, np. `addReview: FIRESTORE_PERMISSION_DENIED`, także bez zgody na analitykę,
+- zawiera tylko nazwę operacji, kod i stos; komunikat i przyczyna oryginału są pomijane, bo bywają w nich dane użytkownika,
+- brak sieci, złe hasło, wyczerpany limit i inne zwykłe sytuacje nie są wysyłane,
+- nazwa operacji jest stałą w kodzie; nie doklejaj do niej identyfikatorów.
+
+Nowy `catch` w repozytorium powinien wywołać `logFailure`, także gdy zamiast błędu zwraca dane z cache.
+
 ## Performance Monitoring
 
 Trace może obejmować:
@@ -87,6 +96,8 @@ Eventy produktowe:
 - nie zawierają e-maili, pełnych adresów ani dokładnej lokalizacji,
 - nie zawierają tekstu opinii i wyszukiwanych fraz, jeśli mogą identyfikować użytkownika,
 - odpowiadają deklaracji Data Safety.
+
+`login` i `sign_up` (`password` lub `google`) wysyła `FirebaseAuthRepository`. Analityka zbiera dane dopiero po zgodzie, a pytanie o nią pojawia się najwcześniej dzień po akceptacji regulaminu, więc pierwsza rejestracja na telefonie zwykle nie jest liczona.
 
 ## Alerty
 
