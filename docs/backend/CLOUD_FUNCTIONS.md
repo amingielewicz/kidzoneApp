@@ -57,7 +57,7 @@ Odpowiedzialność:
 
 `adminWarnUser` wysyła użytkownikowi ostrzeżenie przed blokadą (push i e-mail, treść w `userWarning.ts`) i zapisuje je w `audit_logs` jako `WARN_USER`. Szanuje wyłączone e-maile, a w odpowiedzi podaje, co udało się wysłać.
 
-`adminReplyMessage` (POST) wysyła odpowiedź na wiadomość z formularza kontaktowego na adres konta autora, zapisuje ją w `contact_messages.replies` i oznacza wiadomość jako `done`. Wpis `REPLY_MESSAGE` w `audit_logs` nie zawiera treści.
+`adminReplyMessage` (POST) wysyła odpowiedź na wiadomość z formularza kontaktowego na adres konta autora, zapisuje ją w `contact_messages.replies` i oznacza wiadomość jako `done`. E-mail jest po polsku lub angielsku (`language`) i może mieć do 5 załączników, razem 10 MB; pliki nie są zapisywane, zostają tylko ich nazwy. Wpis `REPLY_MESSAGE` w `audit_logs` nie zawiera treści.
 
 `adminUserActivity` zwraca ostatnią aktywność kont (`{activity: {uid: millis}}`): późniejszy z czasów logowania i odświeżenia sesji w Firebase Auth. Sesja odświeża się co około godzinę, więc to przybliżenie, a nie status „online”. Obejmuje też logowanie do panelu.
 

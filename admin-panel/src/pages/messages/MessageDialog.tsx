@@ -7,7 +7,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  TextField,
   Typography,
 } from '@mui/material';
 import { CopyId } from '../../components/CopyId';
@@ -16,8 +15,9 @@ import { firestoreUrl } from '../../services/firebaseConsole';
 import { DELETED_USER } from '../../services/lookups';
 import { ContactMessage, MessageStatus } from '../../types';
 import { formatDateTime } from '../../utils/format';
-import { replyUrl } from '../../utils/messages';
+import { canSend, ReplyDraft, replyUrl } from '../../utils/messages';
 import { MessageStatusChip } from './MessageStatusChip';
+import { ReplyForm } from './ReplyForm';
 
 interface MessageDialogProps {
   message: ContactMessage;
@@ -26,19 +26,14 @@ interface MessageDialogProps {
   onClose: () => void;
   onStatus: (status: MessageStatus) => void;
   /** Odrzucona obietnica zostawia wpisaną odpowiedź w formularzu. */
-  onReply: (text: string) => Promise<void>;
+  onReply: (draft: ReplyDraft) => Promise<void>;
 }
-
-/** Ta sama wartość co `REPLY_MAX_LENGTH` w funkcji `adminReplyMessage`. */
-const REPLY_MAX_LENGTH = 2000;
 
 export function MessageDialog(props: MessageDialogProps) {
   const { message, name, onClose, onStatus, onReply } = props;
-  const [reply, setReply] = useState('');
+  const [draft, setDraft] = useState<ReplyDraft>({ text: '', language: 'pl', files: [] });
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const length = reply.trim().length;
-  const tooLong = length > REPLY_MAX_LENGTH;
   // Serwer pisze tylko na adres istniejącego konta.
   const accountGone = name === DELETED_USER;
   const mailUrl = replyUrl(message);
@@ -47,7 +42,7 @@ export function MessageDialog(props: MessageDialogProps) {
     setSending(true);
     setFailed(false);
     try {
-      await onReply(reply.trim());
+      await onReply({ ...draft, text: draft.text.trim() });
     } catch (err) {
       console.error('Failed to send reply:', err);
       setFailed(true);
@@ -90,10 +85,21 @@ export function MessageDialog(props: MessageDialogProps) {
           >
             <Typography variant="caption" color="text.secondary" component="p">
               Odpowiedź wysłana {formatDateTime(sent.sentAtMillis)}
+              {sent.language === 'en' && ' · po angielsku'}
             </Typography>
             <Typography variant="body2" sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
               {sent.text}
             </Typography>
+            {!!sent.attachments?.length && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                component="p"
+                sx={{ mt: 1, overflowWrap: 'anywhere' }}
+              >
+                Załączniki: {sent.attachments.join(', ')}
+              </Typography>
+            )}
           </Box>
         ))}
 
@@ -102,19 +108,7 @@ export function MessageDialog(props: MessageDialogProps) {
             Autor usunął konto, więc odpowiedzi nie można wysłać z panelu.
           </Alert>
         ) : (
-          <TextField
-            label="Odpowiedź"
-            value={reply}
-            onChange={(e) => setReply(e.target.value)}
-            error={tooLong}
-            helperText={`${length}/${REPLY_MAX_LENGTH} · Wyślemy ją na e-mail konta, z powitaniem i podpisem „Zespół kidZone”.`}
-            disabled={sending}
-            multiline
-            minRows={4}
-            maxRows={12}
-            fullWidth
-            sx={{ mt: 2.5 }}
-          />
+          <ReplyForm draft={draft} disabled={sending} onChange={setDraft} />
         )}
         {failed && (
           <Alert severity="error" sx={{ mt: 2 }}>
@@ -130,7 +124,7 @@ export function MessageDialog(props: MessageDialogProps) {
             variant="contained"
             onClick={() => void send()}
             loading={sending}
-            disabled={!length || tooLong}
+            disabled={!canSend(draft)}
           >
             Wyślij odpowiedź
           </Button>
