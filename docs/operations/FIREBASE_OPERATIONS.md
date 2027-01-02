@@ -117,8 +117,20 @@ Parametry krytyczne obejmują między innymi maintenance mode, feature flags, li
 `min_version_code` (liczba, domyślnie `0`, czyli brak blokady) to najniższy obsługiwany `versionCode` z Play Console. Starsze wersje zamiast aplikacji pokazują ekran „Zaktualizuj aplikację”.
 
 - Ustaw wartość dopiero, gdy ta wersja jest dostępna dla wszystkich użytkowników w Google Play. Wyższa zablokuje również tych, którzy nie mają na co się zaktualizować.
-- Aplikacja pobiera ustawienia przy uruchomieniu, najwyżej raz na godzinę, i pamięta ostatnią wartość bez sieci.
 - Rollback: przywróć `0` lub poprzednią wartość.
+
+### Tryb serwisowy
+
+`maintenance_mode` (`true`/`false`, domyślnie `false`) zastępuje całą aplikację, razem z logowaniem, ekranem „Przerwa techniczna”. `maintenance_message` to opcjonalny tekst; pusty oznacza domyślny komunikat w języku aplikacji. Własny tekst jest jeden dla wszystkich języków, chyba że dodasz w konsoli warunek na język.
+
+- Dotyczy też administratorów w aplikacji. Panel, strona i funkcje działają dalej, a reguły nie blokują zapisów.
+- Po wyłączeniu użytkownik wraca do ekranu, na którym był.
+
+### Kiedy zmiana dociera
+
+Otwarta aplikacja dostaje zmianę od razu (Remote Config real-time, bez opłat). Zapasowo ustawienia są pobierane przy uruchomieniu i powrocie do aplikacji, najwyżej raz na godzinę. Bez sieci obowiązuje ostatnia pobrana wartość.
+
+Próba na jednym telefonie: dodaj w konsoli warunek obejmujący tylko to urządzenie i ustaw wartość dla warunku, a nie domyślną.
 
 Zmiana produkcyjna powinna być zapisana z datą, powodem i wynikiem obserwacji.
 

@@ -135,6 +135,7 @@ class KidZoneApplication : Application() {
      * fire-and-forget delegation.
      */
     private fun initRemoteConfig() {
+        remoteConfigService.observeChanges()
         appScope.launch {
             remoteConfigService.fetchAndActivate()
             experimentManager.syncAssignments()

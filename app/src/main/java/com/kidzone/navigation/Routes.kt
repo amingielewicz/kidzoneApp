@@ -16,7 +16,6 @@ sealed class Route(val path: String) {
         const val ARG_USER_ID = "userId"
         fun create(userId: String): String = "onboarding/$userId"
     }
-    data object Maintenance : Route("maintenance")
 
     // --- Main shell (zawiera bottom navigation) ---
     data object Main : Route("main/{userId}") {

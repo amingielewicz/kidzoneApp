@@ -16,7 +16,6 @@ import androidx.navigation.navDeepLink
 import com.kidzone.presentation.auth.LoginScreen
 import com.kidzone.presentation.auth.RegisterScreen
 import com.kidzone.presentation.main.MainScreen
-import com.kidzone.presentation.maintenance.MaintenanceScreen
 import com.kidzone.presentation.onboarding.OnboardingScreen
 import com.kidzone.presentation.place.add.AddPlaceScreen
 import com.kidzone.presentation.place.details.PlaceDetailsScreen
@@ -45,7 +44,7 @@ private const val REGISTRATION_SUCCESS = "registrationSuccess"
 /**
  * 🎯 Odpowiedzialności:
  * - Definiowanie głównego grafu nawigacji aplikacji kidZone.
- * - Obsługa przejść między stanami (Auth, Main, Onboarding, Maintenance).
+ * - Obsługa przejść między stanami (Auth, Main, Onboarding).
  * - Koordynacja Deep Linków oraz animacji Shared Transitions.
  *
  * ✅ Gwarancje:
@@ -96,19 +95,6 @@ fun KidZoneNavGraph(
             composable(Route.Splash.path) {
                 SplashScreen(
                     onSignedIn = { userId ->
-                        // Gate: maintenance mode check (Remote Config)
-                        val remoteConfig = dagger.hilt.android.EntryPointAccessors
-                            .fromApplication(
-                                context.applicationContext,
-                                RemoteConfigEntryPoint::class.java
-                            ).remoteConfigService()
-                        if (remoteConfig.isMaintenanceMode) {
-                            navController.navigate(Route.Maintenance.path) {
-                                popUpTo(Route.Splash.path) { inclusive = true }
-                            }
-                            return@SplashScreen
-                        }
-
                         // Onboarding jest przypisany do użytkownika, aby przy testowaniu
                         // wielu kont na jednym urządzeniu każdy widział slajdy.
                         navController.navigate(startRouteFor(userId)) {
@@ -158,15 +144,6 @@ fun KidZoneNavGraph(
                         pendingDeepLink.value = null
                     }
                 )
-            }
-
-            composable(Route.Maintenance.path) {
-                val remoteConfig = dagger.hilt.android.EntryPointAccessors
-                    .fromApplication(
-                        context.applicationContext,
-                        RemoteConfigEntryPoint::class.java
-                    ).remoteConfigService()
-                MaintenanceScreen(message = remoteConfig.maintenanceMessage)
             }
 
             composable(Route.Login.path) { backStackEntry ->

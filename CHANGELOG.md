@@ -17,6 +17,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Zgłaszanie użytkowników do administratora z menu przy opinii i w rankingu; zgłoszenia trafiają do panelu i na e-mail.
 
 ### Zmienione
+- Przerwa techniczna obejmuje też otwarte aplikacje i ekran logowania, a po jej zakończeniu wraca ostatni ekran.
 - Każdy może mieć jedną opinię o danym miejscu: można ją edytować albo usunąć i napisać nową.
 - Dodawanie treści i zdjęć wymaga potwierdzonego adresu e-mail, a zablokowane konto nie zmieni nazwy ani avatara.
 - Serwer sprawdza długość i rodzaj danych oraz przyjmuje tylko zdjęcia wysłane przez aplikację. Nazwa użytkownika, imię i nazwisko mają do 50 znaków.

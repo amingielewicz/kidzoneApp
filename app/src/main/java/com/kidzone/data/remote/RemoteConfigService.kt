@@ -1,6 +1,9 @@
 package com.kidzone.data.remote
 
+import com.google.firebase.remoteconfig.ConfigUpdate
+import com.google.firebase.remoteconfig.ConfigUpdateListener
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
 import com.google.firebase.remoteconfig.remoteConfigSettings
 import com.kidzone.BuildConfig
 import com.kidzone.analytics.PerformanceTraces
@@ -15,7 +18,8 @@ import javax.inject.Singleton
 /**
  * 🎯 Odpowiedzialności:
  * - Centralny dostęp do konfiguracji zdalnej Firebase Remote Config.
- * - Zarządzanie flagami funkcji (Feature Flags) i trybem konserwacji (Maintenance Mode).
+ * - Zarządzanie flagami funkcji (Feature Flags).
+ * - Tryb serwisowy ([maintenanceMessage]), także w już otwartej aplikacji ([observeChanges]).
  * - Blokada zbyt starych wersji aplikacji ([isUpdateRequired]).
  * - Dostarczanie parametrów wydajnościowych (PerformanceConfig) dla ekranów UI.
  *
@@ -43,6 +47,11 @@ class RemoteConfigService @Inject constructor(
     /** True, gdy `min_version_code` jest wyższe niż wersja tej aplikacji. */
     val isUpdateRequired: StateFlow<Boolean> = _isUpdateRequired.asStateFlow()
 
+    private val _maintenanceMessage = MutableStateFlow<String?>(null)
+
+    /** `null` poza trybem serwisowym; pusty tekst oznacza domyślny komunikat aplikacji. */
+    val maintenanceMessage: StateFlow<String?> = _maintenanceMessage.asStateFlow()
+
     init {
         val configSettings = remoteConfigSettings {
             minimumFetchIntervalInSeconds = if (BuildConfig.DEBUG) 0 else 3600
@@ -50,8 +59,8 @@ class RemoteConfigService @Inject constructor(
         remoteConfig.setConfigSettingsAsync(configSettings)
         remoteConfig.setDefaultsAsync(
             mapOf(
-                "maintenance_mode" to false,
-                "maintenance_message" to "",
+                KEY_MAINTENANCE_MODE to false,
+                KEY_MAINTENANCE_MESSAGE to "",
                 "max_photos_per_place" to 10L,
                 "max_review_length" to 500L,
                 "enable_subscriptions" to false,
@@ -83,11 +92,11 @@ class RemoteConfigService @Inject constructor(
     suspend fun fetchAndActivate() {
         val trace = performanceTraces.startTrace(PerformanceTraces.REMOTE_CONFIG_FETCH)
         try {
-            // Najpierw wartość zapamiętana z poprzedniego startu: blokada działa od razu i bez sieci.
+            // Najpierw wartości zapamiętane z poprzedniego startu: blokady działają od razu i bez sieci.
             remoteConfig.ensureInitialized().await()
-            refreshUpdateRequired()
+            refreshBlocks()
             remoteConfig.fetchAndActivate().await()
-            refreshUpdateRequired()
+            refreshBlocks()
             trace.putAttribute("status", "success")
             Timber.d("Remote Config fetched and activated")
         } catch (e: Exception) {
@@ -98,11 +107,21 @@ class RemoteConfigService @Inject constructor(
         }
     }
 
-    val isMaintenanceMode: Boolean
-        get() = remoteConfig.getBoolean("maintenance_mode")
+    /**
+     * Stosuje zmiany z konsoli od razu, gdy aplikacja jest otwarta, bez czekania na
+     * godzinny interwał pobierania. Wywołaj raz, przy starcie procesu.
+     */
+    fun observeChanges() {
+        remoteConfig.addOnConfigUpdateListener(object : ConfigUpdateListener {
+            override fun onUpdate(configUpdate: ConfigUpdate) {
+                remoteConfig.activate().addOnSuccessListener { refreshBlocks() }
+            }
 
-    val maintenanceMessage: String
-        get() = remoteConfig.getString("maintenance_message")
+            override fun onError(error: FirebaseRemoteConfigException) {
+                Timber.w(error, "Remote Config live updates unavailable")
+            }
+        })
+    }
 
     val maxPhotosPerPlace: Int
         get() = remoteConfig.getLong("max_photos_per_place").toInt()
@@ -165,8 +184,10 @@ class RemoteConfigService @Inject constructor(
             }
         }
 
-    private fun refreshUpdateRequired() {
+    private fun refreshBlocks() {
         _isUpdateRequired.value = remoteConfig.getLong(KEY_MIN_VERSION_CODE) > BuildConfig.VERSION_CODE
+        _maintenanceMessage.value = remoteConfig.getString(KEY_MAINTENANCE_MESSAGE)
+            .takeIf { remoteConfig.getBoolean(KEY_MAINTENANCE_MODE) }
     }
 
     private fun getInt(key: String, default: Int, range: IntRange): Int =
@@ -183,5 +204,11 @@ class RemoteConfigService @Inject constructor(
     companion object {
         /** Najniższy obsługiwany `versionCode`; 0 wyłącza blokadę. */
         const val KEY_MIN_VERSION_CODE = "min_version_code"
+
+        /** Włącza ekran „Przerwa techniczna” zamiast całej aplikacji. */
+        const val KEY_MAINTENANCE_MODE = "maintenance_mode"
+
+        /** Własny tekst przerwy; pusty oznacza tekst z zasobów aplikacji. */
+        const val KEY_MAINTENANCE_MESSAGE = "maintenance_message"
     }
 }
