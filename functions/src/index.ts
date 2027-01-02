@@ -23,6 +23,7 @@ import {
   wasPhotoDeletedByAdmin,
 } from "./adminHelpers";
 import {anonymizeUserContent} from "./accountDeletion";
+import {amenityNames} from "./amenities";
 import {syncAdminClaim, USER_ROLES} from "./adminRole";
 import {authEmail, AuthEmailType, emailButton, EmailLanguage, nextSendTimes, SendLimit, wrapInTemplate} from "./emailTemplate";
 import {replyAttachments, replyEmail, replyLanguage, replyText} from "./messageReply";
@@ -420,53 +421,6 @@ function mapCategory(category: string): string {
   return categories[category] || category;
 }
 
-function mapAmenities(amenities: string[]): string {
-  const amenityNames: Record<string, string> = {
-    "CHANGING_TABLE": "Przewijak",
-    "TOILET": "Czysta toaleta",
-    "STROLLER_ACCESS": "Dostęp dla wózka",
-    "PARKING": "Parking",
-    "FENCING": "Ogrodzenie",
-    "SOFT_SURFACE": "Miękka nawierzchnia",
-    "SHADED_BENCHES": "Ławki w cieniu",
-    "TODDLER_ZONE": "Strefa 0\u20133",
-    "CAR_FREE_AREA": "Brak ruchu samochodowego",
-    "KIDS_MENU": "Menu dziecięce",
-    "HIGH_CHAIR": "Krzesełka do karmienia",
-    "KIDS_TABLEWARE": "Naczynia dziecięce",
-    "FAST_SERVICE": "Szybka obsługa",
-    "KIDS_ENTERTAINMENT": "Kredki, zabawki",
-    "KIDS_CORNER_VISIBLE": "Kącik widoczny od stolika",
-    "AGE_ZONES": "Podział na strefy wiekowe",
-    "ANIMATOR": "Animator",
-    "MONITORING": "Monitoring",
-    "TOY_SANITIZATION": "Dezynfekcja zabawek",
-    "PARENT_ZONE": "Strefa dla rodziców",
-    "LOCKERS": "Szafki na rzeczy",
-    "SOFT_PROTECTION": "Miękkie zabezpieczenia",
-    "QUIET_FEEDING": "Ciche miejsce do karmienia",
-    "MICROWAVE": "Mikrofal\u00F3wka",
-    "NO_LOUD_MUSIC": "Bez głośnej muzyki",
-    "SENSORY_TOYS": "Zabawki sensoryczne",
-    "PICNIC_AREA": "Strefa piknikowa",
-    "SAFE_PATHS": "Bezpieczne alejki",
-    "DRINKING_WATER": "Woda pitna",
-    "BREASTFEEDING_AREA": "Miejsce do karmienia piersią",
-    "GOOD_LIGHTING": "Dobre oświetlenie",
-    "STROLLER_RENTAL": "Wypożyczalnia wózków",
-    "REST_AREAS": "Strefy odpoczynku",
-    "FAMILY_FAST_TRACK": "Priorytet dla rodzin",
-    "PARENT_CHILD_ROOM": "Pokój rodzic + dziecko",
-    "LOST_CHILD_POINT": "Punkt zgubionych dzieci",
-    "WIDE_DOORS": "Szerokie drzwi",
-    "FAMILY_PARKING": "Miejsca parkingowe family",
-    "KID_FRIENDLY_SIGNS": "Oznaczenia dla dzieci",
-    "WIFI": "WiFi",
-    "QUIET_AREAS": "Strefy ciszy",
-  };
-  return amenities.map((a) => amenityNames[a] || a).join(", ");
-}
-
 // --- Trigger: zgłoszenie naruszenia ---
 export const onPlaceReport = onDocumentCreated(
   {
@@ -549,7 +503,7 @@ export const onPlaceChangeRequest = onDocumentCreated(
       if (key === "category") {
         displayValue = mapCategory(value as string);
       } else if (key === "amenities" && Array.isArray(value)) {
-        displayValue = mapAmenities(value as string[]);
+        displayValue = amenityNames(value as string[]);
       } else {
         displayValue = String(value);
       }
