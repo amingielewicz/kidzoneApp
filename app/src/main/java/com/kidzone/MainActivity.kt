@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
 import com.google.android.play.core.install.InstallStateUpdatedListener
@@ -24,9 +25,12 @@ import com.kidzone.data.remote.RemoteConfigService
 import com.kidzone.i18n.LanguagePreferences
 import com.kidzone.i18n.LocaleApplier
 import com.kidzone.navigation.KidZoneNavGraph
+import com.kidzone.presentation.maintenance.AppGate
+import com.kidzone.presentation.maintenance.MaintenanceScreen
 import com.kidzone.presentation.maintenance.UpdateRequiredScreen
 import com.kidzone.ui.theme.KidZoneTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -51,6 +55,10 @@ import javax.inject.Inject
  *
  * **Minimalna wersja:** Gdy Remote Config wymaga nowszej wersji, zamiast aplikacji
  * widać [UpdateRequiredScreen], którego nie da się pominąć.
+ *
+ * **Tryb serwisowy:** Włączony w Remote Config zastępuje aplikację ekranem
+ * [MaintenanceScreen], także gdy jest już otwarta. Po wyłączeniu użytkownik
+ * wraca tam, gdzie był.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -107,9 +115,8 @@ class MainActivity : ComponentActivity() {
             KidZoneTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val isUpdateRequired by remoteConfigService.isUpdateRequired.collectAsStateWithLifecycle()
-                    if (isUpdateRequired) {
-                        UpdateRequiredScreen()
-                    } else {
+                    val maintenanceMessage by remoteConfigService.maintenanceMessage.collectAsStateWithLifecycle()
+                    AppGate(isUpdateRequired = isUpdateRequired, maintenanceMessage = maintenanceMessage) {
                         KidZoneNavGraph(
                             intent = intent,
                             onLocaleChanged = ::recreate
@@ -118,6 +125,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        // Powrót do otwartej aplikacji: zapas na wypadek, gdyby zmiana na żywo nie dotarła.
+        lifecycleScope.launch { remoteConfigService.fetchAndActivate() }
     }
 
     override fun onResume() {

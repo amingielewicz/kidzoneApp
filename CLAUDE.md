@@ -64,7 +64,7 @@ Zależności: `presentation → domain ← data`, a `di/` wiąże interfejsy z i
 
 **Nawigacja.** Są dwa poziomy `NavHost`: główny w `navigation/NavGraph.kt` (splash, logowanie, onboarding, ekrany stosowe) i wewnętrzny w `presentation/main/MainScreen.kt` (zakładki). Mapa nie jest renderowana w swojej trasie; ta zostawia tylko pusty kontener. Jednorazowe wyniki między ekranami idą przez `savedStateHandle`. Argumenty z deep linków przechodzą przez `NavigationArgumentValidator`.
 
-**Start sesji.** Kolejność: Splash → tryb serwisowy (Remote Config) → onboarding → `MainScreen` z intro i obowiązkowym dialogiem regulaminu (gdy `tosAcceptedAtMillis == 0`). Flagi onboardingu i intro są zapisywane per konto przez `utils/PerUserFlag.kt`, a nie per urządzenie.
+**Start sesji.** Kolejność: Splash → onboarding → `MainScreen` z intro i obowiązkowym dialogiem regulaminu (gdy `tosAcceptedAtMillis == 0`). Flagi onboardingu i intro są zapisywane per konto przez `utils/PerUserFlag.kt`, a nie per urządzenie. Nad całym grafem stoi `AppGate` w `MainActivity`: minimalna wersja i tryb serwisowy z Remote Config zastępują aplikację, także otwartą.
 
 **Offline.** Room to odtwarzalny cache odczytu, a źródłem prawdy jest Firestore. Zapisy są online-first. `SyncManager` i `SyncWorker` istnieją, ale odtwarzanie większości operacji jest celowo zablokowane, więc UI nie może obiecywać późniejszej synchronizacji (`docs/android/OFFLINE_MODE.md`). Baza używa `fallbackToDestructiveMigration()`: po zmianie Entity podnieś `version` w `KidZoneDatabase`.
 
