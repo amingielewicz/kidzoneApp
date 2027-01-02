@@ -275,8 +275,10 @@ fun KidZoneNavGraph(
                         }
                     },
                     onSignOut = {
+                        // Przy ręcznym wylogowaniu wywołują to Profil i wykrycie końca sesji w MainScreen.
                         navController.navigate(Route.Login.path) {
                             popUpTo(Route.Main.path) { inclusive = true }
+                            launchSingleTop = true
                         }
                     },
                     onLocaleChanged = onLocaleChanged,

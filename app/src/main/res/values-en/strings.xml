@@ -45,7 +45,7 @@
     <string name="error_email_already_in_use">Account with this email already exists</string>
     <string name="error_username_taken">This username is already taken. Choose another one.</string>
     <string name="error_weak_password">Password does not meet security requirements</string>
-    <string name="error_email_not_verified">Please verify your email address. Check your inbox.</string>
+    <string name="error_email_not_verified">Please verify your email address. The link is in your inbox. Check spam too.</string>
     <string name="error_network">Server connection error. Please try again.</string>
     <string name="error_unknown">An unexpected error occurred. Please try again.</string>
     <string name="error_no_internet">No internet connection. Check your network and try again.</string>
@@ -78,6 +78,7 @@
     <string name="password_reset_sent">We sent a password reset link to %1$s. If you signed in with Google, use the “Sign in with Google” button below.</string>
     <string name="verification_email_sent">Verification link resent. Check your inbox.</string>
     <string name="verification_email_error">Failed to send verification link</string>
+    <string name="verification_email_too_soon">We sent a link a moment ago. Try again in a few minutes.</string>
     <string name="resend_verification_cooldown">Resend in %1$ds</string>
     <string name="mandatory_tos_title">kidZone Terms of Use</string>
     <string name="mandatory_tos_message">Before proceeding to the app, please read and accept the Terms of Service and Privacy Policy.</string>
@@ -662,7 +663,7 @@
     <string name="send_link">Send link</string>
     <string name="profile_update_failed">Failed to save profile</string>
     <string name="password_changed">Password changed</string>
-    <string name="change_email_verification_sent">Verification link sent to %1$s. Click it to confirm the address change.</string>
+    <string name="change_email_verification_sent">Link sent to %1$s. Tap it, then sign in to the app with the new address.</string>
     <string name="account_action_failed">Failed to complete action</string>
     <string name="delete_account_failed">Failed to delete account</string>
     <string name="error_delete_account_google_unsupported">Account deletion is available only for email/password sign-in. For Google sign-in, delete the account from your Google account or contact us.</string>

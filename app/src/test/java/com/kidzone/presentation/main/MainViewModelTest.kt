@@ -7,6 +7,7 @@ import com.kidzone.testutil.MainDispatcherRule
 import com.kidzone.testutil.TestFixtures
 import com.kidzone.utils.OpResult
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,9 +31,10 @@ class MainViewModelTest {
         const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 
+    private val session = MutableStateFlow<User?>(TestFixtures.user())
     private val profile = MutableStateFlow<User?>(null)
     private val authRepository = mockk<AuthRepository>(relaxed = true) {
-        every { currentUser } returns MutableStateFlow(TestFixtures.user())
+        every { currentUser } returns session
         every { observeUser(any()) } returns profile
     }
     private val consent = object : AnalyticsConsent {
@@ -40,6 +42,19 @@ class MainViewModelTest {
         override fun setGranted(granted: Boolean) {
             this.granted.value = granted
         }
+    }
+
+    @Test
+    fun `session ended by Firebase clears local data and leads to login`() = runTest {
+        val viewModel = MainViewModel(authRepository, consent)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isSessionEnded)
+        coVerify(exactly = 0) { authRepository.signOut() }
+
+        session.value = null
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isSessionEnded)
+        coVerify(exactly = 1) { authRepository.signOut() }
     }
 
     @Test

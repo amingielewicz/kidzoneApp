@@ -313,7 +313,13 @@ class LoginViewModel @Inject constructor(
                     )
                     is OpResult.Failure -> it.copy(
                         isLoading = false,
-                        message = UiText.StringResource(R.string.verification_email_error),
+                        message = UiText.StringResource(
+                            if (result.error is AuthException.TooManyAttempts) {
+                                R.string.verification_email_too_soon
+                            } else {
+                                R.string.verification_email_error
+                            }
+                        ),
                         isMessageError = true,
                         showResendVerification = true,
                         resendCooldownSeconds = VERIFICATION_RESEND_COOLDOWN_SECONDS

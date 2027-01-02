@@ -433,6 +433,21 @@ class LoginViewModelTest {
         }
 
         @Test
+        fun `resend right after the previous link asks to wait`() = runTest {
+            coEvery { authRepository.resendVerificationEmail(any(), any()) } returns
+                OpResult.failure(AuthException.TooManyAttempts)
+
+            viewModel.onEmailChange("user@test.com")
+            viewModel.onPasswordChange("password123")
+            viewModel.resendVerificationEmail()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertTrue(state.isMessageError)
+            assertEquals(R.string.verification_email_too_soon, (state.message as UiText.StringResource).resId)
+        }
+
+        @Test
         fun `failed resend shows error message`() = runTest {
             coEvery { authRepository.resendVerificationEmail(any(), any()) } returns
                 OpResult.failure(RuntimeException("Quota exceeded"))

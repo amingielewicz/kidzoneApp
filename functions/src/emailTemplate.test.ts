@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {authEmail, AuthEmailType, emailButton, EmailLanguage, greetingName, nextSendTimes, wrapInTemplate} from "./emailTemplate";
+import {authEmail, AuthEmailType, authErrorReason, emailButton, EmailLanguage, greetingName, nextSendTimes, wrapInTemplate} from "./emailTemplate";
 
 const LINK = "https://example.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=abc&lang=en";
 
@@ -43,6 +43,20 @@ describe("emailTemplate", () => {
     expect(greetingName("verify", {...user, emailVerified: false})).toBe("");
     expect(greetingName("reset", {...user, emailVerified: false})).toBe("");
     expect(greetingName("reset", {emailVerified: true})).toBe("");
+  });
+
+  it("sends people to the kidZone page to set a new password", () => {
+    const {text} = authEmail("reset", "en", "", LINK);
+    expect(text).toContain("https://example.firebaseapp.com/reset-password?oobCode=abc&lang=en");
+    expect(authEmail("verify", "pl", "", LINK).text).toContain("/__/auth/action?mode=verifyEmail");
+  });
+
+  it("reads only the error code from a Firebase response", () => {
+    const message = "An internal error has occurred. Raw server response: " +
+      "\"{\"error\":{\"message\":\"TOO_MANY_ATTEMPTS_TRY_LATER\",\"email\":\"a@example.com\"}}\"";
+    expect(authErrorReason({code: "auth/internal-error", message})).toBe("TOO_MANY_ATTEMPTS_TRY_LATER");
+    expect(authErrorReason({code: "auth/user-not-found", message: "No user."})).toBe("auth/user-not-found");
+    expect(authErrorReason(undefined)).toBe("unknown");
   });
 
   it("limits sends within an hour", () => {

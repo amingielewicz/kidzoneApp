@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,7 @@ import javax.inject.Inject
  * - Zarządzanie globalnym stanem powłoki aplikacji (MainScreen).
  * - Weryfikacja wymogu akceptacji Regulaminu (TOS) po zalogowaniu.
  * - Jednorazowe pytanie o zgodę na analitykę, zawsze po akceptacji Regulaminu.
+ * - Wykrycie końca sesji, także zakończonej przez Firebase, np. po zmianie adresu e-mail.
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -37,7 +39,8 @@ class MainViewModel @Inject constructor(
         val isAcceptingTos: Boolean = false,
         val tosAcceptedAtMillis: Long = 0L,
         val openedAtMillis: Long = 0L,
-        val isAnalyticsConsentAnswered: Boolean = true
+        val isAnalyticsConsentAnswered: Boolean = true,
+        val isSessionEnded: Boolean = false
     ) {
         val showAnalyticsConsentDialog: Boolean
             get() = !isAnalyticsConsentAnswered &&
@@ -53,6 +56,12 @@ class MainViewModel @Inject constructor(
             analyticsConsent.granted.collect { granted ->
                 _uiState.update { it.copy(isAnalyticsConsentAnswered = granted != null) }
             }
+        }
+        viewModelScope.launch {
+            authRepository.currentUser.first { it == null }
+            // Gdy sesję kończy Firebase, nikt nie wyczyścił jeszcze danych konta z telefonu.
+            authRepository.signOut()
+            _uiState.update { it.copy(isSessionEnded = true) }
         }
         viewModelScope.launch {
             authRepository.currentUser
