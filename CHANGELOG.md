@@ -32,6 +32,7 @@ a wersjonowanie zgodne z [Semantic Versioning](https://semver.org/lang/pl/).
 - Ujednolicenie walidacji formularza rejestracji (real-time feedback).
 
 ### Poprawki
+- Zmiana adresu e-mail w Profilu działa; wcześniej zawsze kończyła się błędem „Nieprawidłowy e-mail lub hasło”.
 - Wzmocniono zabezpieczenia wysyłki e-maili przy zmianie adresu i usuwaniu konta.
 - Przy słabym zasięgu miejsca, opinie i zgłoszenia nie zapisują się po czasie mimo komunikatu o błędzie, a ponowna próba nie tworzy duplikatu i nie gubi zdjęć.
 - Gdy zdjęcie opinii się nie wyśle, pojawia się komunikat.
