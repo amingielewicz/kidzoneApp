@@ -21,6 +21,8 @@ Zasady projektowania, testowania i wdrażania Firestore Security Rules w kidZone
 
 Publiczny profil może być czytelny zgodnie z produktem, ale nie zawiera e-maila, tokenów FCM ani danych prywatnych.
 
+Pole `email` w `users/{uid}/private/profile` może zawierać tylko adres konta z Firebase Auth (wielkość liter bez znaczenia). Inne pola właściciel zapisuje bez zmiany adresu.
+
 Dane prywatne w `users/{uid}/private/*` są dostępne tylko właścicielowi lub upoważnionemu administratorowi.
 
 Użytkownik nie może samodzielnie ustawić między innymi:

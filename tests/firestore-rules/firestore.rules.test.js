@@ -344,6 +344,36 @@ describe('reviews rules', () => {
   });
 });
 
+describe('private profile email', () => {
+  const path = `users/${OWNER_UID}/private/profile`;
+  const ownerDb = () => authedDb(OWNER_UID, { email: 'owner@example.com' });
+
+  it('accepts the account address, also typed with capital letters', async () => {
+    await assertSucceeds(ownerDb().doc(path).set({ userId: OWNER_UID, email: 'Owner@Example.com' }));
+    await assertSucceeds(ownerDb().doc(path).set({ email: 'owner@example.com' }, { merge: true }));
+  });
+
+  it('rejects an address of someone else', async () => {
+    await assertFails(ownerDb().doc(path).set({ userId: OWNER_UID, email: 'victim@example.com' }));
+    await seed(path, { userId: OWNER_UID, email: 'owner@example.com' });
+    await assertFails(ownerDb().doc(path).update({ email: 'victim@example.com' }));
+    await assertFails(ownerDb().doc(path).update({ email: 5 }));
+    await assertFails(authedDb(OWNER_UID).doc(path).update({ email: 'victim@example.com' }));
+  });
+
+  it('takes the new address after the account address changed', async () => {
+    await seed(path, { userId: OWNER_UID, email: 'old@example.com' });
+    await assertSucceeds(ownerDb().doc(path).set({ email: 'owner@example.com' }, { merge: true }));
+  });
+
+  it('lets the owner save other fields without an address or before it is synchronized', async () => {
+    const prefs = { userId: OWNER_UID, emailNotificationsEnabled: false };
+    await assertSucceeds(ownerDb().doc(path).set(prefs, { merge: true }));
+    await seed(path, { userId: OWNER_UID, email: 'old@example.com' });
+    await assertSucceeds(ownerDb().doc(path).set(prefs, { merge: true }));
+  });
+});
+
 describe('account deletion rules', () => {
   const place = {
     ownerUserId: OWNER_UID,

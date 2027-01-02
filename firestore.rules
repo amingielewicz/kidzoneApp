@@ -11,6 +11,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Na adres z profilu wychodzą e-maile, więc musi to być adres konta. Auth zapisuje go małymi literami.
+    function hasOwnEmail() {
+      return request.resource.data.get('email', '') == ''
+        || request.resource.data.email.lower() == request.auth.token.email.lower();
+    }
+
     function isTosAccepted() {
       // Dla bezpieczeństwa: jeśli dokument nie istnieje, uznajemy że TOS niezaakceptowany.
       // Użytkownik musi najpierw przejść przez proces rejestracji/logowania, który tworzy ten dokument.
@@ -355,8 +361,8 @@ service cloud.firestore {
 
       match /private/profile {
         allow read: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId);
-        allow update: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && hasOwnEmail();
+        allow update: if (isOwner(userId) && (isNotUpdating(['email']) || hasOwnEmail())) || isAdmin();
         allow delete: if isOwner(userId) || isAdmin();
       }
 

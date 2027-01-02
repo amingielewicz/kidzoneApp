@@ -141,7 +141,8 @@ export function authEmail(
 ): {subject: string; html: string; text: string} {
   const content = AUTH_TEXTS[language][type];
   const hello = language === "pl" ? "Cześć" : "Hi";
-  const greeting = name ? `${hello}, ${name}!` : `${hello}!`;
+  // Nowy adres może należeć do kogoś innego, więc nie dostaje tekstu wpisanego przez właściciela konta.
+  const greeting = name && type !== "change" ? `${hello}, ${name}!` : `${hello}!`;
   const url = withLanguage(link, language);
   const html = wrapInTemplate(content.title, `
         <p>${escapeHtml(greeting)}</p>
