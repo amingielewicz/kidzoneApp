@@ -824,9 +824,9 @@ export const onPrivateProfileDeleted = onDocumentDeleted(
       <p>Twoje konto w kidZone zosta\u0142o pomy\u015Blnie usuni\u0119te.</p>
       <p>Co si\u0119 sta\u0142o z Twoimi danymi:</p>
       <ul>
-        <li>Twoje dane osobowe (profil, email, avatar) \u2014 <strong>usuni\u0119te</strong></li>
-        <li>Twoje opinie \u2014 zanonimizowane (autor: \u201ENieaktywny u\u017Cytkownik\u201D)</li>
-        <li>Twoje miejsca \u2014 pozostaj\u0105 widoczne dla spo\u0142eczno\u015Bci, bez powi\u0105zania z Tob\u0105</li>
+        <li>Twoje dane osobowe (profil, email, avatar) - <strong>usuni\u0119te</strong></li>
+        <li>Twoje opinie - zanonimizowane (autor: \u201ENieaktywny u\u017Cytkownik\u201D)</li>
+        <li>Twoje miejsca - pozostaj\u0105 widoczne dla spo\u0142eczno\u015Bci, bez powi\u0105zania z Tob\u0105</li>
       </ul>
       <p>Je\u015Bli zmienisz zdanie, zawsze mo\u017Cesz za\u0142o\u017Cy\u0107 nowe konto.</p>
     `);
