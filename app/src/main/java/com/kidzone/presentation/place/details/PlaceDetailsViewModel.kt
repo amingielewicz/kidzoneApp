@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
-import java.util.UUID
 import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 import timber.log.Timber
@@ -446,14 +445,10 @@ class PlaceDetailsViewModel @Inject constructor(
         _uiState.update { it.copy(shouldRequestReview = false) }
     }
 
-    /** Stałe do zamknięcia formularza: ponowny zapis po błędzie nie może utworzyć drugiej opinii. */
-    private var newReviewId = UUID.randomUUID().toString()
-
     /** Zdjęcia wysłane w nieudanej próbie zapisu nowej opinii (adres i hash). */
     private val uploadedReviewPhotos = mutableMapOf<android.net.Uri, Pair<String, String>>()
 
     fun openAddReviewSheet() {
-        newReviewId = UUID.randomUUID().toString()
         uploadedReviewPhotos.clear()
         _uiState.update {
             it.copy(showAddReviewSheet = true, addReviewError = null, editingReview = null)
@@ -535,7 +530,7 @@ class PlaceDetailsViewModel @Inject constructor(
         comment: String,
         photoUris: List<android.net.Uri>
     ) {
-        val targetReviewId = newReviewId
+        val targetReviewId = Review.idFor(place.id, user.id)
         var photoError: Exception? = null
         val uploadedPhotoUrls = mutableListOf<String>()
         val photoHashesMap = mutableMapOf<String, String>()
@@ -694,7 +689,7 @@ class PlaceDetailsViewModel @Inject constructor(
                     try {
                         photoUploader.deletePhoto(url)
                     } catch (e: Exception) {
-                        Timber.e(e, "Could not delete review photo: $url")
+                        Timber.e(e, "Could not delete review photo")
                     }
                 }
 

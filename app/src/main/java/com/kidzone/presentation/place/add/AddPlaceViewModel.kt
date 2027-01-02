@@ -247,7 +247,7 @@ class AddPlaceViewModel @Inject @Suppress("LongParameterList") constructor(
     }
 
     fun onAddressChange(value: String) =
-        _uiState.update { it.copy(address = value, errorMessage = null) }
+        _uiState.update { it.copy(address = value.take(PLACE_ADDRESS_MAX_LENGTH), errorMessage = null) }
 
     fun toggleAmenity(amenity: Amenity) {
         _uiState.update { state ->
@@ -547,7 +547,7 @@ class AddPlaceViewModel @Inject @Suppress("LongParameterList") constructor(
                     description = TextNormalization.toSentenceCase(state.description)
                         .take(PLACE_DESCRIPTION_MAX_LENGTH),
                     category = state.category,
-                    address = TextNormalization.toTitleCase(state.address),
+                    address = TextNormalization.toTitleCase(state.address).take(PLACE_ADDRESS_MAX_LENGTH),
                     latitude = state.latitude!!,
                     longitude = state.longitude!!,
                     amenities = state.amenities,
@@ -568,7 +568,7 @@ class AddPlaceViewModel @Inject @Suppress("LongParameterList") constructor(
                     category = state.category,
                     latitude = state.latitude!!,
                     longitude = state.longitude!!,
-                    address = TextNormalization.toTitleCase(state.address),
+                    address = TextNormalization.toTitleCase(state.address).take(PLACE_ADDRESS_MAX_LENGTH),
                     amenities = state.amenities,
                     photoUrls = allPhotoUrls,
                     photoUploadedBy = allPhotoUploadedBy,
@@ -640,3 +640,4 @@ private const val DUPLICATE_RADIUS_METERS = 100
 const val MAX_PLACE_PHOTOS = 5
 const val PLACE_NAME_MAX_LENGTH = 50
 const val PLACE_DESCRIPTION_MAX_LENGTH = 500
+private const val PLACE_ADDRESS_MAX_LENGTH = 500

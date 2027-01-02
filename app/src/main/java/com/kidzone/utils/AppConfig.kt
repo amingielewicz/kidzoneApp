@@ -37,6 +37,11 @@ object AppConfig {
     const val TIMEOUT_MESSAGE: String =
         "Zapis trwa zbyt długo. Sprawdź połączenie z internetem."
 
+    // ========== Profile limits ==========
+
+    /** Najdłuższa nazwa użytkownika, imię i nazwisko; tej samej długości pilnują `firestore.rules`. */
+    const val USER_NAME_MAX_LENGTH: Int = 50
+
     // ========== Review limits ==========
 
     /**

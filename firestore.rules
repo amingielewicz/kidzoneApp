@@ -39,6 +39,16 @@ service cloud.firestore {
         );
     }
 
+    // Adres potwierdzony linkiem; konta Google mają go potwierdzony od początku.
+    function hasVerifiedEmail() {
+      return isSignedIn() && request.auth.token.get('email_verified', false) == true;
+    }
+
+    // Warunki dodawania treści: zaakceptowany regulamin, brak blokady i potwierdzony e-mail.
+    function canContribute() {
+      return isTosAccepted() && isNotBanned() && hasVerifiedEmail();
+    }
+
     function isAdmin() {
       // Claim nadaje funkcja onAdminRoleChanged na podstawie `user_roles`.
       return isSignedIn()
@@ -91,8 +101,240 @@ service cloud.firestore {
         .hasAny(fields);
     }
 
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function isText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
+    // Elementów listy nie da się sprawdzić w pętli, więc ogranicza je łączna długość.
+    function isShortList(value, maxItems, maxLength) {
+      return value is list && value.size() <= maxItems && value.join('').size() <= maxLength;
+    }
+
+    // Nowe zdjęcie musi być plikiem z własnego folderu autora w magazynie aplikacji. Adresy są łączone
+    // w jeden tekst, bo reguły nie mają pętli.
+    function areOwnPhotos(folder, urls) {
+      let url = 'https://firebasestorage[.]googleapis[.]com/v0/b/playground-705e7162[.]firebasestorage[.]app/o/'
+        + folder + '%2F' + request.auth.uid + '%2F[^ ]+';
+      return urls.size() == 0
+        || (urls.join(' ').size() <= 5000 && urls.join(' ').matches('(' + url + ' )*' + url));
+    }
+
+    function addedPhotos() {
+      return request.resource.data.get('photoUrls', []).removeAll(resource.data.get('photoUrls', []));
+    }
+
+    function hasShortPhotoHashes() {
+      return !(request.resource.data.get('photoHashes', {}) is map)
+        || request.resource.data.get('photoHashes', {}).values().join('').size() <= 1000;
+    }
+
+    function isValidPlaceName(value) {
+      return isText(value, 50) && value.trim().size() > 0;
+    }
+
+    // Te same kategorie ma `PlaceCategory.kt`.
+    function isValidCategory(value) {
+      return value in ['PLAYGROUND', 'PLAY_ROOM', 'CAFE', 'RESTAURANT', 'PARK', 'ATTRACTION', 'OTHER'];
+    }
+
+    function areValidAmenities(value) {
+      return isShortList(value, 60, 3000);
+    }
+
+    function isLatitude(value) {
+      return value is number && value >= -90 && value <= 90;
+    }
+
+    function isLongitude(value) {
+      return value is number && value >= -180 && value <= 180;
+    }
+
+    function placeFields() {
+      return ['id', 'ownerUserId', 'name', 'description', 'category', 'latitude', 'longitude', 'address', 'geohash',
+        'averageRating', 'reviewsCount', 'amenities', 'photoUrls', 'photoUploadedBy', 'photoHashes', 'createdAtMillis'];
+    }
+
+    function isValidNewPlace(placeId) {
+      let place = request.resource.data;
+      return place.keys().hasOnly(placeFields())
+        && place.id == placeId
+        && isValidPlaceName(place.name)
+        && isText(place.description, 500)
+        && isValidCategory(place.category)
+        && isLatitude(place.latitude)
+        && isLongitude(place.longitude)
+        && isText(place.address, 500)
+        && isText(place.geohash, 12)
+        && areValidAmenities(place.amenities)
+        && place.createdAtMillis is int
+        && hasValidPhotoHashes()
+        && hasShortPhotoHashes()
+        && areOwnPhotos('places', place.photoUrls)
+        && place.photoUploadedBy is map
+        && place.photoUploadedBy.keys().hasOnly(place.photoUrls)
+        && place.photoUploadedBy.values().hasOnly([request.auth.uid]);
+    }
+
+    // Starsze miejsca nie spełniają dzisiejszych wymagań (dłuższe nazwy, dawna kategoria), więc właściciel
+    // musi je spełnić tylko w polach, które zmienia.
+    function isValidPlaceEdit() {
+      let place = request.resource.data;
+      let changed = changedKeys();
+      return changed.hasOnly(placeFields())
+        && !changed.hasAny(['id', 'ownerUserId', 'averageRating', 'reviewsCount', 'createdAtMillis'])
+        && (!('name' in changed) || isValidPlaceName(place.name))
+        && (!('description' in changed) || isText(place.description, 500))
+        && (!('category' in changed) || isValidCategory(place.category))
+        && (!('latitude' in changed) || isLatitude(place.latitude))
+        && (!('longitude' in changed) || isLongitude(place.longitude))
+        && (!('address' in changed) || isText(place.address, 500))
+        && (!('geohash' in changed) || isText(place.geohash, 12))
+        && (!('amenities' in changed) || areValidAmenities(place.amenities))
+        && (!('photoUploadedBy' in changed) || isAddingOnlyNewAuthors());
+    }
+
+    // Właściciel może usuwać cudze zdjęcia, ale nie przypisać ich komuś innemu.
+    function isAddingOnlyNewAuthors() {
+      let change = mapField(request.resource.data, 'photoUploadedBy').diff(mapField(resource.data, 'photoUploadedBy'));
+      return request.resource.data.photoUploadedBy is map
+        && change.changedKeys().size() == 0
+        && change.addedKeys().hasOnly(addedPhotos());
+    }
+
+    // Jedna opinia na osobę i miejsce wynika z identyfikatora dokumentu.
+    function isValidNewReview(reviewId) {
+      let review = request.resource.data;
+      return review.keys().hasOnly(['id', 'placeId', 'userId', 'authorName', 'rating', 'comment', 'photoUrls',
+          'photoHashes', 'createdAtMillis', 'updatedAtMillis', 'reportedAsSpam'])
+        && reviewId == review.placeId + '_' + request.auth.uid
+        && review.id == reviewId
+        && review.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && isText(review.comment, 500)
+        && review.createdAtMillis is int
+        && review.get('updatedAtMillis', 0) is int
+        && review.get('reportedAsSpam', false) == false
+        && review.photoUrls.size() <= 3
+        && hasValidPhotoHashes()
+        && hasShortPhotoHashes()
+        && areOwnPhotos('reviews', review.photoUrls);
+    }
+
+    function isValidReviewEdit() {
+      let review = request.resource.data;
+      let changed = changedKeys();
+      return changed.hasOnly(['rating', 'comment', 'photoUrls', 'photoHashes', 'updatedAtMillis'])
+        && isValidRating(review.rating)
+        && (!('comment' in changed) || isText(review.comment, 500))
+        && review.get('updatedAtMillis', 0) is int
+        && (!changed.hasAny(['photoUrls', 'photoHashes']) || isValidReviewPhotoEdit());
+    }
+
+    function isValidReviewPhotoEdit() {
+      let review = request.resource.data;
+      return review.photoUrls is list
+        && (review.photoUrls.size() <= 3 || addedPhotos().size() == 0)
+        && review.photoHashes is map
+        && review.photoHashes.keys().hasOnly(review.photoUrls)
+        && hasShortPhotoHashes()
+        && areOwnPhotos('reviews', addedPhotos());
+    }
+
+    // Usuwanie konta: opinia traci autora i nic więcej się nie zmienia.
+    function isAnonymizingOwnReview() {
+      return request.resource.data.userId == ''
+        && request.resource.data.authorName == 'Inactive user'
+        && changedKeys().hasOnly(['userId', 'authorName']);
+    }
+
+    // Avatar z własnego folderu albo zdjęcie z konta Google.
+    function isValidAvatar(value) {
+      return value == null
+        || (isText(value, 2000) && (
+          areOwnPhotos('avatars', [value])
+          || value.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/[^ ]+')
+        ));
+    }
+
+    function areValidNotificationPreferences(value) {
+      return value is map
+        && value.keys().hasOnly(['newReviewOnMyPlace', 'newBadgeEarned', 'newPhotoOnMyPlace', 'rankings',
+          'weeklyDigest', 'newPlaceNearby'])
+        && value.values().hasOnly([true, false]);
+    }
+
+    function isValidNewProfile(userId) {
+      let user = request.resource.data;
+      return user.keys().hasOnly(['id', 'name', 'nameLowercase', 'role', 'avatarUrl', 'placesAddedCount', 'reviewsCount',
+          'createdAtMillis', 'badgeEarnedAt', 'bannedUntilMillis', 'banReason', 'tosAcceptedAtMillis',
+          'notificationPreferences'])
+        && user.get('id', userId) == userId
+        && isText(user.get('name', ''), 50)
+        && isText(user.get('nameLowercase', ''), 100)
+        && user.get('role', 'user') == 'user'
+        && isValidAvatar(user.get('avatarUrl', null))
+        && user.get('placesAddedCount', 0) == 0
+        && user.get('reviewsCount', 0) == 0
+        && user.get('createdAtMillis', 0) is int
+        && user.get('badgeEarnedAt', {}) == {}
+        && user.get('bannedUntilMillis', 0) == 0
+        && user.get('banReason', '') == ''
+        && user.get('tosAcceptedAtMillis', 0) is int
+        && areValidNotificationPreferences(user.get('notificationPreferences', {}));
+    }
+
+    // Zablokowana osoba może tylko zaakceptować regulamin i zmienić ustawienia powiadomień.
+    function isValidProfileEdit() {
+      let user = request.resource.data;
+      let changed = changedKeys();
+      return changed.hasOnly(['name', 'nameLowercase', 'avatarUrl', 'badgeEarnedAt', 'notificationPreferences',
+          'tosAcceptedAtMillis', 'fcmTokens'])
+        && (isNotBanned() || changed.hasOnly(['notificationPreferences', 'tosAcceptedAtMillis', 'fcmTokens']))
+        && (!('name' in changed) || isText(user.name, 50))
+        && (!('nameLowercase' in changed) || isText(user.nameLowercase, 100))
+        && (!('avatarUrl' in changed) || isValidAvatar(user.avatarUrl))
+        && (!('badgeEarnedAt' in changed) || isAddingRankingBadges())
+        && (!('notificationPreferences' in changed) || areValidNotificationPreferences(user.notificationPreferences))
+        && (!('tosAcceptedAtMillis' in changed) || user.tosAcceptedAtMillis is int)
+        // Tokeny są w `private/messaging`; stąd można je tylko usunąć.
+        && !('fcmTokens' in changed && 'fcmTokens' in user);
+    }
+
+    // Odznaki za liczbę miejsc i opinii nadaje funkcja, a aplikacja dopisuje tylko te z rankingu.
+    function isAddingRankingBadges() {
+      let change = request.resource.data.badgeEarnedAt.diff(mapField(resource.data, 'badgeEarnedAt'));
+      return change.affectedKeys().size() == change.addedKeys().size()
+        && change.addedKeys().hasOnly(['LEADER_BRONZE', 'LEADER_SILVER', 'LEADER_GOLD', 'PLACE_TOP3', 'PLACE_TOP1'])
+        && request.resource.data.badgeEarnedAt.values().join('').size() <= 400;
+    }
+
+    // `welcomeEmailSentAtMillis` i `deletedByAdmin` zapisują tylko funkcje.
+    function isValidPrivateProfile(userId, changed) {
+      let profile = request.resource.data;
+      return changed.hasOnly(['userId', 'email', 'firstName', 'lastName', 'emailNotificationsEnabled',
+          'createdAtMillis', 'updatedAtMillis'])
+        && profile.get('userId', userId) == userId
+        && (!('email' in changed) || hasOwnEmail())
+        && (!('firstName' in changed) || isText(profile.firstName, 50))
+        && (!('lastName' in changed) || isText(profile.lastName, 50))
+        && profile.get('emailNotificationsEnabled', true) is bool
+        && profile.get('createdAtMillis', 0) is int
+        && profile.get('updatedAtMillis', 0) is int;
+    }
+
+    function isValidMessagingProfile(userId) {
+      let messaging = request.resource.data;
+      return messaging.keys().hasOnly(['userId', 'fcmTokens', 'updatedAtMillis'])
+        && messaging.userId == userId
+        && isShortList(messaging.get('fcmTokens', []), 100, 50000)
+        && messaging.get('updatedAtMillis', 0) is int;
+    }
+
     function isValidRating(rating) {
-      return rating is number
+      return rating is int
         && rating >= 1
         && rating <= 5;
     }
@@ -119,29 +361,6 @@ service cloud.firestore {
           && request.resource.data.get('photoUrls', []).size() <= 5
           && request.resource.data.get('photoHashes', {}).keys().hasOnly(request.resource.data.get('photoUrls', []))
           && photosWithoutHash(request.resource.data) <= photosWithoutHash(resource.data));
-    }
-
-    function hasNoPrivateUserFields() {
-      return !request.resource.data.keys().hasAny([
-        'email',
-        'firstName',
-        'lastName',
-        'emailNotificationsEnabled',
-        'fcmTokens',
-        'phone',
-        'address',
-        'notificationPrefs',
-        'privateSettings'
-      ]);
-    }
-
-    function isDeletingOnlyLegacyFcmTokens() {
-      return resource != null
-        && request.resource.data
-          .diff(resource.data)
-          .affectedKeys()
-          .hasOnly(['fcmTokens'])
-        && !request.resource.data.keys().hasAny(['fcmTokens']);
     }
 
     // Mapa z dokumentu; brak pola lub stary format (lista) traktujemy jak pustą mapę.
@@ -193,7 +412,7 @@ service cloud.firestore {
       return request.resource.data.keys().hasAll(['placeId', 'reporterId', 'createdAtMillis'])
         && request.resource.data.keys().hasOnly(['placeId', 'reporterId', 'reason', 'comment', 'status', 'createdAtMillis'])
         && request.resource.data.reporterId == request.auth.uid
-        && request.resource.data.placeId is string
+        && isText(request.resource.data.placeId, 128)
         && (request.resource.data.get('reason', null) == null || (request.resource.data.reason is string && request.resource.data.reason in [
           'NOT_EXISTS',
           'FALSE_DATA',
@@ -213,7 +432,7 @@ service cloud.firestore {
       return request.resource.data.keys().hasAll(['reviewId', 'reporterId', 'createdAtMillis'])
         && request.resource.data.keys().hasOnly(['reviewId', 'reporterId', 'reason', 'comment', 'status', 'createdAtMillis'])
         && request.resource.data.reporterId == request.auth.uid
-        && request.resource.data.reviewId is string
+        && isText(request.resource.data.reviewId, 300)
         && (request.resource.data.get('reason', null) == null || (request.resource.data.reason is string && request.resource.data.reason in [
           'SPAM',
           'OFFENSIVE',
@@ -230,7 +449,7 @@ service cloud.firestore {
       return request.resource.data.keys().hasAll(['photoUrl', 'reporterId', 'createdAtMillis'])
         && request.resource.data.keys().hasOnly(['photoUrl', 'reporterId', 'reason', 'comment', 'status', 'createdAtMillis'])
         && request.resource.data.reporterId == request.auth.uid
-        && request.resource.data.photoUrl is string
+        && isText(request.resource.data.photoUrl, 2000)
         && (request.resource.data.get('reason', null) == null || (request.resource.data.reason is string && request.resource.data.reason in [
           'INAPPROPRIATE',
           'NOT_RELEVANT',
@@ -268,13 +487,18 @@ service cloud.firestore {
     function isValidLocationChange(changes) {
       return changes.keys().hasAll(['latitude', 'longitude'])
         && changes.keys().hasOnly(['latitude', 'longitude', 'address'])
-        && changes.latitude is number
-        && changes.latitude >= -90
-        && changes.latitude <= 90
-        && changes.longitude is number
-        && changes.longitude >= -180
-        && changes.longitude <= 180
-        && (!('address' in changes) || (changes.address is string && changes.address.size() <= 500));
+        && isLatitude(changes.latitude)
+        && isLongitude(changes.longitude)
+        && (!('address' in changes) || isText(changes.address, 500));
+    }
+
+    // Propozycja zmiany danych: te pola wysyła `suggestEdit` w aplikacji.
+    function isValidEditChange(changes) {
+      return changes.keys().hasOnly(['name', 'description', 'category', 'amenities'])
+        && (!('name' in changes) || isValidPlaceName(changes.name))
+        && (!('description' in changes) || isText(changes.description, 500))
+        && (!('category' in changes) || isValidCategory(changes.category))
+        && (!('amenities' in changes) || areValidAmenities(changes.amenities));
     }
 
     function isValidPlaceChangeRequest() {
@@ -317,7 +541,7 @@ service cloud.firestore {
 
         && request.resource.data.type is string
         && (
-          request.resource.data.type == 'EDIT'
+          (request.resource.data.type == 'EDIT' && isValidEditChange(request.resource.data.changes))
           || (
             request.resource.data.type == 'LOCATION'
             && isValidLocationChange(request.resource.data.changes)
@@ -335,48 +559,12 @@ service cloud.firestore {
         );
     }
 
-    function isValidSupportMail() {
-      return isSignedIn()
-        && request.resource.data.to == [
-          'bonoboczemunie@gmail.com'
-        ]
-        && request.resource.data.message is map
-        && request.resource.data.message.subject is string
-        && request.resource.data.message.text is string
-        && request.resource.data.message.subject.size() > 0
-        && request.resource.data.message.subject.size() <= 120
-        && request.resource.data.message.text.size() > 0
-        && request.resource.data.message.text.size() <= 2000;
-    }
-
     match /users/{userId} {
       allow read: if isSignedIn();
 
-      allow create: if isOwner(userId)
-        && request.resource.data.get('role', 'user') == 'user'
-        && request.resource.data.get('placesAddedCount', 0) == 0
-        && request.resource.data.get('reviewsCount', 0) == 0
-        && hasNoPrivateUserFields();
+      allow create: if isOwner(userId) && isValidNewProfile(userId);
 
-      allow update: if (
-          isOwner(userId)
-          && isNotUpdating([
-            'role',
-            'bannedUntilMillis',
-            'placesAddedCount',
-            'reviewsCount',
-            'email',
-            'firstName',
-            'lastName',
-            'emailNotificationsEnabled',
-            'fcmTokens',
-            'createdAtMillis'
-          ])
-        )
-        || (
-          isOwner(userId)
-          && isDeletingOnlyLegacyFcmTokens()
-        )
+      allow update: if (isOwner(userId) && isValidProfileEdit())
         // Publiczny profil nie może wskazywać administratorów.
         || (isAdmin() && (isNotUpdating(['role']) || request.resource.data.get('role', 'user') == 'user'));
 
@@ -385,24 +573,16 @@ service cloud.firestore {
 
       match /private/profile {
         allow read: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId) && hasOwnEmail();
-        allow update: if (isOwner(userId) && (isNotUpdating(['email']) || hasOwnEmail())) || isAdmin();
+        allow create: if isOwner(userId) && isValidPrivateProfile(userId, request.resource.data.keys());
+        allow update: if (isOwner(userId) && isValidPrivateProfile(userId, changedKeys())) || isAdmin();
         allow delete: if isOwner(userId) || isAdmin();
       }
 
       match /private/messaging {
         allow read: if isOwner(userId) || isAdmin();
 
-        allow create: if isOwner(userId)
-          && request.resource.data.userId is string
-          && request.resource.data.userId == userId;
-
-        allow update: if (
-            isOwner(userId)
-            && resource.data.userId == userId
-            && request.resource.data.userId == userId
-          )
-          || isAdmin();
+        allow create: if isOwner(userId) && isValidMessagingProfile(userId);
+        allow update: if (isOwner(userId) && isValidMessagingProfile(userId)) || isAdmin();
 
         allow delete: if isOwner(userId) || isAdmin();
       }
@@ -421,15 +601,14 @@ service cloud.firestore {
     match /places/{placeId} {
       allow read: if true;
 
-      allow create: if isTosAccepted()
-        && isNotBanned()
+      allow create: if canContribute()
         && request.resource.data.ownerUserId is string
         && request.resource.data.ownerUserId == request.auth.uid
         && request.resource.data.averageRating is number
         && request.resource.data.averageRating == 0
         && request.resource.data.reviewsCount is int
         && request.resource.data.reviewsCount == 0
-        && hasValidPhotoHashes()
+        && isValidNewPlace(placeId)
         && isWithinDailyLimit('places', 'places/' + placeId);
 
       allow update: if isAnonymizingOwnPlace()
@@ -437,13 +616,12 @@ service cloud.firestore {
           isAdmin()
           || (
             isNotBanned()
+            && hasVerifiedEmail()
+            && hasShortPhotoHashes()
+            && areOwnPhotos('places', addedPhotos())
             && (
-              // Właściciel miejsca może zmieniać wszystko poza licznikami (w tym USUWAĆ zdjęcia)
-              (resource.data.ownerUserId == request.auth.uid && isNotUpdating([
-                'averageRating',
-                'reviewsCount',
-                'ownerUserId'
-              ]))
+              // Właściciel miejsca może też usuwać cudze zdjęcia
+              (resource.data.ownerUserId == request.auth.uid && isValidPlaceEdit())
               // Osoby trzecie mogą dodawać zdjęcia i usuwać tylko swoje
               || isOnlyChangingOwnPhoto()
             )
@@ -460,12 +638,12 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow read: if true;
 
-      allow create: if isTosAccepted()
-        && isNotBanned()
+      allow create: if canContribute()
         && request.resource.data.userId is string
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.placeId is string
         && isValidRating(request.resource.data.rating)
+        && isValidNewReview(reviewId)
         && exists(
           /databases/$(database)/documents/places/$(request.resource.data.placeId)
         )
@@ -478,30 +656,7 @@ service cloud.firestore {
         || (
           isNotBanned()
           && isOwner(resource.data.userId)
-          && (
-            (
-              isNotUpdating(['userId', 'placeId', 'createdAtMillis'])
-              && request.resource.data
-                .diff(resource.data)
-                .affectedKeys()
-                .hasOnly([
-                  'rating',
-                  'comment',
-                  'photoUrls',
-                  'photoHashes',
-                  'updatedAtMillis'
-                ])
-            )
-            || (
-              request.resource.data.userId == ""
-              && isNotUpdating(['placeId', 'createdAtMillis'])
-              && request.resource.data
-                .diff(resource.data)
-                .affectedKeys()
-                .hasOnly(['userId', 'authorName'])
-            )
-          )
-          && (request.resource.data.userId == "" || isValidRating(request.resource.data.rating))
+          && (isAnonymizingOwnReview() || (hasVerifiedEmail() && isValidReviewEdit()))
         );
 
       allow delete: if isAdmin()
@@ -509,8 +664,7 @@ service cloud.firestore {
     }
 
     match /place_reports/{reportId} {
-      allow create: if isTosAccepted()
-        && isNotBanned()
+      allow create: if canContribute()
         && isValidPlaceReport()
         && isWithinDailyLimit('reports', 'place_reports/' + reportId);
 
@@ -524,8 +678,7 @@ service cloud.firestore {
     }
 
    match /review_reports/{reportId} {
-     allow create: if isTosAccepted()
-       && isNotBanned()
+     allow create: if canContribute()
        && isValidReviewReport()
        && isWithinDailyLimit('reports', 'review_reports/' + reportId);
 
@@ -539,8 +692,7 @@ service cloud.firestore {
    }
 
     match /photo_reports/{reportId} {
-      allow create: if isTosAccepted()
-        && isNotBanned()
+      allow create: if canContribute()
         && isValidPhotoReport()
         && isWithinDailyLimit('reports', 'photo_reports/' + reportId);
 
@@ -554,8 +706,7 @@ service cloud.firestore {
     }
 
     match /user_reports/{reportId} {
-      allow create: if isTosAccepted()
-        && isNotBanned()
+      allow create: if canContribute()
         && isValidUserReport()
         && isWithinDailyLimit('reports', 'user_reports/' + reportId);
 
@@ -569,8 +720,7 @@ service cloud.firestore {
     }
 
     match /place_change_requests/{requestId} {
-      allow create: if isTosAccepted()
-        && isNotBanned()
+      allow create: if canContribute()
         && isValidPlaceChangeRequest()
         && isWithinDailyLimit('changes', 'place_change_requests/' + requestId);
 
@@ -603,11 +753,6 @@ service cloud.firestore {
         && counterId == request.auth.uid + '_' + request.resource.data.kind
         && isValidDailyCounter(request.resource.data);
       allow list, delete: if false;
-    }
-
-    match /mail/{mailId} {
-      allow create: if isValidSupportMail();
-      allow read, update, delete: if isAdmin();
     }
   }
 }

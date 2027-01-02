@@ -11,16 +11,44 @@ import {
   mapUserReason,
   removePhotoFields,
   renderAdminResponse,
+  leftoverPhotoPath,
+  photoStoragePath,
   safePhotoUrl,
   waitUntil,
-  wasPhotoDeletedByAdmin,
 } from "./adminHelpers";
 
 describe("adminHelpers", () => {
-  it("cleans up only photos that an admin deleted", () => {
-    expect(wasPhotoDeletedByAdmin({status: "resolved", action: "deleted"})).toBe(true);
-    expect(wasPhotoDeletedByAdmin({status: "resolved"})).toBe(false);
-    expect(wasPhotoDeletedByAdmin({status: "pending", action: "deleted"})).toBe(false);
+  it("cleans up only files left by adminDeletePhoto", () => {
+    const leftoverFile = "places/u/p/photos/a.webp";
+    expect(leftoverPhotoPath({action: "deleted", leftoverFile})).toBe(leftoverFile);
+    expect(leftoverPhotoPath({action: "deleted", photoUrl: "https://example.com/a"})).toBe("");
+    expect(leftoverPhotoPath({leftoverFile})).toBe("");
+  });
+
+  describe("photoStoragePath", () => {
+    const bucket = "app.firebasestorage.app";
+    const url = (path: string, name = bucket) =>
+      `https://firebasestorage.googleapis.com/v0/b/${name}/o/${encodeURIComponent(path)}?alt=media&token=x`;
+
+    it.each(["places/u/p/photos/a.webp", "reviews/u/r/photos/ż 1.webp", "places/old/a.jpg"])("accepts %s", (path) => {
+      expect(photoStoragePath(url(path), bucket)).toBe(path);
+    });
+
+    it.each([
+      url("avatars/u/a.webp"),
+      url("other/a.webp"),
+      url("places/"),
+      url("places/u/a.webp", "another-bucket"),
+      url("places/u/a.webp").replace("https:", "http:"),
+      url("places/u/a.webp").replace("firebasestorage.googleapis.com", "example.com"),
+      `https://example.com/?u=${url("places/u/a.webp")}`,
+      "https://firebasestorage.googleapis.com/v0/b/app.firebasestorage.app/o/places%2",
+      "not a url",
+      "",
+      undefined,
+    ])("rejects %s", (photoUrl) => {
+      expect(photoStoragePath(photoUrl, bucket)).toBe("");
+    });
   });
 
   describe("extractBearerToken", () => {

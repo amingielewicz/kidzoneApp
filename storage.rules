@@ -40,9 +40,17 @@ service firebase.storage {
 
     // Aplikacja najpierw wpisuje ścieżkę pliku do dziennego licznika konta, a dopiero potem go wysyła.
     // Limitów pilnuje `daily_limits` w firestore.rules.
-    function isWithinDailyLimit(kind, path) {
+    // Wysyłać może tylko konto z potwierdzonym e-mailem i bez blokady.
+    function canUpload(kind, path) {
       return isAdmin()
-        || isReserved(firestore.get(/databases/(default)/documents/daily_limits/$(request.auth.uid + '_' + kind)).data, path);
+        || (request.auth.token.get('email_verified', false) == true
+          && isNotBanned(firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('bannedUntilMillis', 0))
+          && isReserved(firestore.get(/databases/(default)/documents/daily_limits/$(request.auth.uid + '_' + kind)).data, path));
+    }
+
+    // 0: brak blokady, -1: blokada stała, inaczej czas jej końca.
+    function isNotBanned(bannedUntil) {
+      return bannedUntil == 0 || (bannedUntil > 0 && bannedUntil < request.time.toMillis());
     }
 
     function isReserved(counter, path) {
@@ -59,7 +67,7 @@ service firebase.storage {
       allow create: if isOwner(ownerUserId)
         && isImageUnder(10 * 1024 * 1024)
         && isValidFileName(fileName)
-        && isWithinDailyLimit('photos', 'places/' + ownerUserId + '/' + placeId + '/photos/' + fileName);
+        && canUpload('photos', 'places/' + ownerUserId + '/' + placeId + '/photos/' + fileName);
 
       allow delete: if isOwner(ownerUserId) || isAdmin();
     }
@@ -80,7 +88,7 @@ service firebase.storage {
       allow create: if isOwner(ownerUserId)
         && isImageUnder(10 * 1024 * 1024)
         && isValidFileName(fileName)
-        && isWithinDailyLimit('photos', 'reviews/' + ownerUserId + '/' + reviewId + '/photos/' + fileName);
+        && canUpload('photos', 'reviews/' + ownerUserId + '/' + reviewId + '/photos/' + fileName);
 
       allow delete: if isOwner(ownerUserId) || isAdmin();
     }
@@ -99,7 +107,7 @@ service firebase.storage {
       allow create, update: if isOwner(userId)
         && isImageUnder(5 * 1024 * 1024)
         && isValidFileName(fileName)
-        && isWithinDailyLimit('avatars', 'avatars/' + userId + '/' + fileName);
+        && canUpload('avatars', 'avatars/' + userId + '/' + fileName);
 
       allow delete: if isOwner(userId) || isAdmin();
     }

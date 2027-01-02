@@ -61,10 +61,17 @@ afterAll(async () => {
 beforeEach(async () => {
   await testEnv.clearStorage();
   await testEnv.clearFirestore();
+  for (const uid of [OWNER_UID, OTHER_UID]) await seedUser(uid);
 });
 
 function authedStorage(uid: string, claims?: Record<string, unknown>) {
-  return testEnv.authenticatedContext(uid, claims).storage(BUCKET);
+  return testEnv.authenticatedContext(uid, { email_verified: true, ...claims }).storage(BUCKET);
+}
+
+async function seedUser(uid: string, data: Record<string, unknown> = { bannedUntilMillis: 0 }) {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc(`users/${uid}`).set(data);
+  });
 }
 
 function unauthStorage() {
@@ -238,6 +245,33 @@ describe('Avatar storage rules', () => {
     await assertFails(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/svg+xml'));
     await assertFails(uploadImage(OWNER_UID, path, IMAGE_BYTES, 'image/heic'));
     await assertFails(uploadImage(OWNER_UID, path, oversizedAvatar, 'image/jpeg'));
+  });
+});
+
+describe('Who can upload', () => {
+  const files = [
+    `places/${OWNER_UID}/place-1/photos/photo.webp`,
+    `reviews/${OWNER_UID}/review-1/photos/photo.webp`,
+    `avatars/${OWNER_UID}/avatar.webp`,
+  ];
+
+  it.each(files)('rejects %s from a banned account until the ban ends', async (path) => {
+    await seedUser(OWNER_UID, { bannedUntilMillis: -1 });
+    await assertFails(uploadImage(OWNER_UID, path));
+    await seedUser(OWNER_UID, { bannedUntilMillis: Date.now() + 60_000 });
+    await assertFails(uploadImage(OWNER_UID, path));
+    await seedUser(OWNER_UID, { bannedUntilMillis: Date.now() - 60_000 });
+    await assertSucceeds(uploadImage(OWNER_UID, path));
+    await seedUser(OWNER_UID, {});
+    await assertSucceeds(uploadImage(OWNER_UID, path));
+  });
+
+  it.each(files)('rejects %s without a confirmed e-mail', async (path) => {
+    await reserve(OWNER_UID, path);
+    const upload = (claims: Record<string, unknown>) =>
+      uploadBytes(ref(authedStorage(OWNER_UID, claims), path), IMAGE_BYTES, { contentType: 'image/webp' });
+    await assertFails(upload({ email_verified: false }));
+    await assertSucceeds(upload({ email_verified: true }));
   });
 });
 

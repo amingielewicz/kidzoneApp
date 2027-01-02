@@ -14,6 +14,5 @@ object FirestoreCollections {
     const val USER_REPORTS = "user_reports"
     const val PLACE_CHANGE_REQUESTS = "place_change_requests"
     const val CONTACT_MESSAGES = "contact_messages"
-    const val MAIL = "mail"
     const val DAILY_LIMITS = "daily_limits"
 }

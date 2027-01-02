@@ -72,6 +72,13 @@ class RegisterViewModelTest {
         }
 
         @Test
+        fun `name is cut to the length accepted by the server`() {
+            viewModel.onNameChange("x".repeat(51))
+
+            assertEquals(50, viewModel.uiState.value.name.length)
+        }
+
+        @Test
         fun `isFormValid becomes true when all requirements are met`() {
             viewModel.onNameChange("Jan Kowalski")
             viewModel.onEmailChange("jan@example.com")

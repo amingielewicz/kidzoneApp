@@ -73,7 +73,13 @@ Odpowiedzialność:
 
 `adminUserActivity` zwraca ostatnią aktywność kont (`{activity: {uid: millis}}`): późniejszy z czasów logowania i odświeżenia sesji w Firebase Auth. Sesja odświeża się co około godzinę, więc to przybliżenie, a nie status „online”. Obejmuje też logowanie do panelu.
 
-Gdy konto usuwa administrator (`adminDeleteUser`), funkcja robi to samo co aplikacja: anonimizuje opinie i miejsca (`accountDeletion.ts`), usuwa avatar i dokumenty `users/{uid}`. Zmiany w `performAccountDeletion` trzeba powtórzyć w tym pliku.
+Gdy konto usuwa administrator (`adminDeleteUser`), funkcja robi to samo co aplikacja: anonimizuje opinie i miejsca (`accountDeletion.ts`), usuwa avatar i dokumenty `users/{uid}`. Zmiany w `performAccountDeletion` trzeba powtórzyć w tym pliku. Błąd usuwania avatara przerywa operację przed skasowaniem profilu i zwraca 500, więc można ją powtórzyć.
+
+`adminDeletePhoto` i `adminDeletePhotoFromPlace` kasują plik tylko wtedy, gdy zdjęcie jest w opinii lub miejscu, a adres wskazuje folder `places/` lub `reviews/` w naszym buckecie (`photoStoragePath`). Gdy `adminDeletePhoto` nie zdoła skasować pliku, zapisuje jego ścieżkę w `photo_reports.leftoverFile`, a `dailyCleanup` ponawia próbę.
+
+Odebranie roli administratora unieważnia sesje konta (`syncAdminClaim`), a funkcje `admin*` sprawdzają to przy każdym wywołaniu. Były administrator musi zalogować się ponownie. Reguły Firestore i Storage nie sprawdzają unieważnienia, więc wydany wcześniej token działa w nich jeszcze do godziny.
+
+Adresy e-mail we wpisach `audit_logs` (`DELETE_USER`, `UPDATE_USER_EMAIL`) usuwa `dailyCleanup` po 90 dniach; sam wpis zostaje (`auditLog.ts`).
 
 Nie wysyłamy wiadomości po usunięciu konta, jeśli wymagałoby to zachowania e-maila dłużej niż jest to potrzebne.
 

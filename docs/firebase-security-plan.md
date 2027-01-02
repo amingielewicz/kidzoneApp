@@ -83,7 +83,7 @@ request.auth.token.admin == true
 
 Rolę przechowuje niepubliczna kolekcja `user_roles`, a claim ustawia z niej funkcja `onAdminRoleChanged`.
 
-Zmiana custom claims odbywa się wyłącznie po stronie zaufanej. Po zmianie roli należy uwzględnić odświeżenie tokenu użytkownika.
+Zmiana custom claims odbywa się wyłącznie po stronie zaufanej. Nadana rola działa po odświeżeniu tokenu, a odebranie unieważnia sesje (szczegóły: `docs/backend/CLOUD_FUNCTIONS.md`).
 
 ## App Check
 

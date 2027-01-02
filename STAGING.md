@@ -11,7 +11,7 @@ Staging environment uses a separate Firebase project alias (`staging`) to isolat
 
 ## Setup
 
-1. **Create a staging Firebase project** in the Firebase Console (e.g., `playground-705e7162-staging`).
+1. **Create a staging Firebase project** in the Firebase Console (e.g., `playground-705e7162-staging`). New photo URLs are accepted only from the production bucket, so change the bucket name in `areOwnPhotos` (`firestore.rules`) before deploying rules to staging.
 
 2. **Verify alias** is configured in `.firebaserc`:
    ```json
